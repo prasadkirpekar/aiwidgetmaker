@@ -14,7 +14,7 @@ public enum ValidationError: Error, Equatable, Sendable {
     case invalidNodeParameter(String)
     public var message: String {
         switch self {
-        case .unsupportedSchema(let v): return "Unsupported schemaVersion \(v); expected 1."
+        case .unsupportedSchema(let v): return "Unsupported schemaVersion \(v); expected \(WidgetSpecMigrator.currentVersion)."
         case .treeTooDeep(let d): return "Widget tree depth \(d) exceeds max 6."
         case .tooManyNodes(let c): return "Widget node count \(c) exceeds max 40."
         case .titleTooLong(let c): return "Widget title is \(c) chars; max 32."
@@ -36,7 +36,9 @@ public enum WidgetSpecValidator {
     /// Validates and returns a repaired copy (HealthKit cadence forced per LLD §4.2.6).
     public static func validate(_ spec: WidgetSpec) throws -> WidgetSpec {
         var spec = spec
-        guard spec.schemaVersion == 1 else { throw ValidationError.unsupportedSchema(spec.schemaVersion) }
+        guard spec.schemaVersion == WidgetSpecMigrator.currentVersion else {
+            throw ValidationError.unsupportedSchema(spec.schemaVersion)
+        }
         guard spec.title.count <= 32 else { throw ValidationError.titleTooLong(count: spec.title.count) }
         let depth = treeDepth(spec.rootNode)
         guard depth <= maxDepth else { throw ValidationError.treeTooDeep(depth: depth) }

@@ -65,6 +65,7 @@ function logGenerationAsync(
   env: Env,
   ctx: ExecutionContext | undefined,
   entry: {
+    appleSub: string;
     userHash: string;
     mode: string;
     model: string;
@@ -79,7 +80,8 @@ function logGenerationAsync(
   const promise = env.DB.prepare(
     `INSERT INTO ai_generation_logs
       (user_hash, mode, model, cache_hit, is_repair, prompt, enhanced_prompt, response_json, latency_ms, schema_version)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+     SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+     WHERE EXISTS (SELECT 1 FROM users WHERE apple_sub = ?)`
   )
     .bind(
       entry.userHash,
@@ -91,7 +93,8 @@ function logGenerationAsync(
       entry.enhancedPrompt ? entry.enhancedPrompt.slice(0, 500) : null,
       entry.responseJson.slice(0, 16000),
       Math.max(0, Math.round(entry.latencyMs)),
-      SCHEMA_VERSION
+      SCHEMA_VERSION,
+      entry.appleSub
     )
     .run()
     .catch(() => {});
@@ -273,6 +276,10 @@ export default {
       }
 
       if (req.method === "DELETE" && url.pathname === "/v1/auth/account") {
+        // Logs contain prompt and generated widget content. Remove existing rows;
+        // the insert path also checks that the account still exists to block late logs.
+        const userHash = (await sha256Hex(sub)).slice(0, 16);
+        await env.DB.prepare("DELETE FROM ai_generation_logs WHERE user_hash = ?").bind(userHash).run();
         await env.DB.prepare("DELETE FROM iap_transactions WHERE device_install_id = ?").bind(sub).run();
         await env.DB.prepare("DELETE FROM users WHERE apple_sub = ?").bind(sub).run();
         return json({ deleted: true });
@@ -438,6 +445,7 @@ export default {
               .catch(() => {});
             if (ctx?.waitUntil) ctx.waitUntil(hitUpdate);
             logGenerationAsync(env, ctx, {
+              appleSub: sub,
               userHash,
               mode: effectiveMode,
               model: cached.model,
@@ -553,6 +561,7 @@ export default {
 
         // 5. Async generation log for analytics / future fine-tuning dataset.
         logGenerationAsync(env, ctx, {
+          appleSub: sub,
           userHash,
           mode: effectiveMode,
           model,

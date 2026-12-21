@@ -113,7 +113,7 @@ public struct WidgetSpec: Codable, Equatable, Sendable {
         case accessorySummary, rootNode
     }
 
-    public init(schemaVersion: Int = 1, id: String, title: String, kind: WidgetKind,
+    public init(schemaVersion: Int = WidgetSpecMigrator.currentVersion, id: String, title: String, kind: WidgetKind,
                 surfaceTheme: WidgetSurfaceTheme, typographyScale: TypographyScale = .normal,
                 showProgress: Bool = true, refreshPolicy: WidgetRefreshPolicy,
                 dataSourceBindings: [WidgetDataBinding] = [], allowedDomains: [String] = [],
@@ -160,7 +160,7 @@ public struct WidgetSpec: Codable, Equatable, Sendable {
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        schemaVersion = try c.decodeIfPresent(Int.self, forKey: .schemaVersion) ?? 1
+        schemaVersion = try c.decodeIfPresent(Int.self, forKey: .schemaVersion) ?? WidgetSpecMigrator.currentVersion
         id = try c.decodeIfPresent(String.self, forKey: .id) ?? ("w-custom-" + UUID().uuidString.prefix(8).lowercased())
         title = try c.decode(String.self, forKey: .title)
         kind = try c.decodeIfPresent(WidgetKind.self, forKey: .kind) ?? .custom

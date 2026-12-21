@@ -1,5 +1,6 @@
 import Foundation
 import CryptoKit
+import Darwin
 
 // LLD §5.1/§5.3 — App Group JSON snapshots (<2ms, ~1KB) for WidgetKit/AppIntents.
 // Falls back to the documents directory when the App Group entitlement is absent
@@ -67,11 +68,24 @@ public final class AppGroupStore: @unchecked Sendable {
     private var encoder: JSONEncoder { JSONCoders.sortedISOEncoder }
     private var decoder: JSONDecoder { JSONCoders.isoDecoder }
 
-    public func saveSnapshot(_ snapshot: WidgetSnapshot) {
-        queue.sync { writeAtomic(try? encoder.encode(snapshot), to: snapshotURL(widgetId: snapshot.widgetId)) }
+    @discardableResult
+    public func saveSnapshot(_ snapshot: WidgetSnapshot) -> WidgetSnapshot {
+        withSnapshotLock(widgetId: snapshot.widgetId) {
+            let current = loadSnapshotLocked(widgetId: snapshot.widgetId)
+            // App state can lag behind a WidgetKit/AppIntent process. A monotonic
+            // revision catches races even when both writes occur within one second.
+            if let current,
+               snapshot.revision < current.revision || snapshot.updatedAt < current.updatedAt || snapshot == current {
+                return current
+            }
+            var saved = snapshot
+            saved.revision = max(current?.revision ?? 0, snapshot.revision) + 1
+            writeAtomic(try? encoder.encode(saved), to: snapshotURL(widgetId: snapshot.widgetId))
+            return saved
+        }
     }
     public func loadSnapshot(widgetId: String) -> WidgetSnapshot? {
-        queue.sync { load(WidgetSnapshot.self, from: snapshotURL(widgetId: widgetId)) }
+        withSnapshotLock(widgetId: widgetId) { loadSnapshotLocked(widgetId: widgetId) }
     }
     public func saveSpec(_ spec: WidgetSpec) {
         queue.sync { writeAtomic(try? encoder.encode(spec), to: specURL(widgetId: spec.id)) }
@@ -80,8 +94,10 @@ public final class AppGroupStore: @unchecked Sendable {
         queue.sync { load(WidgetSpec.self, from: specURL(widgetId: widgetId)) }
     }
     public func deleteWidgetFiles(widgetId: String) {
-        try? FileManager.default.removeItem(at: snapshotURL(widgetId: widgetId))
-        try? FileManager.default.removeItem(at: specURL(widgetId: widgetId))
+        withSnapshotLock(widgetId: widgetId) {
+            try? FileManager.default.removeItem(at: snapshotURL(widgetId: widgetId))
+            try? FileManager.default.removeItem(at: specURL(widgetId: widgetId))
+        }
     }
 
     public func saveIndex(_ entries: [WidgetIndexEntry]) {
@@ -127,12 +143,13 @@ public final class AppGroupStore: @unchecked Sendable {
         }
     }
 
-    /// Mutates a snapshot on disk under a serial queue (AppIntents run in extension process).
+    /// Mutates a snapshot under a process-shared file lock (AppIntents run in an extension process).
     @discardableResult
     public func mutateSnapshot(widgetId: String, _ mutate: (inout WidgetSnapshot) -> Void) -> WidgetSnapshot? {
-        queue.sync { () -> WidgetSnapshot? in
+        withSnapshotLock(widgetId: widgetId) { () -> WidgetSnapshot? in
             guard var snap = loadSnapshotLocked(widgetId: widgetId) else { return nil }
             mutate(&snap)
+            snap.revision += 1
             snap.updatedAt = Date()
             if let data = try? encoder.encode(snap) { writeAtomic(data, to: snapshotURL(widgetId: widgetId)) }
             return snap
@@ -140,6 +157,28 @@ public final class AppGroupStore: @unchecked Sendable {
     }
 
     private func loadSnapshotLocked(widgetId: String) -> WidgetSnapshot? { load(WidgetSnapshot.self, from: snapshotURL(widgetId: widgetId)) }
+
+    /// Coordinates read-modify-write access across the app and WidgetKit processes.
+    /// The dispatch queue handles callers in this process; flock handles the shared container.
+    private func withSnapshotLock<T>(widgetId: String, _ body: () -> T) -> T {
+        queue.sync {
+            let lockURL = snapshotURL(widgetId: widgetId).appendingPathExtension("lock")
+            try? FileManager.default.createDirectory(at: snapshotsDir, withIntermediateDirectories: true)
+            let fd = open(lockURL.path, O_CREAT | O_RDWR, mode_t(0o600))
+            guard fd >= 0 else { return body() }
+            var result = flock(fd, LOCK_EX)
+            while result == -1 && errno == EINTR { result = flock(fd, LOCK_EX) }
+            guard result == 0 else {
+                close(fd)
+                return body()
+            }
+            defer {
+                _ = flock(fd, LOCK_UN)
+                close(fd)
+            }
+            return body()
+        }
+    }
 
     private func load<T: Decodable>(_ type: T.Type, from url: URL) -> T? {
         guard let data = try? Data(contentsOf: url) else { return nil }

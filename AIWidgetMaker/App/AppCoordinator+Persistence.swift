@@ -38,7 +38,7 @@ extension AppCoordinator {
             let records = try ctx.fetch(FetchDescriptor<WidgetRecord>())
             var loaded: [StudioWidget] = []
             for r in records.sorted(by: { $0.createdAt > $1.createdAt }) {
-                guard let spec = try? JSONDecoder().decode(WidgetSpec.self, from: r.specJSON) else { continue }
+                guard let spec = try? WidgetSpecMigrator.decode(r.specJSON) else { continue }
                 if store.loadSpec(widgetId: r.id) == nil { store.saveSpec(spec) }
                 let snap: WidgetSnapshot
                 if let existingSnap = store.loadSnapshot(widgetId: r.id) {
@@ -116,7 +116,10 @@ extension AppCoordinator {
 
     public func persistWidget(_ widget: StudioWidget, reload: Bool = false) {
         store.saveSpec(widget.spec)
-        store.saveSnapshot(widget.snapshot)
+        let savedSnapshot = store.saveSnapshot(widget.snapshot)
+        if let idx = widgets.firstIndex(where: { $0.id == widget.id }) {
+            widgets[idx].snapshot = savedSnapshot
+        }
         syncIndex()
         if let ctx = modelContext {
             let id = widget.id

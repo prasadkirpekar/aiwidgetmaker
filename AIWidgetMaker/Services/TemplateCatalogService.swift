@@ -93,7 +93,7 @@ public enum TemplateCatalogService {
             }
 
             guard let specData = try? JSONSerialization.data(withJSONObject: specDict),
-                  let decodedSpec = try? decoder.decode(WidgetSpec.self, from: specData) else {
+                  let decodedSpec = try? WidgetSpecMigrator.decode(specData, using: decoder) else {
                 continue
             }
 

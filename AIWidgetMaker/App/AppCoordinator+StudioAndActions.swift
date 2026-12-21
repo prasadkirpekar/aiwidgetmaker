@@ -200,7 +200,8 @@ extension AppCoordinator {
                 genStep = 1
                 generatingDetail = "Putting your widget together…"
                 built = try LocalWidgetCompiler.compile(prompt: prompt, currentSpec: existing?.spec)
-                try spend(tier: .builder, title: existing == nil ? "Built \"\(built.spec.title)\"" : "Edited \"\(built.spec.title)\"")
+                // The local compiler makes no AI request and must not consume credits
+                // or increment the AI call counter.
             }
             genStep = 2
             generatingDetail = "Finishing your preview…"

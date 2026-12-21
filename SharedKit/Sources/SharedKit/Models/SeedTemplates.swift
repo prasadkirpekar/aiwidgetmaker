@@ -30,7 +30,7 @@ public enum SeedTemplates {
     }
 
     public static func decode(_ json: String) throws -> WidgetSpec {
-        try JSONDecoder().decode(WidgetSpec.self, from: Data(json.utf8))
+        try WidgetSpecMigrator.decode(Data(json.utf8))
     }
 
     public static var canonical: [WidgetSpec] {

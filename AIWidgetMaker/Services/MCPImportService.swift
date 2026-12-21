@@ -177,7 +177,7 @@ public enum MCPImportService {
         let specData = try JSONSerialization.data(withJSONObject: specObj.foundationValue)
         let spec: WidgetSpec
         do {
-            spec = try decoder.decode(WidgetSpec.self, from: specData)
+            spec = try WidgetSpecMigrator.decode(specData, using: decoder)
         } catch {
             throw MCPImportError.invalidPayload
         }

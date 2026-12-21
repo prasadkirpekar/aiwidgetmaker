@@ -372,7 +372,14 @@ public enum WidgetJSONParser {
         // Branch 1: Full {"spec": ..., "initialSnapshot": ...} envelope.
         if topObject["spec"] != nil {
             do {
-                let envelope = try isoDecoder.decode(WidgetBuildResult.self, from: data)
+                var normalizedObject = topObject
+                if let specObject = topObject["spec"] as? [String: Any] {
+                    let specData = try JSONSerialization.data(withJSONObject: specObject)
+                    let migratedSpecData = try WidgetSpecMigrator.migrateJSON(specData)
+                    normalizedObject["spec"] = try JSONSerialization.jsonObject(with: migratedSpecData)
+                }
+                let normalizedData = try JSONSerialization.data(withJSONObject: normalizedObject)
+                let envelope = try isoDecoder.decode(WidgetBuildResult.self, from: normalizedData)
                 let validSpec = try WidgetSpecValidator.validate(envelope.spec)
                 var snap = envelope.initialSnapshot
                 if snap != nil {
@@ -427,7 +434,7 @@ public enum WidgetJSONParser {
                         }
                     }
                     let mergedData = try JSONSerialization.data(withJSONObject: baseDict)
-                    mergedSpec = try isoDecoder.decode(WidgetSpec.self, from: mergedData)
+                    mergedSpec = try WidgetSpecMigrator.decode(mergedData, using: isoDecoder)
                 } else {
                     mergedSpec = baseSpec
                 }

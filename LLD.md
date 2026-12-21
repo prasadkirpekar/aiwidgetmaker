@@ -256,6 +256,8 @@ public enum WidgetAction: Codable, Equatable, Sendable {
 }
 ```
 
+External and stored widget JSON is normalized through `WidgetSpecMigrator` before decoding. Legacy specs that omit `schemaVersion` are promoted to version 1; an explicit unsupported version is rejected until a migration for it exists.
+
 ### 4.2 Strict `WidgetSpecValidator` Rules
 
 Run `WidgetSpecValidator.validate(_ spec: WidgetSpec) throws -> WidgetSpec` on **every** LLM response and **every** imported template before saving:
@@ -485,7 +487,7 @@ Run `WidgetSpecValidator.validate(_ spec: WidgetSpec) throws -> WidgetSpec` on *
 
 ### 5.1 Dual-Storage Split (Why SwiftData + App Group JSON Files)
 - **Main App (SwiftData):** Stores full `WidgetRecord`, full `ChatMessageRecord` edit histories, `CreditLedgerRecord`, `DataSourceRecord`, and `RemoteMCPRecord` inside the App Group SQLite store (`group.app.aiwidgetmaker.shared/aiwidgetmaker.sqlite`).
-- **WidgetKit + AppIntents (Fast JSON Files):** Reading/writing a 1 KB JSON snapshot (`group.app.aiwidgetmaker.shared/snapshots/<widgetId>.json`) takes `< 2ms` and uses negligible RAM compared to initializing a full `ModelContainer` inside a 30 MB WidgetKit process. Every Main App edit or `AppIntent` mutation writes the updated `WidgetSnapshot` atomically using `NSFileCoordinator` and calls `WidgetCenter.shared.reloadTimelines(ofKind: "ConfigurableAIWidget")`.
+- **WidgetKit + AppIntents (Fast JSON Files):** Reading/writing a 1 KB JSON snapshot (`group.app.aiwidgetmaker.shared/snapshots/<widgetId>.json`) uses negligible RAM compared to initializing a full `ModelContainer` inside a 30 MB WidgetKit process. Snapshot reads and read-modify-write operations use a process-shared file lock plus atomic replacement, since the app and WidgetKit extension run in separate processes. Older in-memory snapshots do not replace newer disk snapshots.
 
 ### 5.2 SwiftData `@Model` Definitions (`AIWidgetMaker/Data/SwiftDataModels.swift`)
 
@@ -555,7 +557,7 @@ public final class RemoteMCPRecord {
 
 ### 5.3 App Group Snapshot Schema (`SharedKit/Sources/SharedKit/Models/WidgetSnapshot.swift`)
 
-`AppGroupStore` stores each widget's Codable spec and runtime snapshot under the App Group container and maintains an index used by `WidgetConfigQuery`. The current snapshot includes string and numeric bindings, string and numeric arrays, timestamps, named checklists, undo history, update time, and an optional last error. `numbers` use `Double`, not `Int`. Read `WidgetSnapshot.swift` for the exact coding keys and defaults.
+`AppGroupStore` stores each widget's Codable spec and runtime snapshot under the App Group container and maintains an index used by `WidgetConfigQuery`. The current snapshot includes a monotonic revision, string and numeric bindings, string and numeric arrays, timestamps, named checklists, undo history, update time, and an optional last error. Old snapshots without a revision decode as revision 0. `numbers` use `Double`, not `Int`. Read `WidgetSnapshot.swift` for the exact coding keys and defaults.
 
 ### 5.4 Keychain and App Group Defaults
 
@@ -594,7 +596,7 @@ The hosted and direct clients include JSON repair handling where implemented. Cu
 | `POST /mcp` | Serve the public Streamable HTTP MCP tools for schema lookup and widget create/get/update. |
 | `DELETE /v1/auth/account` | Delete the signed-in hosted account. |
 
-The Worker uses D1 and AI bindings. It stores account and transaction state, template/import data, and bounded AI generation logs/cache entries; do not describe it as a zero-prompt-storage service. BYOK requests are sent directly from the device to the selected provider and do not use this proxy. See `BackendProxy/src/index.ts`, `auth.ts`, `ai.ts`, and `mcp.ts` for current request details.
+The Worker uses D1 and AI bindings. It stores account and transaction state, template/import data, and bounded AI generation logs/cache entries; do not describe it as a zero-prompt-storage service. Account deletion removes that account's generation logs, and the async log insert checks that the account still exists so a late write cannot recreate them. BYOK requests are sent directly from the device to the selected provider and do not use this proxy. See `BackendProxy/src/index.ts`, `auth.ts`, `ai.ts`, and `mcp.ts` for current request details.
 
 ### 6.4 Direct BYOK Providers
 
@@ -666,11 +668,11 @@ The StoreKit product identifiers retain their original numeric suffixes; the in-
 | Template Gallery (`Use Template`) | **`0 credits`** | **`0 credits`** |
 | Local widget actions and local builds | **`0 credits`** | **`0 credits`** |
 
-The `CreditCost` implementation is authoritative: the current starter grant is 5, builder cost is 1, refresh/ask cost is 1, and BYOK cost is 0. HealthKit, Open-Meteo, and user-configured remote sources are feature-flagged off in the current app configuration.
+The `CreditCost` implementation is authoritative: the current starter grant is 5, builder cost is 1, refresh/ask cost is 1, and BYOK cost is 0. Local builds are free and do not increment the daily AI call counter because they make no AI request. HealthKit, Open-Meteo, and user-configured remote sources are feature-flagged off in the current app configuration.
 
 ### 8.3 StoreKit 2 Purchase Flow (`StoreKitCreditsManager.swift`)
 
-The app listens to `Transaction.updates`, loads the configured consumable products, and verifies successful StoreKit transactions. When the hosted proxy is configured, the transaction JWS is posted to `/v1/credits/verify-iap` and the server balance is synchronized. Local StoreKit configuration uses the verified transaction and applies the pack locally. Unavailable products or unverified transactions do not grant credits. The transaction ID is tracked to avoid duplicate local processing.
+The app listens to `Transaction.updates`, loads the configured consumable products, and verifies successful StoreKit transactions. When the hosted proxy is configured, the transaction JWS is posted to `/v1/credits/verify-iap` and the server balance is synchronized. A backend verification failure does not grant local credits or finish the transaction; the transaction remains available for StoreKit retry. Without a configured proxy, a verified transaction applies the pack locally. Unavailable products or unverified transactions do not grant credits. Transaction IDs are tracked and concurrent delivery from the purchase result and update listener is coalesced.
 
 ---
 

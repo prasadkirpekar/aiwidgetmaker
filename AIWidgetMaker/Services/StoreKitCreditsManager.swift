@@ -37,6 +37,8 @@ public final class StoreKitCreditsManager {
     public var onServerBalanceSynced: ((Int) -> Void)?
 
     private var updatesTask: Task<Void, Never>?
+    @ObservationIgnored private let transactionGate = TransactionProcessingGate()
+    @ObservationIgnored private let processedIDsLock = NSLock()
 
     public init() {}
 
@@ -82,11 +84,7 @@ public final class StoreKitCreditsManager {
             case .success(let verification):
                 switch verification {
                 case .verified(let transaction):
-                    if markTransactionProcessedIfNew(transaction.id) {
-                        await credit(jws: verification.jwsRepresentation, pack: pack)
-                    }
-                    await transaction.finish()
-                    return true
+                    return await settle(transaction, jws: verification.jwsRepresentation, pack: pack)
                 case .unverified(_, let error):
                     lastError = "Couldn't verify your purchase with Apple. Please try again."
                     _ = error
@@ -120,40 +118,105 @@ public final class StoreKitCreditsManager {
     private func handle(_ result: VerificationResult<Transaction>) async {
         switch result {
         case .verified(let transaction):
-            if let pack = Self.fallbackPacks.first(where: { $0.productID == transaction.productID }),
-               markTransactionProcessedIfNew(transaction.id) {
-                await credit(jws: result.jwsRepresentation, pack: pack)
+            if let pack = Self.fallbackPacks.first(where: { $0.productID == transaction.productID }) {
+                _ = await settle(transaction, jws: result.jwsRepresentation, pack: pack)
+            } else {
+                await transaction.finish()
             }
-            await transaction.finish()
         case .unverified(_, _):
             break
         }
     }
 
-    private func credit(jws: String, pack: Pack) async {
-        // Verify with Widget AI when configured (idempotent by transaction id).
-        var serverBalance: Int?
-        if HostedCreditsAIClient().isConfigured {
-            serverBalance = try? await HostedCreditsAIClient().verifyIAP(jws: jws)
+    /// A failed backend check leaves the transaction unfinished so StoreKit can
+    /// deliver it again. The backend's transaction ID check makes retries safe.
+    private func settle(_ transaction: Transaction, jws: String, pack: Pack) async -> Bool {
+        if isTransactionProcessed(transaction.id) {
+            await transaction.finish()
+            return true
         }
-        await MainActor.run {
-            if let bal = serverBalance {
-                onServerBalanceSynced?(bal)
-                onCreditsGranted?(pack.credits, "Purchased \(pack.title)", true)
-            } else {
+
+        guard await transactionGate.begin(transaction.id) else {
+            return await transactionGate.waitUntilSettled(transaction.id)
+        }
+        var settled = false
+        if HostedCreditsAIClient().isConfigured {
+            do {
+                let balance = try await HostedCreditsAIClient().verifyIAP(jws: jws)
+                await MainActor.run {
+                    lastError = nil
+                    onServerBalanceSynced?(balance)
+                    onCreditsGranted?(pack.credits, "Purchased \(pack.title)", true)
+                }
+                settled = true
+            } catch {
+                await MainActor.run {
+                    lastError = "Purchase verification is temporarily unavailable. Your purchase will be retried."
+                }
+            }
+        } else {
+            // Local StoreKit configuration and offline builds have no hosted
+            // ledger. A verified Apple transaction is their local source of truth.
+            await MainActor.run {
+                lastError = nil
                 onCreditsGranted?(pack.credits, "Purchased \(pack.title)", false)
             }
+            settled = true
         }
+
+        if settled {
+            markTransactionProcessed(transaction.id)
+            await transaction.finish()
+        }
+        await transactionGate.end(transaction.id, settled: settled)
+        return settled
     }
 
-    private func markTransactionProcessedIfNew(_ txId: UInt64) -> Bool {
+    private func isTransactionProcessed(_ txId: UInt64) -> Bool {
+        processedIDsLock.lock()
+        defer { processedIDsLock.unlock() }
+        let ids = AppGroupStore.defaults.stringArray(forKey: "storekit.processedTxIds") ?? []
+        return ids.contains(String(txId))
+    }
+
+    private func markTransactionProcessed(_ txId: UInt64) {
+        processedIDsLock.lock()
+        defer { processedIDsLock.unlock() }
         let key = "storekit.processedTxIds"
         let idStr = String(txId)
         var existing = AppGroupStore.defaults.stringArray(forKey: key) ?? []
-        guard !existing.contains(idStr) else { return false }
-        existing.append(idStr)
+        if !existing.contains(idStr) { existing.append(idStr) }
         if existing.count > 200 { existing.removeFirst(existing.count - 200) }
         AppGroupStore.defaults.set(existing, forKey: key)
-        return true
+    }
+}
+
+private actor TransactionProcessingGate {
+    private var active = Set<UInt64>()
+    private var completed: [UInt64: Bool] = [:]
+    private var waiters: [UInt64: [CheckedContinuation<Bool, Never>]] = [:]
+
+    func begin(_ id: UInt64) -> Bool {
+        let started = active.insert(id).inserted
+        if started { completed.removeValue(forKey: id) }
+        return started
+    }
+
+    func waitUntilSettled(_ id: UInt64) async -> Bool {
+        if !active.contains(id) { return completed[id] ?? false }
+        return await withCheckedContinuation { continuation in
+            waiters[id, default: []].append(continuation)
+        }
+    }
+
+    func end(_ id: UInt64, settled: Bool) {
+        active.remove(id)
+        completed[id] = settled
+        if completed.count > 200, let first = completed.keys.first {
+            completed.removeValue(forKey: first)
+        }
+        for waiter in waiters.removeValue(forKey: id) ?? [] {
+            waiter.resume(returning: settled)
+        }
     }
 }

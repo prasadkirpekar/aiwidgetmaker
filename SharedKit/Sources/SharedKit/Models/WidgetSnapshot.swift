@@ -13,6 +13,7 @@ public struct CounterUndoEntry: Codable, Equatable, Sendable {
 
 public struct WidgetSnapshot: Codable, Equatable, Sendable {
     public var widgetId: String
+    public var revision: UInt64
     public var updatedAt: Date
     public var lastError: String?
     public var strings: [String: String]
@@ -24,18 +25,18 @@ public struct WidgetSnapshot: Codable, Equatable, Sendable {
     public var undoStack: [CounterUndoEntry]
 
     private enum CodingKeys: String, CodingKey {
-        case widgetId, updatedAt, lastError, strings, numbers
+        case widgetId, revision, updatedAt, lastError, strings, numbers
         case stringArrays, numberArrays, timestamps, checklists, undoStack
     }
 
-    public init(widgetId: String, updatedAt: Date = Date(), lastError: String? = nil,
+    public init(widgetId: String, revision: UInt64 = 0, updatedAt: Date = Date(), lastError: String? = nil,
                 strings: [String: String] = [:], numbers: [String: Double] = [:],
                 stringArrays: [String: [String]] = [:],
                 numberArrays: [String: [Double]] = [:],
                 timestamps: [String: Date] = [:],
                 checklists: [String: [ChecklistEntry]] = [:],
                 undoStack: [CounterUndoEntry] = []) {
-        self.widgetId = widgetId; self.updatedAt = updatedAt; self.lastError = lastError
+        self.widgetId = widgetId; self.revision = revision; self.updatedAt = updatedAt; self.lastError = lastError
         self.strings = strings; self.numbers = numbers
         self.stringArrays = stringArrays; self.numberArrays = numberArrays
         self.timestamps = timestamps; self.checklists = checklists
@@ -45,6 +46,7 @@ public struct WidgetSnapshot: Codable, Equatable, Sendable {
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         widgetId = try c.decodeIfPresent(String.self, forKey: .widgetId) ?? ""
+        revision = try c.decodeIfPresent(UInt64.self, forKey: .revision) ?? 0
         updatedAt = try c.decodeIfPresent(Date.self, forKey: .updatedAt) ?? Date()
         lastError = try c.decodeIfPresent(String.self, forKey: .lastError)
         strings = try c.decodeIfPresent([String: String].self, forKey: .strings) ?? [:]

@@ -14,14 +14,14 @@ open AIWidgetMaker.xcodeproj # run scheme "AIWidgetMaker" on an iOS 17+ simulato
 
 - **Simulator:** unsigned builds are supported with `CODE_SIGNING_ALLOWED=NO`. Without the App Group entitlement, shared files use the app's documents container.
 - **Device:** `project.yml` defines the team, bundle IDs (`app.aiwidgetmaker` and `app.aiwidgetmaker.widgets`), and App Group (`group.app.aiwidgetmaker.shared`).
-- **StoreKit testing:** attach `AIWidgetMaker.storekit` to the scheme under Edit Scheme → Run → Options. The products are `app.aiwidgetmaker.credits.300`, `.1200`, and `.4000`. The app displays fallback pack labels if StoreKit products are unavailable and does not grant credits for a failed or unavailable purchase.
+- **StoreKit testing:** attach `AIWidgetMaker.storekit` to the scheme under Edit Scheme → Run → Options. The products are `app.aiwidgetmaker.credits.300`, `.1200`, and `.4000`. The app displays fallback pack labels if StoreKit products are unavailable. Hosted purchases are credited only after backend verification; a temporary verification failure leaves the transaction pending for retry.
 - **QA launch flag:** pass `AIWM_SKIP_ONBOARDING` to skip onboarding.
 
 ## Architecture
 
 | Area | Implementation |
 |---|---|
-| Widget definition and validation | `SharedKit/Sources/SharedKit/Models/WidgetSpec.swift` and `Validation/WidgetSpecValidator.swift` define and validate the declarative widget tree. |
+| Widget definition and validation | `SharedKit/Sources/SharedKit/Models/WidgetSpec.swift`, `WidgetSpecMigrator.swift`, and `Validation/WidgetSpecValidator.swift` define, normalize legacy versionless specs, and validate the declarative widget tree. |
 | Shared widget rendering | `SharedKit/Sources/SharedKit/Rendering/` renders the same `WidgetSpec` in the app and WidgetKit extension. |
 | App state and persistence | SwiftData stores app records; `SharedKit/Sources/SharedKit/Storage/AppGroupStore.swift` shares widget specs, snapshots, and picker index with the extension. Secrets are stored in Keychain. |
 | App navigation and flows | `AIWidgetMaker/Views/` contains the four tab roots, onboarding, studio, widget board, gallery, settings, and sheets. `AIWidgetMaker/App/AppCoordinator*.swift` coordinates app state and actions. |
@@ -32,7 +32,7 @@ open AIWidgetMaker.xcodeproj # run scheme "AIWidgetMaker" on an iOS 17+ simulato
 
 ## Credit model
 
-The current app grants **5 starter credits** after sign-in. A hosted Studio build or edit costs **1 credit**; BYOK and local builds cost **0 credits**. The in-app fallback StoreKit catalog lists packs of 60, 240, and 800 credits for the product IDs above, with fallback prices of $1.99, $4.99, and $9.99. StoreKit's localized product price is used when available.
+The current app grants **5 starter credits** after sign-in. A hosted Studio build or edit costs **1 credit**; BYOK and local builds cost **0 credits**. Local builds also do not count toward the daily AI call limit because they make no AI request. The in-app fallback StoreKit catalog lists packs of 60, 240, and 800 credits for the product IDs above, with fallback prices of $1.99, $4.99, and $9.99. StoreKit's localized product price is used when available.
 
 ## Feature rollout
 
