@@ -1,0 +1,374 @@
+import SwiftUI
+import SharedKit
+
+// LLD §9.2C — Unified Widget Studio: NO bottom tab bar, flush bottom chat dock.
+struct UnifiedStudioView: View {
+    @Environment(AppCoordinator.self) private var coordinator
+    @Environment(\.colorScheme) private var colorScheme
+    @FocusState private var focused: Bool
+
+    private var draft: StudioWidget? { coordinator.draftWidgetId.flatMap { id in coordinator.widgets.first(where: { $0.id == id }) } }
+    private var messages: [ChatMsg] { coordinator.currentStudioMessages() }
+    private var hasMessages: Bool { !messages.isEmpty || coordinator.generating }
+    private var showQuickSuggestions: Bool {
+        draft != nil && !coordinator.generating && !messages.contains(where: { $0.role == "user" })
+    }
+
+    var body: some View {
+        @Bindable var c = coordinator
+        VStack(spacing: 0) {
+            header
+            if let w = draft {
+                pinnedPreviewStage(w)
+            }
+            ScrollViewReader { proxy in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 14) {
+                        if !hasMessages && draft == nil {
+                            emptyState
+                        } else {
+                            ForEach(messages) { msg in messageRow(msg).id(msg.id) }
+                            if showQuickSuggestions {
+                                quickSuggestionsSection
+                            }
+                            if coordinator.generating {
+                                if draft != nil {
+                                    HStack(spacing: 8) {
+                                        ProgressView()
+                                            .controlSize(.small)
+                                        Text(coordinator.generatingDetail.isEmpty ? "Updating with \(activeModelBadge)…" : coordinator.generatingDetail)
+                                            .font(.system(size: 14, weight: .medium))
+                                            .foregroundStyle(.secondary)
+                                    }
+                                    .padding(.horizontal, 4)
+                                    .padding(.vertical, 6)
+                                    .id("gen")
+                                } else {
+                                    StudioGeneratingBubble(
+                                        step: coordinator.genStep,
+                                        modelLabel: activeModelBadge,
+                                        detail: coordinator.generatingDetail
+                                    )
+                                    .id("gen")
+                                }
+                            }
+                            if FeatureFlags.remoteDataSourcesAndMCP && coordinator.pendingEscalation { EditAccessEscalationCard() }
+                        }
+                    }
+                    .padding(.horizontal, 20)
+                    .padding(.vertical, 14)
+                }
+                .scrollDismissesKeyboard(.interactively)
+                .onChange(of: messages.count) { _, _ in
+                    if let last = messages.last { withAnimation { proxy.scrollTo(last.id, anchor: .bottom) } }
+                }
+                .onChange(of: coordinator.generating) { _, g in
+                    if g { withAnimation { proxy.scrollTo("gen", anchor: .bottom) } }
+                }
+                .onChange(of: coordinator.genStep) { _, _ in
+                    if coordinator.generating { withAnimation { proxy.scrollTo("gen", anchor: .bottom) } }
+                }
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    dock
+                }
+            }
+        }
+        .background(Color(uiColor: .systemGroupedBackground).ignoresSafeArea())
+        .toolbar(.hidden, for: .navigationBar)
+    }
+
+    private func pinnedPreviewStage(_ w: StudioWidget) -> some View {
+        let family = w.spec.preferredFamily ?? .medium
+        let maxHeight: CGFloat = family == .large ? (focused ? 185 : 270) : (focused ? 155 : 195)
+        return ZStack {
+            WidgetCardView(
+                widget: w,
+                size: family,
+                surface: .default,
+                showMeta: false,
+                constrainToWidgetFrame: true,
+                maxPreviewHeight: maxHeight
+            )
+            .opacity(coordinator.generating ? 0.42 : 1.0)
+            .animation(.easeInOut(duration: 0.2), value: w.spec)
+            .animation(.easeInOut(duration: 0.2), value: coordinator.generating)
+
+            if coordinator.generating {
+                HStack(spacing: 6) {
+                    ProgressView()
+                        .controlSize(.small)
+                    Text("Updating widget…")
+                        .font(.system(size: 13, weight: .semibold))
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 7)
+                .background(.ultraThinMaterial, in: Capsule())
+                .overlay(Capsule().stroke(Color.primary.opacity(0.08), lineWidth: 1))
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, 20)
+        .padding(.top, focused ? 2 : 6)
+        .padding(.bottom, focused ? 4 : 8)
+    }
+
+    private var header: some View {
+        ZStack {
+            HStack(spacing: 7) {
+                if draft == nil {
+                    Image(systemName: "sparkles").foregroundStyle(Color(hex: 0x2563EB))
+                }
+                Text(draft?.title ?? "Widget Studio")
+                    .font(.system(size: 17, weight: .bold))
+                    .lineLimit(1)
+            }
+            .padding(.horizontal, draft == nil ? 16 : 96)
+
+            HStack(spacing: 2) {
+                if draft != nil {
+                    Button {
+                        coordinator.newBlankStudio()
+                    } label: {
+                        Image(systemName: "square.and.pencil")
+                            .font(.system(size: 19, weight: .medium))
+                            .frame(minWidth: 44, minHeight: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("New Widget")
+                }
+                Spacer()
+                if let draft {
+                    if coordinator.canUndoSpecEdit(draft.id) && !coordinator.generating {
+                        Button {
+                            coordinator.undoLastSpecEdit(draft.id)
+                        } label: {
+                            Image(systemName: "arrow.uturn.backward")
+                                .font(.system(size: 18, weight: .semibold))
+                                .frame(minWidth: 40, minHeight: 44)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Undo last edit")
+                    }
+                    Menu {
+                        Button {
+                            coordinator.copyWidgetForExternalAI(draft.id)
+                        } label: {
+                            Label("Edit with ChatGPT / Claude", systemImage: "sparkles")
+                        }
+                        Button {
+                            coordinator.activeSheet = .addToHome(widgetId: draft.id)
+                        } label: {
+                            Label("Add to Home Screen", systemImage: "plus.square.on.square")
+                        }
+                        Button {
+                            coordinator.duplicateWidget(draft.id)
+                        } label: {
+                            Label("Duplicate", systemImage: "doc.on.doc")
+                        }
+                    } label: {
+                        Image(systemName: "ellipsis.circle")
+                            .font(.system(size: 19))
+                            .frame(minWidth: 36, minHeight: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("More widget actions")
+                    Button { coordinator.activeSheet = .widgetCustomizer(widgetId: draft.id) } label: {
+                        Image(systemName: "paintbrush.pointed")
+                            .font(.system(size: 20))
+                            .frame(minWidth: 44, minHeight: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Customize Style & Content")
+                }
+            }
+        }
+        .frame(minHeight: 44)
+        .padding(.horizontal, 8)
+    }
+
+    private var emptyState: some View { StudioEmptyStateView() }
+
+    private var activeModelBadge: String {
+        if coordinator.mode == .byok, let p = coordinator.activeProviderWithKey() {
+            return p.builderModel.isEmpty ? p.providerId.displayName : p.builderModel
+        }
+        return HostedCreditsAIClient().isConfigured ? "Widget AI" : "Local Builder"
+    }
+
+    @ViewBuilder
+    private func messageRow(_ msg: ChatMsg) -> some View {
+        if msg.role == "user" {
+            HStack { Spacer(minLength: 60); Text(msg.text).font(.system(size: 15)).foregroundStyle(.white)
+                .padding(.horizontal, 14).padding(.vertical, 11)
+                .background(RoundedRectangle(cornerRadius: 18).fill(Color(hex: 0x2563EB)))
+            }
+        } else if msg.kind == "nocredits" {
+            VStack(alignment: .leading, spacing: 10) {
+                PillBadge(text: "No Credits Remaining", tone: "amber")
+                Text(msg.text).font(.system(size: 15))
+                HStack(spacing: 8) {
+                    Button("Buy Credits") { coordinator.activeSheet = .paywall }
+                        .font(.system(size: 14, weight: .semibold)).foregroundStyle(.white)
+                        .padding(.horizontal, 12).frame(minHeight: 44)
+                        .background(RoundedRectangle(cornerRadius: 10).fill(Color(hex: 0x2563EB)))
+                    Button("Use Own API Key") {
+                        coordinator.path.append(.byokProvider(providerId: "anthropic"))
+                    }.font(.system(size: 14, weight: .semibold)).padding(.horizontal, 12).frame(minHeight: 44)
+                        .background(RoundedRectangle(cornerRadius: 10).fill(Color.secondary.opacity(0.12)))
+                }
+            }.padding(14).frame(maxWidth: .infinity, alignment: .leading).groupedCard()
+        } else {
+            HStack {
+                Text(msg.text)
+                    .font(.system(size: 15))
+                    .lineSpacing(3)
+                    .foregroundStyle(.primary)
+                    .padding(.horizontal, 4)
+                    .padding(.vertical, 2)
+                Spacer(minLength: 24)
+            }
+        }
+    }
+
+    private var quickSuggestionsSection: some View {
+        let cols = [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)]
+        return VStack(alignment: .leading, spacing: 8) {
+            Text("Quick tweaks")
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 2)
+            LazyVGrid(columns: cols, spacing: 8) {
+                chip("Larger text", "Use larger text for key numbers")
+                chip("Add sparkline", "Add a trend sparkline chart")
+                chip("Add quick-add", "Add a quick-add button row")
+                chip("Add QR code", "Add a scannable QR code")
+                chip("Connect Reminders", "Connect Apple Reminders tasks")
+                if FeatureFlags.healthKit {
+                    chip("Daily steps", "Show my daily steps from Apple Health")
+                } else {
+                    chip("Deep berry look", "Change palette to deep berry")
+                }
+            }
+        }
+        .padding(.top, 2)
+    }
+
+    private var dock: some View {
+        let placeholderText: String = {
+            guard let d = draft else { return "Describe a widget to build…" }
+            return "Ask AI to tweak \"\(d.title)\"…"
+        }()
+        let hasText = !coordinator.studioPrompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+
+        return VStack(alignment: .leading, spacing: 10) {
+            TextField(
+                placeholderText,
+                text: Binding(get: { coordinator.studioPrompt }, set: { coordinator.studioPrompt = $0 }),
+                axis: .vertical
+            )
+            .font(.system(size: 16))
+            .lineLimit(2...5)
+            .frame(minHeight: 42, alignment: .topLeading)
+            .focused($focused)
+            .disabled(coordinator.generating)
+            .onSubmit {
+                focused = false
+                coordinator.submitStudioPrompt(coordinator.studioPrompt)
+            }
+
+            HStack(spacing: 8) {
+                StudioModelMenu()
+                    .disabled(coordinator.generating)
+                StudioSourcesMenu()
+                    .disabled(coordinator.generating)
+                Spacer(minLength: 4)
+                Button {
+                    focused = false
+                    coordinator.submitStudioPrompt(coordinator.studioPrompt)
+                } label: {
+                    Group {
+                        if coordinator.generating {
+                            ProgressView()
+                                .controlSize(.small)
+                                .tint(.white)
+                        } else {
+                            Image(systemName: "arrow.up")
+                                .font(.system(size: 15, weight: .bold))
+                                .foregroundStyle(hasText ? Color.white : Color.secondary)
+                        }
+                    }
+                    .frame(width: 36, height: 36)
+                    .background(
+                        Circle().fill(
+                            coordinator.generating
+                                ? Color(hex: 0x2563EB).opacity(0.75)
+                                : (hasText ? Color(hex: 0x2563EB) : Color.primary.opacity(colorScheme == .dark ? 0.12 : 0.08))
+                        )
+                    )
+                }
+                .disabled(coordinator.generating || !hasText)
+                .accessibilityLabel(coordinator.generating ? "Building widget" : "Send prompt")
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.top, 12)
+        .padding(.bottom, 10)
+        .background(
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                .fill(Color(uiColor: .secondarySystemGroupedBackground))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                .stroke(colorScheme == .dark ? Color.white.opacity(0.14) : Color.black.opacity(0.10), lineWidth: 1)
+        )
+        .padding(.horizontal, 20)
+        .padding(.top, 8)
+        .padding(.bottom, 14)
+        .background {
+            LinearGradient(
+                colors: [
+                    Color(uiColor: .systemGroupedBackground).opacity(0),
+                    Color(uiColor: .systemGroupedBackground).opacity(0.92),
+                    Color(uiColor: .systemGroupedBackground),
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            .ignoresSafeArea(edges: .bottom)
+            .allowsHitTesting(false)
+        }
+    }
+
+    private func chip(_ title: String, _ prompt: String) -> some View {
+        Button { coordinator.submitStudioPrompt(prompt) } label: {
+            Text(title)
+                .font(.system(size: 13, weight: .medium))
+                .lineLimit(1)
+                .frame(maxWidth: .infinity, minHeight: 38, alignment: .center)
+                .padding(.horizontal, 10)
+                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color(uiColor: .secondarySystemGroupedBackground)))
+                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Color.secondary.opacity(0.2), lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+        .disabled(coordinator.generating)
+    }
+}
+
+// MARK: - Canvas Previews
+#Preview("Studio Empty") {
+    UnifiedStudioView()
+        .environment(PreviewSupport.make())
+}
+#Preview("Studio — Meeting Loaded") {
+    UnifiedStudioView()
+        .environment(PreviewSupport.make { $0.openWidgetInStudio("w-meeting") })
+}
+#Preview("Studio — Dark") {
+    UnifiedStudioView()
+        .environment(PreviewSupport.make(appearance: .dark) { $0.openWidgetInStudio("w-pickleball") })
+}
+

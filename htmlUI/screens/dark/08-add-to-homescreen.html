@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>08 Add to Home Screen Guide (Dark)</title>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "surface": "#111318",
+            "surface-container": "#1C1F26",
+            "surface-container-high": "#232731",
+            "surface-container-highest": "#2A2E39",
+            "surface-container-low": "#15181F",
+            "surface-container-lowest": "#0D0F13",
+            "background": "#111318",
+            "on-surface": "#F8FAFC",
+            "on-surface-variant": "#94A3B8",
+            "primary": "#3B82F6",
+            "primary-container": "#2563EB",
+            "on-primary": "#FFFFFF",
+            "secondary": "#22C55E",
+            "outline": "rgba(255,255,255,0.08)",
+            "outline-variant": "rgba(255,255,255,0.12)"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "fontFamily": {
+            "headline": ["Plus Jakarta Sans"],
+            "display": ["Plus Jakarta Sans"],
+            "body": ["Inter"],
+            "label": ["Inter"]
+          }
+        },
+      },
+    }
+  </script>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+</head>
+<body class="bg-black/75 text-[#F8FAFC] font-body antialiased min-h-screen flex items-end md:items-center justify-center p-0 md:p-6">
+<!-- Mobile Device Shell Frame -->
+<div class="w-full max-w-[390px] min-h-screen md:min-h-[880px] bg-[#111318] flex flex-col justify-between relative shadow-2xl rounded-t-[28px] md:rounded-[28px] overflow-hidden border border-[rgba(255,255,255,0.08)]">
+<!-- Modal Sheet Header -->
+<div class="w-full pt-3 pb-2 px-4 bg-[#111318] border-b border-[rgba(255,255,255,0.08)] sticky top-0 z-30 flex flex-col items-center backdrop-blur-md bg-opacity-90">
+<!-- Drag Handle -->
+<div class="w-10 h-1.5 bg-[#2A2E39] rounded-full mb-3"></div>
+<div class="w-full flex items-center justify-between">
+<h1 class="font-headline text-lg font-bold text-[#F8FAFC]">Add to Home Screen</h1>
+<button class="text-[#3B82F6] font-semibold text-sm min-h-[44px] min-w-[44px] flex items-center justify-end">Done</button>
+</div>
+</div>
+<!-- Scrollable Content Canvas -->
+<div class="flex-1 overflow-y-auto px-4 py-5 space-y-5 pb-28">
+<!-- Interactive iPhone Home Screen Wallpaper Mockup -->
+<div class="w-full rounded-[28px] p-4 bg-gradient-to-br from-[#15181F] via-[#1C1F26] to-[#111318] text-[#F8FAFC] relative shadow-xl overflow-hidden border border-[rgba(255,255,255,0.08)]">
+<!-- Wallpaper Ambient Glow -->
+<div class="absolute -top-12 -right-12 w-48 h-48 bg-blue-500/10 rounded-full blur-3xl pointer-events-none"></div>
+<div class="absolute -bottom-12 -left-12 w-48 h-48 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none"></div>
+<div class="text-[11px] font-semibold tracking-wider text-[#94A3B8] mb-3 flex items-center justify-between">
+<span>LIVE PREVIEW</span>
+<span class="flex items-center gap-1 text-[#22C55E]"><span class="w-1.5 h-1.5 rounded-full bg-[#22C55E]"></span> Ready</span>
+</div>
+<!-- Grid Layout simulating iOS Springboard -->
+<div class="grid grid-cols-4 gap-3 mb-4">
+<!-- Safari App Icon -->
+<div class="flex flex-col items-center gap-1">
+<div class="w-12 h-12 rounded-2xl bg-gradient-to-tr from-blue-600 to-cyan-400 flex items-center justify-center shadow-md">
+<span class="material-symbols-outlined text-white text-xl" style="font-variation-settings: 'FILL' 1;">explore</span>
+</div>
+<span class="text-[11px] text-[#F8FAFC]/90 font-medium">Safari</span>
+</div>
+<!-- Messages App Icon -->
+<div class="flex flex-col items-center gap-1">
+<div class="w-12 h-12 rounded-2xl bg-gradient-to-tr from-emerald-500 to-teal-400 flex items-center justify-center shadow-md">
+<span class="material-symbols-outlined text-white text-xl" style="font-variation-settings: 'FILL' 1;">chat</span>
+</div>
+<span class="text-[11px] text-[#F8FAFC]/90 font-medium">Messages</span>
+</div>
+<!-- Photos App Icon -->
+<div class="flex flex-col items-center gap-1">
+<div class="w-12 h-12 rounded-2xl bg-gradient-to-tr from-amber-500 via-rose-500 to-purple-600 flex items-center justify-center shadow-md">
+<span class="material-symbols-outlined text-white text-xl" style="font-variation-settings: 'FILL' 1;">photo_library</span>
+</div>
+<span class="text-[11px] text-[#F8FAFC]/90 font-medium">Photos</span>
+</div>
+<!-- Music App Icon -->
+<div class="flex flex-col items-center gap-1">
+<div class="w-12 h-12 rounded-2xl bg-gradient-to-tr from-rose-600 to-pink-500 flex items-center justify-center shadow-md">
+<span class="material-symbols-outlined text-white text-xl" style="font-variation-settings: 'FILL' 1;">headphones</span>
+</div>
+<span class="text-[11px] text-[#F8FAFC]/90 font-medium">Music</span>
+</div>
+</div>
+<!-- Medium Widget Integration -->
+<div class="w-full bg-[#9F1239] rounded-[22px] p-4 text-white shadow-lg border border-white/10 relative group transition-transform active:scale-[0.98]">
+<div class="flex items-center justify-between mb-2">
+<div class="flex items-center gap-2">
+<div class="w-6 h-6 rounded-lg bg-white/20 flex items-center justify-center">
+<span class="material-symbols-outlined text-xs text-white" style="font-variation-settings: 'FILL' 1;">widgets</span>
+</div>
+<span class="text-xs font-semibold tracking-wide text-white/90">AIWidgetMaker</span>
+</div>
+<span class="text-[11px] bg-black/20 px-2 py-0.5 rounded-full text-white/80">Medium</span>
+</div>
+<div class="space-y-1">
+<h2 class="text-sm font-bold tracking-tight">Launch in 31 days</h2>
+<p class="text-xs text-white/80 font-medium">2 tasks left · QA complete</p>
+</div>
+</div>
+</div>
+<!-- Segmented Controls (Size & Appearance) -->
+<div class="space-y-3">
+<!-- Size Selector -->
+<div>
+<label class="block text-xs font-semibold text-[#94A3B8] mb-1.5 uppercase tracking-wider">Widget Size</label>
+<div class="bg-[#1C1F26] border border-[rgba(255,255,255,0.08)] p-1 rounded-xl flex items-center justify-between">
+<button class="flex-1 py-1.5 text-xs font-medium text-[#94A3B8] rounded-lg transition-all hover:text-[#F8FAFC]">Small 2×2</button>
+<button class="flex-1 py-1.5 text-xs font-semibold text-[#F8FAFC] bg-[#2A2E39] rounded-lg shadow-sm transition-all border border-[rgba(255,255,255,0.04)]">Medium 4×2</button>
+<button class="flex-1 py-1.5 text-xs font-medium text-[#94A3B8] rounded-lg transition-all hover:text-[#F8FAFC]">Large 4×4</button>
+</div>
+</div>
+<!-- Appearance Mode Selector -->
+<div>
+<label class="block text-xs font-semibold text-[#94A3B8] mb-1.5 uppercase tracking-wider">Appearance Mode</label>
+<div class="bg-[#1C1F26] border border-[rgba(255,255,255,0.08)] p-1 rounded-xl flex items-center justify-between">
+<button class="flex-1 py-1.5 text-xs font-semibold text-[#F8FAFC] bg-[#2A2E39] rounded-lg shadow-sm transition-all border border-[rgba(255,255,255,0.04)]">Standard</button>
+<button class="flex-1 py-1.5 text-xs font-medium text-[#94A3B8] rounded-lg transition-all hover:text-[#F8FAFC]">Dark</button>
+<button class="flex-1 py-1.5 text-xs font-medium text-[#94A3B8] rounded-lg transition-all hover:text-[#F8FAFC]">Tinted</button>
+</div>
+</div>
+</div>
+<!-- Clean Dark 3-Step iOS Setup Card -->
+<div class="bg-[#1C1F26] rounded-2xl p-5 border border-[rgba(255,255,255,0.08)] shadow-sm space-y-4">
+<h2 class="text-xs font-bold uppercase tracking-wider text-[#94A3B8]">3-Step iOS Setup</h2>
+<div class="space-y-3">
+<!-- Step 1 -->
+<div class="flex items-start gap-3">
+<div class="w-6 h-6 rounded-full bg-[#3B82F6] text-white flex items-center justify-center text-xs font-bold shrink-0 mt-0.5">1</div>
+<p class="text-xs text-[#F8FAFC] font-medium leading-relaxed">Touch &amp; hold your Home Screen, then tap Edit → Add Widget</p>
+</div>
+<!-- Step 2 -->
+<div class="flex items-start gap-3">
+<div class="w-6 h-6 rounded-full bg-[#3B82F6] text-white flex items-center justify-center text-xs font-bold shrink-0 mt-0.5">2</div>
+<p class="text-xs text-[#F8FAFC] font-medium leading-relaxed">Choose AIWidgetMaker and pick Medium</p>
+</div>
+<!-- Step 3 -->
+<div class="flex items-start gap-3">
+<div class="w-6 h-6 rounded-full bg-[#3B82F6] text-white flex items-center justify-center text-xs font-bold shrink-0 mt-0.5">3</div>
+<p class="text-xs text-[#F8FAFC] font-medium leading-relaxed">Tap the widget and select 'Launch Countdown'</p>
+</div>
+</div>
+</div>
+<!-- Subtle Info Tip Card -->
+<div class="bg-[#1C1F26] border border-[rgba(255,255,255,0.08)] rounded-2xl p-4 flex items-start gap-3">
+<span class="material-symbols-outlined text-[#3B82F6] text-lg shrink-0 mt-0.5" style="font-variation-settings: 'FILL' 1;">info</span>
+<p class="text-xs text-[#94A3B8] leading-relaxed font-medium">
+<strong class="font-bold text-[#F8FAFC]">Face ID Tip:</strong> If AIWidgetMaker doesn't appear in Add Widget, long-press the app icon and tap 'Don't Require Face ID'.
+        </p>
+</div>
+</div>
+<!-- Bottom Sticky Action CTA -->
+<div class="absolute bottom-0 left-0 w-full p-4 bg-[#111318]/90 backdrop-blur-md border-t border-[rgba(255,255,255,0.08)] z-40">
+<button class="w-full py-3.5 px-4 bg-[#3B82F6] hover:bg-[#2563EB] active:scale-[0.98] transition-all text-white font-headline text-sm font-bold rounded-xl shadow-md flex items-center justify-center gap-2">
+<span>Done · Open Widget Inspector</span>
+<span class="material-symbols-outlined text-base">arrow_forward</span>
+</button>
+</div>
+</div>
+</body></html>

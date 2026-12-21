@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+
+<html class="h-full" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Widget Inspector &amp; Permissions</title>
+<!-- Tailwind CSS v3 -->
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<!-- Tailwind Theme Configuration -->
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-primary-fixed-variant": "#003ea8",
+            "tertiary": "#943700",
+            "on-tertiary-container": "#ffede6",
+            "tertiary-container": "#bc4800",
+            "inverse-primary": "#b4c5ff",
+            "surface-container-high": "#e7e8ea",
+            "on-surface-variant": "#434655",
+            "secondary-container": "#7cf994",
+            "primary-fixed": "#dbe1ff",
+            "error": "#ba1a1a",
+            "on-secondary-fixed": "#002109",
+            "on-tertiary-fixed": "#360f00",
+            "surface-container-highest": "#e1e2e4",
+            "on-primary": "#ffffff",
+            "on-tertiary": "#ffffff",
+            "primary-fixed-dim": "#b4c5ff",
+            "surface-container": "#edeef0",
+            "on-secondary": "#ffffff",
+            "primary-container": "#2563eb",
+            "on-primary-container": "#eeefff",
+            "tertiary-fixed": "#ffdbcd",
+            "on-tertiary-fixed-variant": "#7d2d00",
+            "surface-dim": "#d9dadc",
+            "surface-variant": "#e1e2e4",
+            "outline-variant": "#c3c6d7",
+            "on-surface": "#191c1e",
+            "on-background": "#191c1e",
+            "surface-bright": "#f8f9fb",
+            "on-secondary-fixed-variant": "#005320",
+            "on-error": "#ffffff",
+            "surface-tint": "#0053db",
+            "on-error-container": "#93000a",
+            "tertiary-fixed-dim": "#ffb596",
+            "primary": "#004ac6",
+            "outline": "#737686",
+            "error-container": "#ffdad6",
+            "secondary-fixed-dim": "#62df7d",
+            "background": "#f8f9fb",
+            "inverse-on-surface": "#f0f1f3",
+            "surface-container-low": "#f2f4f6",
+            "on-secondary-container": "#007230",
+            "secondary-fixed": "#7ffc97",
+            "surface-container-lowest": "#ffffff",
+            "surface": "#f8f9fb",
+            "secondary": "#006e2d",
+            "on-primary-fixed": "#00174b",
+            "inverse-surface": "#2e3132"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "fontFamily": {
+            "headline": ["Plus Jakarta Sans"],
+            "display": ["Plus Jakarta Sans"],
+            "body": ["Inter"],
+            "label": ["Inter"]
+          }
+        },
+      },
+    }
+  </script>
+<!-- Google Fonts & Material Symbols -->
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@600;700;800&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<style>
+    body {
+      font-family: 'Inter', sans-serif;
+    }
+    h1, h2, h3, h4, h5, h6 {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+    }
+  </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-[#F7F8FA] text-[#0F172A] antialiased flex justify-center items-center min-h-screen py-0 md:py-8">
+<!-- iOS Device Container -->
+<div class="w-full max-w-[390px] h-screen md:h-[844px] bg-[#F7F8FA] md:rounded-[48px] md:shadow-2xl flex flex-col overflow-hidden relative border-0 md:border-[8px] md:border-[#1E293B]">
+<!-- iOS Status Bar -->
+<div class="w-full h-11 bg-surface dark:bg-inverse-surface flex justify-between items-center px-6 pt-2 select-none z-50 shrink-0">
+<span class="text-sm font-semibold tracking-tight text-on-surface dark:text-inverse-on-surface">9:41</span>
+<div class="flex items-center space-x-2 text-on-surface dark:text-inverse-on-surface">
+<span class="material-symbols-outlined text-base" style="font-variation-settings: 'FILL' 1;">signal_cellular_alt</span>
+<span class="material-symbols-outlined text-base" style="font-variation-settings: 'FILL' 1;">wifi</span>
+<span class="material-symbols-outlined text-base" style="font-variation-settings: 'FILL' 1;">battery_full</span>
+</div>
+</div>
+<!-- TopAppBar -->
+<header class="bg-surface dark:bg-inverse-surface border-b border-outline-variant dark:border-outline flex justify-between items-center w-full px-4 py-3 shrink-0 z-40">
+<button aria-label="Go back" class="min-h-[44px] min-w-[44px] flex items-center text-primary-container hover:opacity-85 active:scale-98 transition-all duration-200">
+<span class="material-symbols-outlined text-2xl">chevron_left</span>
+<span class="text-xs font-label font-semibold ml-1">Widgets</span>
+</button>
+<h1 class="text-lg font-headline font-bold text-on-surface dark:text-inverse-on-surface text-center truncate px-2">Meeting Prep</h1>
+<button aria-label="More options" class="flex items-center justify-center w-11 h-11 rounded-full hover:bg-surface-variant dark:hover:bg-surface-container active:scale-98 transition-all duration-200 text-on-surface dark:text-inverse-on-surface">
+<span class="material-symbols-outlined text-xl">more_horiz</span>
+</button>
+</header>
+<!-- Main Content Canvas (Scrollable) -->
+<main class="flex-1 overflow-y-auto px-4 py-5 space-y-6 pb-12">
+<!-- Top Section: Widget Preview & Quick Actions -->
+<section class="space-y-3">
+<!-- Live Medium Cobalt Blue Widget Preview -->
+<div class="w-full bg-[#1D4ED8] text-white rounded-[20px] p-5 shadow-sm relative overflow-hidden flex flex-col justify-between space-y-4">
+<!-- Decorative subtle background shape -->
+<div class="absolute -right-6 -bottom-6 w-32 h-32 bg-white/10 rounded-full blur-xl pointer-events-none"></div>
+<div class="flex justify-between items-start z-10">
+<div class="space-y-0.5">
+<span class="text-xs font-medium text-blue-200 tracking-wide uppercase">In 24m</span>
+<h2 class="text-lg font-bold tracking-tight text-white">Budget review</h2>
+</div>
+<a class="bg-white text-[#1D4ED8] hover:bg-blue-50 px-3.5 py-1.5 rounded-full text-xs font-bold shadow-sm transition-all flex items-center space-x-1" href="#join">
+<span>Join</span>
+</a>
+</div>
+<div class="space-y-1.5 z-10 text-xs text-blue-100 font-medium">
+<div class="flex items-center space-x-1.5">
+<span class="w-1.5 h-1.5 rounded-full bg-white/85"></span>
+<span>Bring Q1 numbers</span>
+</div>
+<div class="flex items-center space-x-1.5">
+<span class="w-1.5 h-1.5 rounded-full bg-white/85"></span>
+<span>Decide team offsite</span>
+</div>
+<div class="flex items-center space-x-1.5">
+<span class="w-1.5 h-1.5 rounded-full bg-white/85"></span>
+<span>Cedar + video</span>
+</div>
+</div>
+</div>
+<!-- Full-Width Add Button -->
+<button class="w-full bg-[#2563EB] hover:bg-blue-700 active:scale-[0.99] text-white font-semibold py-3 px-4 rounded-xl shadow-sm transition-all duration-200 flex items-center justify-center space-x-2">
+<span class="material-symbols-outlined text-lg">add_box</span>
+<span class="text-sm">Add to Home Screen</span>
+</button>
+<!-- Compact Outlined Row: Prompt Input + Fix with AI -->
+<div class="flex items-center space-x-2 bg-white border border-[#E5E7EB] p-1.5 rounded-xl shadow-sm">
+<input class="flex-1 bg-transparent border-none text-xs text-[#0F172A] placeholder-[#64748B] focus:ring-0 px-2 py-1.5" placeholder="Tell AI what to change..." type="text"/>
+<button class="bg-[#2563EB] hover:bg-blue-700 text-white text-xs font-semibold px-3 py-2 rounded-lg transition-all shrink-0">
+            Fix with AI
+          </button>
+</div>
+</section>
+<!-- Section 1: Permissions & Safety -->
+<section class="space-y-2">
+<h3 class="text-xs font-bold uppercase tracking-wider text-[#64748B] px-1">Permissions &amp; Safety</h3>
+<div class="bg-white rounded-xl border border-[#E5E7EB] divide-y divide-[#E5E7EB] overflow-hidden shadow-sm">
+<!-- Row 1 -->
+<div class="flex items-center justify-between p-3.5">
+<div class="flex flex-col pr-2">
+<span class="text-sm font-medium text-[#0F172A]">Data Source: Apple Calendar</span>
+<span class="text-[11px] text-[#64748B]">(EventKit)</span>
+</div>
+<div class="flex items-center space-x-2 shrink-0">
+
+<!-- Toggle Switch (On) -->
+<div class="w-11 h-6 bg-[#16A34A] rounded-full p-0.5 flex items-center justify-end cursor-pointer transition-colors">
+<div class="w-5 h-5 bg-white rounded-full shadow-md"></div>
+</div>
+</div>
+</div>
+<!-- Row 2 -->
+<div class="flex items-center justify-between p-3.5">
+<div class="flex flex-col pr-2">
+<span class="text-sm font-medium text-[#0F172A]">External Domain</span>
+<span class="text-[11px] text-[#64748B]">meet.google.com</span>
+</div>
+<!-- Toggle Switch (On) -->
+<div class="w-11 h-6 bg-[#16A34A] rounded-full p-0.5 flex items-center justify-end cursor-pointer transition-colors shrink-0">
+<div class="w-5 h-5 bg-white rounded-full shadow-md"></div>
+</div>
+</div>
+<!-- Row 3 -->
+<div class="flex items-center justify-between p-3.5">
+<div class="flex flex-col pr-2">
+<span class="text-sm font-medium text-[#0F172A]">Confirm Before Write Actions</span>
+<span class="text-[11px] text-[#64748B]">Tap again safeguard</span>
+</div>
+<!-- Toggle Switch (On) -->
+<div class="w-11 h-6 bg-[#16A34A] rounded-full p-0.5 flex items-center justify-end cursor-pointer transition-colors shrink-0">
+<div class="w-5 h-5 bg-white rounded-full shadow-md"></div>
+</div>
+</div>
+<!-- Row 4 -->
+<div class="flex items-center justify-between p-3.5">
+<div class="flex flex-col pr-2">
+<span class="text-sm font-medium text-[#0F172A]">Location Access</span>
+<span class="text-[11px] text-[#64748B]">Disabled for privacy</span>
+</div>
+<!-- Toggle Switch (Off) -->
+<div class="w-11 h-6 bg-[#E5E7EB] rounded-full p-0.5 flex items-center justify-start cursor-pointer transition-colors shrink-0">
+<div class="w-5 h-5 bg-white rounded-full shadow-md"></div>
+</div>
+</div>
+</div>
+</section>
+<!-- Section 2: Refresh & Token Budget -->
+<section class="space-y-2">
+<h3 class="text-xs font-bold uppercase tracking-wider text-[#64748B] px-1">Refresh &amp; Credit Budget</h3>
+<div class="bg-white rounded-xl border border-[#E5E7EB] p-3.5 space-y-4 shadow-sm">
+<!-- Segmented Control -->
+<div class="bg-[#F2F4F6] p-1 rounded-lg flex text-xs font-medium text-[#64748B]">
+<button class="flex-1 py-1.5 rounded-md text-center transition-all">Free · Local (0 cr)</button>
+<button class="flex-1 py-1.5 rounded-md text-center bg-white text-[#0F172A] font-semibold shadow-sm">AI Summary (1 cr)</button>
+</div>
+<!-- Detailed Rows -->
+<div class="divide-y divide-[#E5E7EB] space-y-3">
+<div class="flex items-center justify-between pt-1">
+<span class="text-sm font-medium text-[#0F172A]">Refresh Model</span>
+<button class="flex items-center text-sm font-medium text-[#2563EB] hover:underline">
+<span>Credits · Gemini Flash</span>
+<span class="material-symbols-outlined text-base ml-0.5">chevron_right</span>
+</button>
+</div>
+<div class="flex items-center justify-between pt-3">
+<div class="flex flex-col pr-2">
+<span class="text-sm font-medium text-[#0F172A]">Cadence</span>
+<span class="text-[11px] text-[#64748B]">Every 30 min · 4/20 calls today (4 cr)</span>
+</div>
+<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-[#16A34A] border border-emerald-200 shrink-0">
+                AI · Credits
+              </span>
+</div>
+<div class="flex items-center justify-between pt-3">
+<div class="flex flex-col pr-2">
+<span class="text-sm font-medium text-[#0F172A]">Pause after 7 days inactive</span>
+</div>
+<!-- Toggle Switch (On) -->
+<div class="w-11 h-6 bg-[#16A34A] rounded-full p-0.5 flex items-center justify-end cursor-pointer transition-colors shrink-0">
+<div class="w-5 h-5 bg-white rounded-full shadow-md"></div>
+</div>
+</div>
+</div>
+</div>
+</section>
+<!-- Bottom Delete Button -->
+<div class="pt-2 pb-6 flex justify-center">
+<button class="text-red-600 hover:text-red-700 font-medium text-xs tracking-wide py-2 px-4 rounded-lg active:opacity-75 transition-all">
+          Delete Widget
+        </button>
+</div>
+</main>
+<!-- iOS Home Indicator bar -->
+<div class="w-full h-6 bg-surface dark:bg-inverse-surface flex justify-center items-center pb-2 shrink-0">
+<div class="w-32 h-1 bg-outline rounded-full opacity-40"></div>
+</div>
+</div>
+</body></html>

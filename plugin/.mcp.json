@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "ai-widget-maker": {
+      "type": "http",
+      "url": "https://aiwidgetmaker.app/mcp"
+    }
+  }
+}

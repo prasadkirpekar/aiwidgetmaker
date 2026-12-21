@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://aiwidgetmaker.app/</loc><changefreq>weekly</changefreq><priority>1.0</priority></url>
+  <url><loc>https://aiwidgetmaker.app/features/</loc><changefreq>monthly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://aiwidgetmaker.app/studio/</loc><changefreq>monthly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://aiwidgetmaker.app/gallery/</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://aiwidgetmaker.app/gallery/water-tracker/</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://aiwidgetmaker.app/gallery/pickleball-scoreboard/</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://aiwidgetmaker.app/gallery/next-meeting/</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://aiwidgetmaker.app/gallery/launch-countdown/</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://aiwidgetmaker.app/gallery/github-prs-ci/</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://aiwidgetmaker.app/gallery/remote-mcp-ops/</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://aiwidgetmaker.app/gallery/health-steps/</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://aiwidgetmaker.app/gallery/run-window/</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://aiwidgetmaker.app/pricing/</loc><changefreq>monthly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://aiwidgetmaker.app/byok/</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://aiwidgetmaker.app/data-sources/</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://aiwidgetmaker.app/widgets/</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://aiwidgetmaker.app/download/</loc><changefreq>monthly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://aiwidgetmaker.app/support/</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://aiwidgetmaker.app/support/faq/</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://aiwidgetmaker.app/contact/</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://aiwidgetmaker.app/changelog/</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://aiwidgetmaker.app/privacy/</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://aiwidgetmaker.app/terms/</loc><changefreq>monthly</changefreq><priority>0.5</priority></url>
+</urlset>

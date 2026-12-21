@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>05 BYOK Providers &amp; Routing (Dark)</title>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          colors: {
+            "surface": "#111318",
+            "surface-container": "#1C1F26",
+            "surface-container-low": "#16181f",
+            "surface-container-lowest": "#111318",
+            "surface-container-high": "#22252e",
+            "surface-container-highest": "#282b35",
+            "inverse-surface": "#f8f9fb",
+            "on-surface": "#F8FAFC",
+            "on-surface-variant": "#94A3B8",
+            "outline": "rgba(255,255,255,0.08)",
+            "outline-variant": "rgba(255,255,255,0.08)",
+            "primary": "#3B82F6",
+            "primary-container": "#2563EB",
+            "on-primary": "#ffffff",
+            "on-primary-container": "#ffffff",
+            "secondary": "#22C55E",
+            "secondary-container": "rgba(34, 197, 94, 0.15)",
+            "on-secondary-container": "#22C55E",
+            "error": "#ef4444",
+            "error-container": "rgba(239, 68, 68, 0.15)",
+            "on-error-container": "#ef4444"
+          },
+          borderRadius: {
+            DEFAULT: "0.25rem",
+            lg: "0.5rem",
+            xl: "0.75rem",
+            full: "9999px"
+          },
+          fontFamily: {
+            headline: ["Plus Jakarta Sans"],
+            display: ["Plus Jakarta Sans"],
+            body: ["Inter"],
+            label: ["Inter"]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+      background-color: #111318;
+      color: #F8FAFC;
+    }
+  </style>
+</head>
+<body class="bg-[#111318] text-[#F8FAFC] font-body antialiased min-h-screen">
+<div class="w-full max-w-[390px] mx-auto bg-[#111318] min-h-screen flex flex-col relative pb-24">
+<!-- Top iOS Status Bar -->
+<div class="w-full bg-[#111318] px-6 pt-3 pb-1.5 flex justify-between items-center text-xs font-semibold text-[#F8FAFC] select-none sticky top-0 z-40">
+<span>9:41</span>
+<div class="flex items-center space-x-1.5 text-sm">
+<span class="material-symbols-outlined text-xs" style="font-variation-settings: 'FILL' 1;">signal_cellular_alt</span>
+<span class="material-symbols-outlined text-xs" style="font-variation-settings: 'FILL' 1;">wifi</span>
+<span class="material-symbols-outlined text-xs" style="font-variation-settings: 'FILL' 1;">battery_full</span>
+</div>
+</div>
+<!-- Unified iOS Large Title Header -->
+<header class="px-4 pt-2 pb-2 flex justify-between items-center">
+<h1 class="text-3xl font-extrabold font-headline tracking-tight text-[#F8FAFC]">Settings</h1>
+<button class="text-sm font-semibold text-[#3B82F6] px-3 min-h-[44px] rounded-xl flex items-center justify-center active:scale-95 transition-transform">Help</button>
+</header>
+<!-- Main Canvas -->
+<main class="flex-1 w-full px-4 pt-1 space-y-6">
+<!-- Section 0: AI Mode & Credits -->
+<section class="space-y-2">
+<h2 class="text-xs font-semibold text-[#94A3B8] uppercase tracking-wider px-1">AI Mode &amp; Credits</h2>
+<div class="bg-[#1C1F26] rounded-2xl border border-white/[0.08] p-4 space-y-3.5 shadow-xs">
+<div class="bg-[#252932] p-1 rounded-xl flex text-xs font-medium text-[#94A3B8]" role="group">
+<button class="flex-1 py-2 rounded-lg text-center bg-[#1C1F26] text-[#F8FAFC] font-semibold shadow-xs">Credits (Hosted)</button>
+<button class="flex-1 py-2 rounded-lg text-center">BYOK (Free)</button>
+</div>
+<div class="flex items-center justify-between gap-2 pt-0.5">
+<div>
+<div class="text-lg font-extrabold font-headline text-[#F8FAFC]">42 credits remaining</div>
+<div class="text-xs text-[#94A3B8]">50 free starter credits on install · Never expire</div>
+</div>
+<button class="px-3.5 min-h-[40px] rounded-xl bg-[#3B82F6] text-white text-xs font-semibold shrink-0 active:scale-95 transition-transform">Buy Credits</button>
+</div>
+<button class="w-full flex items-center justify-between pt-3 border-t border-white/[0.08] text-left min-h-[36px]">
+<span class="text-sm font-semibold text-[#F8FAFC]">Usage &amp; History</span>
+<span class="flex items-center text-xs font-semibold text-[#3B82F6]">View Ledger <span class="material-symbols-outlined text-sm ml-0.5">chevron_right</span></span>
+</button>
+</div>
+</section>
+<!-- Calm Keychain Trust Banner -->
+<div class="bg-[#22C55E]/10 border border-[#22C55E]/25 rounded-2xl p-3.5 flex items-start space-x-3">
+<div class="p-2 bg-[#22C55E]/15 text-[#22C55E] rounded-lg shrink-0">
+<span class="material-symbols-outlined text-lg" style="font-variation-settings: 'FILL' 1;">shield</span>
+</div>
+<div class="space-y-0.5">
+<h3 class="text-xs font-bold text-[#22C55E] tracking-wide uppercase font-headline">BYOK Is 100% Free Forever</h3>
+<p class="text-xs text-[#94A3B8] leading-relaxed">
+Keys stay in iOS Keychain and never touch our servers. Traffic goes directly to your chosen provider.
+</p>
+</div>
+</div>
+<!-- Section 1: BYOK AI Providers -->
+<section class="space-y-2">
+<h2 class="text-xs font-semibold text-[#94A3B8] uppercase tracking-wider px-1">BYOK AI Providers</h2>
+<div class="bg-[#1C1F26] rounded-2xl border border-white/[0.08] divide-y divide-white/[0.08] overflow-hidden shadow-xs">
+<div class="flex items-center justify-between p-4">
+<div class="flex items-center space-x-3">
+<div class="w-8 h-8 rounded-lg bg-[#252932] flex items-center justify-center font-bold text-xs text-[#F8FAFC]">A</div>
+<div>
+<div class="text-sm font-semibold text-[#F8FAFC]">Anthropic</div>
+<div class="text-xs text-[#94A3B8] font-mono">sk-ant-••••9a4f</div>
+</div>
+</div>
+<div class="flex items-center space-x-2">
+<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#22C55E]/15 text-[#22C55E]">Connected</span>
+<button class="text-xs font-semibold text-[#3B82F6] min-w-[44px] min-h-[44px] flex items-center justify-end">Edit</button>
+</div>
+</div>
+<div class="flex items-center justify-between p-4">
+<div class="flex items-center space-x-3">
+<div class="w-8 h-8 rounded-lg bg-[#252932] flex items-center justify-center font-bold text-xs text-[#F8FAFC]">G</div>
+<div>
+<div class="text-sm font-semibold text-[#F8FAFC]">Google Gemini</div>
+<div class="text-xs text-[#94A3B8] font-mono">AIza••••7k2Q</div>
+</div>
+</div>
+<div class="flex items-center space-x-2">
+<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#22C55E]/15 text-[#22C55E]">Connected</span>
+<button class="text-xs font-semibold text-[#3B82F6] min-w-[44px] min-h-[44px] flex items-center justify-end">Edit</button>
+</div>
+</div>
+<div class="flex items-center justify-between p-4">
+<div class="flex items-center space-x-3">
+<div class="w-8 h-8 rounded-lg bg-[#252932] flex items-center justify-center font-bold text-xs text-[#F8FAFC]">O</div>
+<div>
+<div class="text-sm font-semibold text-[#F8FAFC]">OpenAI</div>
+<div class="text-xs text-[#94A3B8]">Not configured</div>
+</div>
+</div>
+<button class="text-xs font-semibold text-[#3B82F6] min-h-[44px] flex items-center">Add Key <span class="material-symbols-outlined text-sm ml-0.5">chevron_right</span></button>
+</div>
+<div class="flex items-center justify-between p-4">
+<div class="flex items-center space-x-3">
+<div class="w-8 h-8 rounded-lg bg-[#252932] flex items-center justify-center font-bold text-xs text-[#F8FAFC]">C</div>
+<div>
+<div class="text-sm font-semibold text-[#F8FAFC]">Custom / OpenRouter / Ollama</div>
+<div class="text-xs text-[#94A3B8]">Local or OpenAI-compatible URL</div>
+</div>
+</div>
+<button class="text-xs font-semibold text-[#3B82F6] min-h-[44px] flex items-center">Configure <span class="material-symbols-outlined text-sm ml-0.5">chevron_right</span></button>
+</div>
+</div>
+</section>
+<!-- Section 2: Dual-Model Cost Routing -->
+<section class="space-y-2">
+<h2 class="text-xs font-semibold text-[#94A3B8] uppercase tracking-wider px-1">Dual-Model Cost Routing</h2>
+<div class="bg-[#1C1F26] rounded-2xl border border-white/[0.08] divide-y divide-white/[0.08] overflow-hidden shadow-xs">
+<div class="flex items-center justify-between p-4">
+<div class="text-sm font-semibold text-[#F8FAFC]">Builder Model (Create &amp; Edit)</div>
+<button class="text-xs font-semibold text-[#3B82F6] flex items-center bg-[#252932] px-2.5 py-2 rounded-lg">
+Claude Sonnet <span class="material-symbols-outlined text-sm ml-1">chevron_right</span>
+</button>
+</div>
+<div class="flex items-center justify-between p-4">
+<div>
+<div class="text-sm font-semibold text-[#F8FAFC]">Refresh &amp; Ask Model</div>
+<div class="text-[11px] text-[#22C55E] font-semibold mt-0.5">~20× lower cost</div>
+</div>
+<button class="text-xs font-semibold text-[#3B82F6] flex items-center bg-[#252932] px-2.5 py-2 rounded-lg">
+Gemini Flash <span class="material-symbols-outlined text-sm ml-1">chevron_right</span>
+</button>
+</div>
+<div class="flex items-center justify-between p-4 gap-2">
+<div>
+<div class="text-sm font-semibold text-[#F8FAFC]">Daily AI Call Cap</div>
+<div class="text-xs text-[#94A3B8]">Per widget limit</div>
+</div>
+<div class="flex items-center space-x-1 bg-[#252932] p-1 rounded-xl border border-white/[0.08] shrink-0">
+<button aria-label="Decrease cap" class="w-11 h-11 flex items-center justify-center bg-[#1C1F26] rounded-lg text-sm font-bold text-[#F8FAFC] border border-white/[0.08]">-</button>
+<span class="text-xs font-semibold px-2 text-[#F8FAFC]">20 / day</span>
+<button aria-label="Increase cap" class="w-11 h-11 flex items-center justify-center bg-[#1C1F26] rounded-lg text-sm font-bold text-[#F8FAFC] border border-white/[0.08]">+</button>
+</div>
+</div>
+</div>
+</section>
+<!-- Section 3: Data, Privacy & App -->
+<section class="space-y-2">
+<h2 class="text-xs font-semibold text-[#94A3B8] uppercase tracking-wider px-1">Data, Privacy &amp; App</h2>
+<div class="bg-[#1C1F26] rounded-2xl border border-white/[0.08] divide-y divide-white/[0.08] overflow-hidden shadow-xs">
+<button class="w-full flex items-center justify-between p-4 min-h-[48px] text-left">
+<span class="text-sm font-semibold text-[#F8FAFC]">Data Sources &amp; Personal Tokens (3 connected)</span>
+<span class="material-symbols-outlined text-sm text-[#94A3B8]">chevron_right</span>
+</button>
+<button class="w-full flex items-center justify-between p-4 min-h-[48px] text-left">
+<span class="text-sm font-semibold text-[#F8FAFC]">Third-Party AI Data Disclosure</span>
+<span class="material-symbols-outlined text-sm text-[#94A3B8]">chevron_right</span>
+</button>
+<button class="w-full flex items-center justify-between p-4 min-h-[48px] text-left">
+<span class="text-sm font-semibold text-[#F8FAFC]">Export Local Widget Backup</span>
+<span class="material-symbols-outlined text-sm text-[#94A3B8]">chevron_right</span>
+</button>
+<button class="w-full flex items-center justify-between p-4 min-h-[48px] text-left">
+<span class="text-sm font-semibold text-[#F8FAFC]">Appearance</span>
+<span class="text-xs font-medium text-[#94A3B8] flex items-center">System <span class="material-symbols-outlined text-sm ml-1">chevron_right</span></span>
+</button>
+<button class="w-full flex items-center justify-between p-4 min-h-[48px] text-left">
+<span class="text-sm font-semibold text-[#F8FAFC]">About · Privacy · Support</span>
+<span class="material-symbols-outlined text-sm text-[#94A3B8]">chevron_right</span>
+</button>
+<button class="w-full flex items-center justify-between p-4 min-h-[48px] text-left">
+<span class="text-sm font-semibold text-[#F87171]">Clear Widget Cache</span>
+<span class="material-symbols-outlined text-sm text-[#F87171]">delete_outline</span>
+</button>
+</div>
+</section>
+</main>
+<nav aria-label="Main Navigation" class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[390px] z-50 bg-[#1C1F26]/90 border-t border-white/[0.08] backdrop-blur-md flex justify-around items-center px-2 pt-1 pb-3">
+<a class="flex flex-col items-center justify-center min-h-[49px] px-3 py-1 transition-colors text-[#94A3B8] hover:text-[#F8FAFC]" href="#">
+<span class="material-symbols-outlined text-[22px]">widgets</span>
+<span class="font-label text-[11px] font-medium mt-0.5">Widgets</span>
+</a>
+<a class="flex flex-col items-center justify-center min-h-[49px] px-3 py-1 transition-colors text-[#94A3B8] hover:text-[#F8FAFC]" href="#">
+<span class="material-symbols-outlined text-[22px]">add_circle</span>
+<span class="font-label text-[11px] font-medium mt-0.5">Create</span>
+</a>
+<a class="flex flex-col items-center justify-center min-h-[49px] px-3 py-1 transition-colors text-[#94A3B8] hover:text-[#F8FAFC]" href="#">
+<span class="material-symbols-outlined text-[22px]">grid_view</span>
+<span class="font-label text-[11px] font-medium mt-0.5">Gallery</span>
+</a>
+<a aria-current="page" class="flex flex-col items-center justify-center min-h-[49px] px-3 py-1 transition-colors text-[#3B82F6]" href="#">
+<span class="material-symbols-outlined text-[22px]" style="font-variation-settings: 'FILL' 1;">settings</span>
+<span class="font-label text-[11px] font-semibold mt-0.5">Settings</span>
+</a>
+</nav>
+</div>
+</body></html>

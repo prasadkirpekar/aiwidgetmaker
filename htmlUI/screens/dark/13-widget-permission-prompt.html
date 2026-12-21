@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>AIWidgetMaker - 13 Widget Permission Prompt (Dark)</title>
+<!-- Tailwind CSS v3 -->
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<!-- Tailwind Theme Configuration -->
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "background": "#111318",
+            "surface": "#111318",
+            "surface-container": "#1C1F26",
+            "surface-container-high": "#232730",
+            "surface-container-highest": "#2D3139",
+            "on-background": "#F8FAFC",
+            "on-surface": "#F8FAFC",
+            "on-surface-variant": "#94A3B8",
+            "outline": "rgba(255,255,255,0.08)",
+            "outline-variant": "rgba(255,255,255,0.08)",
+            "primary": "#3B82F6",
+            "primary-container": "#3B82F6",
+            "secondary": "#22C55E",
+            "secondary-container": "#22C55E",
+            "error": "#ef4444",
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "fontFamily": {
+            "headline": ["Plus Jakarta Sans"],
+            "display": ["Plus Jakarta Sans"],
+            "body": ["Inter"],
+            "label": ["Inter"]
+          }
+        },
+      },
+    }
+  </script>
+<!-- Material Symbols -->
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@100..900&amp;family=Plus+Jakarta+Sans:wght@100..900&amp;display=swap" rel="stylesheet"/>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+    }
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+</head>
+<body class="bg-[#0b0e15] text-[#F8FAFC] font-body antialiased min-h-screen flex items-center justify-center p-0 md:py-8">
+<!-- Mobile Viewport Frame (390px) -->
+<div class="w-full max-w-[390px] min-h-screen md:min-h-[844px] bg-[#111318] flex flex-col justify-between shadow-2xl md:rounded-[40px] overflow-hidden relative border border-white/10">
+<!-- Top Area & Modal Header -->
+<div class="w-full bg-[#111318]/90 pt-3 pb-2 px-4 sticky top-0 z-20 backdrop-blur-md">
+<!-- Modal Grabber Bar -->
+<div class="w-10 h-1 bg-white/20 rounded-full mx-auto mb-3"></div>
+<!-- TopAppBar / Header -->
+<div class="flex justify-between items-center w-full">
+<!-- Leading empty for spacing symmetry -->
+<div class="w-16"></div>
+<!-- Headline -->
+<h1 class="text-base font-headline font-bold text-[#F8FAFC] text-center">Allow Widget Access</h1>
+<!-- Trailing Text Button -->
+<button class="w-16 text-right text-sm font-label font-semibold text-[#3B82F6] hover:opacity-80 transition-opacity" onclick="alert('Cancelled')">
+          Cancel
+        </button>
+</div>
+</div>
+<!-- Scrollable Content Canvas -->
+<div class="flex-1 overflow-y-auto px-4 py-3 space-y-4">
+<!-- Top Compact Cobalt Blue Widget Preview -->
+<div class="w-full bg-[#1D4ED8] text-white rounded-2xl p-4 shadow-sm relative overflow-hidden flex flex-col justify-between space-y-3">
+<!-- Background subtle glow/texture -->
+<div class="absolute -right-6 -bottom-6 w-28 h-28 bg-white/10 rounded-full blur-xl pointer-events-none"></div>
+<!-- Preview Header Info -->
+<div class="flex justify-between items-start">
+<div class="flex items-center space-x-2">
+<span class="material-symbols-outlined text-white/90 text-lg" style="font-variation-settings: 'FILL' 1;">schedule</span>
+<span class="text-xs font-label font-medium text-white/90">In 24m · Budget review</span>
+</div>
+<!-- White Join Pill -->
+<span class="bg-white text-[#1D4ED8] text-xs font-label font-bold px-2.5 py-1 rounded-full shadow-xs">
+            Join
+          </span>
+</div>
+<!-- Bullets / Context -->
+<div class="space-y-1.5 pt-1 border-t border-white/10">
+<div class="flex items-center space-x-2 text-xs text-white/90">
+<span class="w-1.5 h-1.5 rounded-full bg-white/80"></span>
+<span>Bring Q1 numbers</span>
+</div>
+<div class="flex items-center space-x-2 text-xs text-white/90">
+<span class="w-1.5 h-1.5 rounded-full bg-white/80"></span>
+<span>Decide team offsite</span>
+</div>
+<div class="flex items-center space-x-2 text-xs text-white/90">
+<span class="w-1.5 h-1.5 rounded-full bg-white/80"></span>
+<span>Cedar + video</span>
+</div>
+</div>
+</div>
+<!-- Section: Requested Permissions -->
+<div class="space-y-2">
+<h2 class="text-xs font-label font-bold uppercase tracking-wider text-[#94A3B8] px-1">Requested Permissions</h2>
+<!-- White Card Container -->
+<div class="bg-[#1C1F26] rounded-2xl border border-white/[0.08] divide-y divide-white/[0.08] overflow-hidden shadow-xs">
+<!-- Row 1: Read Apple Calendar -->
+<div class="flex items-center justify-between p-3.5">
+<div class="flex items-center space-x-3 pr-2">
+<div class="w-8 h-8 rounded-xl bg-white/[0.06] flex items-center justify-center text-[#3B82F6] shrink-0">
+<span class="material-symbols-outlined text-lg" style="font-variation-settings: 'FILL' 1;">calendar_today</span>
+</div>
+<div>
+<p class="text-xs font-headline font-semibold text-[#F8FAFC]">Read Apple Calendar (EventKit)</p>
+<p class="text-[11px] text-[#94A3B8]">Syncs upcoming events</p>
+</div>
+</div>
+<!-- iOS Green Toggle Switch (ON) -->
+<label class="relative inline-flex items-center cursor-pointer shrink-0">
+<input checked="" class="sr-only peer" type="checkbox"/>
+<div class="w-11 h-6 bg-white/10 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#22C55E]"></div>
+</label>
+</div>
+<!-- Row 2: Open Link -->
+<div class="flex items-center justify-between p-3.5">
+<div class="flex items-center space-x-3 pr-2">
+<div class="w-8 h-8 rounded-xl bg-white/[0.06] flex items-center justify-center text-[#3B82F6] shrink-0">
+<span class="material-symbols-outlined text-lg" style="font-variation-settings: 'FILL' 1;">link</span>
+</div>
+<div>
+<p class="text-xs font-headline font-semibold text-[#F8FAFC]">Open Link: meet.google.com</p>
+<p class="text-[11px] text-[#94A3B8]">Quick launch meeting URLs</p>
+</div>
+</div>
+<!-- iOS Green Toggle Switch (ON) -->
+<label class="relative inline-flex items-center cursor-pointer shrink-0">
+<input checked="" class="sr-only peer" type="checkbox"/>
+<div class="w-11 h-6 bg-white/10 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#22C55E]"></div>
+</label>
+</div>
+<!-- Row 3: Background AI Summary -->
+<div class="flex items-center justify-between p-3.5">
+<div class="flex items-center space-x-3 pr-2">
+<div class="w-8 h-8 rounded-xl bg-white/[0.06] flex items-center justify-center text-[#3B82F6] shrink-0">
+<span class="material-symbols-outlined text-lg" style="font-variation-settings: 'FILL' 1;">neurology</span>
+</div>
+<div>
+<p class="text-xs font-headline font-semibold text-[#F8FAFC]">Background AI Summary</p>
+<p class="text-[11px] text-[#94A3B8]">1 credit/refresh · pauses after 7d inactive</p>
+</div>
+</div>
+<!-- iOS Green Toggle Switch (ON) -->
+<label class="relative inline-flex items-center cursor-pointer shrink-0">
+<input checked="" class="sr-only peer" type="checkbox"/>
+<div class="w-11 h-6 bg-white/10 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#22C55E]"></div>
+</label>
+</div>
+</div>
+</div>
+<!-- Calm Safeguard Info Card -->
+<div class="bg-[#1C1F26] rounded-2xl border border-white/[0.08] p-3.5 flex items-start space-x-3 shadow-xs">
+<div class="text-[#22C55E] shrink-0 mt-0.5">
+<span class="material-symbols-outlined text-lg" style="font-variation-settings: 'FILL' 1;">verified_user</span>
+</div>
+<p class="text-[11px] font-body text-[#94A3B8] leading-relaxed">
+          Write actions (like deleting or sending messages) always require Tap again confirmation.
+        </p>
+</div>
+</div>
+<!-- Bottom Actions Area -->
+<div class="w-full bg-[#111318] p-4 pb-6 space-y-2 border-t border-white/[0.08]">
+<!-- Full-width Royal Blue CTA -->
+<button class="w-full bg-[#3B82F6] hover:bg-[#2563eb] text-white font-headline font-semibold py-3 px-4 rounded-xl text-sm shadow-sm transition-all active:scale-[0.98]" onclick="alert('Widget Allowed &amp; Activated!')">
+        Allow &amp; Activate Widget
+      </button>
+<!-- Secondary Text Button -->
+<button class="w-full py-2 text-center text-xs font-label font-medium text-[#94A3B8] hover:text-[#F8FAFC] transition-colors" onclick="alert('Kept Paused')">
+        Keep Paused
+      </button>
+</div>
+</div>
+</body></html>

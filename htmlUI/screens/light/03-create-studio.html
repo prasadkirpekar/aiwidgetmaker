@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>03 Widget Create Studio — AIWidgetMaker</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@600;700;800&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-primary-container": "#eeefff",
+            "secondary-container": "#7cf994",
+            "tertiary-container": "#bc4800",
+            "surface-tint": "#0053db",
+            "on-tertiary-fixed": "#360f00",
+            "on-primary-fixed-variant": "#003ea8",
+            "surface": "#f8f9fb",
+            "surface-bright": "#f8f9fb",
+            "on-surface-variant": "#434655",
+            "on-primary-fixed": "#00174b",
+            "inverse-primary": "#b4c5ff",
+            "on-primary": "#ffffff",
+            "outline-variant": "#c3c6d7",
+            "background": "#f8f9fb",
+            "error-container": "#ffdad6",
+            "surface-dim": "#d9dadc",
+            "on-tertiary-container": "#ffede6",
+            "on-error": "#ffffff",
+            "on-secondary": "#ffffff",
+            "on-secondary-container": "#007230",
+            "primary-fixed": "#dbe1ff",
+            "secondary": "#006e2d",
+            "surface-container-lowest": "#ffffff",
+            "error": "#ba1a1a",
+            "secondary-fixed-dim": "#62df7d",
+            "surface-variant": "#e1e2e4",
+            "tertiary-fixed-dim": "#ffb596",
+            "secondary-fixed": "#7ffc97",
+            "on-tertiary": "#ffffff",
+            "on-secondary-fixed-variant": "#005320",
+            "on-surface": "#191c1e",
+            "surface-container-highest": "#e1e2e4",
+            "on-tertiary-fixed-variant": "#7d2d00",
+            "primary": "#004ac6",
+            "tertiary-fixed": "#ffdbcd",
+            "inverse-on-surface": "#f0f1f3",
+            "outline": "#737686",
+            "inverse-surface": "#2e3132",
+            "primary-container": "#2563eb",
+            "surface-container-high": "#e7e8ea",
+            "surface-container": "#edeef0",
+            "on-secondary-fixed": "#002109",
+            "on-background": "#191c1e",
+            "surface-container-low": "#f2f4f6",
+            "primary-fixed-dim": "#b4c5ff",
+            "tertiary": "#943700",
+            "on-error-container": "#93000a"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {},
+          "fontFamily": {
+            "headline": [
+              "Plus Jakarta Sans"
+            ],
+            "display": [
+              "Plus Jakarta Sans"
+            ],
+            "body": [
+              "Inter"
+            ],
+            "label": [
+              "Inter"
+            ]
+          },
+          "fontSize": {}
+        },
+      },
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-[#F7F8FA] text-[#0F172A] font-body antialiased min-h-screen">
+<div class="w-full max-w-[390px] mx-auto min-h-screen bg-[#F7F8FA] flex flex-col relative pb-36">
+<!-- iOS Status Bar -->
+<div class="w-full px-6 pt-3 pb-1.5 flex justify-between items-center bg-[#F7F8FA] sticky top-0 z-40 select-none">
+<span class="text-xs font-semibold tracking-tight text-[#0F172A]">9:41</span>
+<div class="flex items-center gap-1.5 text-[#0F172A]">
+<span class="material-symbols-outlined text-[15px]">signal_cellular_alt</span>
+<span class="material-symbols-outlined text-[15px]">wifi</span>
+<span class="material-symbols-outlined text-[17px]" style="font-variation-settings: 'FILL' 1;">battery_full</span>
+</div>
+</div>
+<!-- Unified iOS Large Title Header -->
+<header class="w-full px-4 pt-2 pb-2.5 flex items-center justify-between gap-2">
+<h1 class="font-headline font-extrabold text-3xl tracking-tight text-[#0F172A]">Widget Studio</h1>
+<div class="flex items-center gap-1.5 shrink-0">
+<button class="inline-flex items-center gap-1 px-2.5 min-h-[36px] rounded-full bg-[#FFFFFF] border border-[#E5E7EB] text-xs font-semibold text-[#0F172A]" type="button">
+<span class="w-1.5 h-1.5 rounded-full bg-[#2563EB]"></span>
+<span>Credits · 42</span>
+</button>
+<button class="px-3 min-h-[36px] rounded-full bg-[#2563EB] text-white text-xs font-semibold shadow-sm active:scale-95 transition-all" type="button">
+Add to Home
+</button>
+</div>
+</header>
+<main class="flex-1 px-4 pt-1 space-y-3.5">
+<!-- Live Interactive Widget Preview Stage -->
+<section aria-label="Live Interactive Widget Preview" class="bg-[#FFFFFF] rounded-2xl p-3.5 border border-[#E5E7EB] space-y-3 shadow-xs">
+<div class="w-full rounded-[22px] p-4 text-white shadow-md" style="background-color: #9F1239;">
+<div class="flex items-stretch justify-between gap-3">
+<div class="flex-1 flex flex-col justify-between min-w-0">
+<div>
+<div class="flex items-center justify-between gap-1">
+<p class="text-[11px] font-medium uppercase tracking-wider text-rose-100">Thu, Jan 14</p>
+</div>
+<h2 class="font-headline font-bold text-lg leading-tight mt-0.5">Launch in<br/>31 days</h2>
+</div>
+<div aria-label="Countdown progress dots" class="mt-3 grid grid-cols-7 gap-1 w-fit">
+<span class="w-1.5 h-1.5 rounded-full bg-white"></span><span class="w-1.5 h-1.5 rounded-full bg-white"></span><span class="w-1.5 h-1.5 rounded-full bg-white"></span><span class="w-1.5 h-1.5 rounded-full bg-white"></span><span class="w-1.5 h-1.5 rounded-full bg-white"></span>
+<span class="w-1.5 h-1.5 rounded-full bg-white/35"></span><span class="w-1.5 h-1.5 rounded-full bg-white/35"></span><span class="w-1.5 h-1.5 rounded-full bg-white/35"></span><span class="w-1.5 h-1.5 rounded-full bg-white/35"></span><span class="w-1.5 h-1.5 rounded-full bg-white/35"></span>
+<span class="w-1.5 h-1.5 rounded-full bg-white/35"></span><span class="w-1.5 h-1.5 rounded-full bg-white/35"></span><span class="w-1.5 h-1.5 rounded-full bg-white/35"></span><span class="w-1.5 h-1.5 rounded-full bg-white/35"></span>
+</div>
+</div>
+<div class="w-[1px] bg-white/20 my-0.5"></div>
+<div class="flex-1 flex flex-col justify-center space-y-2">
+<button class="flex items-center gap-2 text-left group" onclick="toggleCheck(this)" type="button">
+<span class="w-4 h-4 rounded-full bg-white text-[#9F1239] flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-[12px] font-bold">check</span>
+</span>
+<span class="text-xs font-medium line-through opacity-75">QA</span>
+</button>
+<button class="flex items-center gap-2 text-left group" onclick="toggleCheck(this)" type="button">
+<span class="w-4 h-4 rounded-full border border-white/60 flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-[12px] font-bold hidden">check</span>
+</span>
+<span class="text-xs font-medium">Pricing page</span>
+</button>
+<button class="flex items-center gap-2 text-left group" onclick="toggleCheck(this)" type="button">
+<span class="w-4 h-4 rounded-full border border-white/60 flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-[12px] font-bold hidden">check</span>
+</span>
+<span class="text-xs font-medium">Press kit</span>
+</button>
+<p class="text-[11px] font-semibold text-rose-100 pt-0.5" id="tasks-left">2 tasks left</p>
+</div>
+</div>
+</div>
+<div class="flex items-center justify-between gap-2">
+<div aria-label="Widget Size" class="inline-flex bg-[#F1F5F9] rounded-lg p-0.5 border border-[#E5E7EB]" role="group">
+<button class="px-2.5 py-1 text-[11px] font-semibold rounded-md text-[#64748B] transition-all" onclick="setSegment(this)" type="button">S</button>
+<button class="px-2.5 py-1 text-[11px] font-semibold rounded-md bg-[#FFFFFF] text-[#0F172A] shadow-sm transition-all" onclick="setSegment(this)" type="button">M</button>
+<button class="px-2.5 py-1 text-[11px] font-semibold rounded-md text-[#64748B] transition-all" onclick="setSegment(this)" type="button">L</button>
+</div>
+<div aria-label="Widget Appearance" class="inline-flex bg-[#F1F5F9] rounded-lg p-0.5 border border-[#E5E7EB]" role="group">
+<button class="px-2.5 py-1 text-[11px] font-semibold rounded-md bg-[#FFFFFF] text-[#0F172A] shadow-sm transition-all" onclick="setSegment(this)" type="button">Light</button>
+<button class="px-2.5 py-1 text-[11px] font-semibold rounded-md text-[#64748B] transition-all" onclick="setSegment(this)" type="button">Dark</button>
+<button class="px-2.5 py-1 text-[11px] font-semibold rounded-md text-[#64748B] transition-all" onclick="setSegment(this)" type="button">Tinted</button>
+</div>
+</div>
+</section>
+<!-- Conversational Thread -->
+<section aria-label="Conversational Thread" class="space-y-3">
+<div class="flex justify-end">
+<div class="max-w-[85%] bg-[#2563EB] text-white rounded-2xl rounded-br-sm px-3.5 py-2.5 text-[13px] leading-relaxed shadow-xs">
+Make a Home Screen widget that counts down to Jan 14 launch and lists QA, Pricing page, and Press kit
+</div>
+</div>
+<div class="bg-[#FFFFFF] rounded-2xl p-3.5 border border-[#E5E7EB] shadow-xs space-y-2.5">
+<div class="flex items-start justify-between gap-2">
+<div class="flex items-start gap-2">
+<span class="material-symbols-outlined text-[#2563EB] text-[18px] mt-0.5 shrink-0">auto_awesome</span>
+<div>
+<p class="text-xs font-semibold text-[#0F172A] leading-snug">Generated WidgetKit Spec · 5 credits</p>
+<p class="text-[11px] text-[#64748B] mt-0.5">Local interactive state · 0 cr/refresh</p>
+</div>
+</div>
+<span class="shrink-0 px-2 py-0.5 rounded-full bg-[#16A34A]/15 text-[#16A34A] text-[11px] font-semibold">Free · Local</span>
+</div>
+<div class="flex flex-wrap gap-2 pt-1 border-t border-[#E5E7EB]">
+<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#F1F5F9] text-[#0F172A] text-[11px] font-medium">Local Storage ✓</span>
+<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#F1F5F9] text-[#0F172A] text-[11px] font-medium">AppIntent Buttons ✓</span>
+</div>
+</div>
+<div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+<button class="shrink-0 px-3 min-h-[34px] rounded-full bg-[#FFFFFF] border border-[#E5E7EB] text-xs font-medium text-[#0F172A] active:scale-95 transition-all" onclick="fillPrompt(this)" type="button">Larger text</button>
+<button class="shrink-0 px-3 min-h-[34px] rounded-full bg-[#FFFFFF] border border-[#E5E7EB] text-xs font-medium text-[#0F172A] active:scale-95 transition-all" onclick="fillPrompt(this)" type="button">Add progress bar</button>
+<button class="shrink-0 px-3 min-h-[34px] rounded-full bg-[#FFFFFF] border border-[#E5E7EB] text-xs font-medium text-[#0F172A] active:scale-95 transition-all" onclick="fillPrompt(this)" type="button">Connect Reminders</button>
+<button class="shrink-0 px-3 min-h-[34px] rounded-full bg-[#FFFFFF] border border-[#E5E7EB] text-xs font-medium text-[#0F172A] active:scale-95 transition-all" onclick="fillPrompt(this)" type="button">Change palette</button>
+</div>
+</section>
+</main>
+<!-- Docked Prompt Composer above unified 4-tab bar -->
+<div class="fixed bottom-[62px] left-1/2 -translate-x-1/2 w-full max-w-[390px] z-40 bg-[#FFFFFF]/95 backdrop-blur-md px-3 py-2 border-t border-[#E5E7EB]">
+<div class="flex items-center gap-2 bg-[#F1F5F9] rounded-full px-2 py-1 border border-[#E5E7EB]">
+<button aria-label="Attach data source" class="w-9 h-9 rounded-full bg-[#FFFFFF] border border-[#E5E7EB] flex items-center justify-center text-[#64748B] hover:text-[#0F172A] shrink-0" type="button">
+<span class="material-symbols-outlined text-[18px]">add</span>
+</button>
+<input class="flex-1 bg-transparent border-0 focus:ring-0 text-[13px] text-[#0F172A] placeholder:text-[#64748B] px-1 py-0.5" id="prompt-input" placeholder="Ask AI to tweak layout or data (~5 cr)..." type="text"/>
+<button aria-label="Voice input" class="w-9 h-9 rounded-full flex items-center justify-center text-[#64748B] hover:text-[#0F172A] shrink-0" type="button">
+<span class="material-symbols-outlined text-[18px]">mic</span>
+</button>
+<button aria-label="Send prompt" class="w-9 h-9 rounded-full bg-[#2563EB] text-white flex items-center justify-center active:scale-95 transition-all shrink-0" type="button">
+<span class="material-symbols-outlined text-[16px]">arrow_upward</span>
+</button>
+</div>
+</div>
+<nav aria-label="Main Navigation" class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[390px] z-50 bg-[#FFFFFF]/90 border-t border-[#E5E7EB] backdrop-blur-md flex justify-around items-center px-2 pt-1 pb-3">
+<a class="flex flex-col items-center justify-center min-h-[49px] px-3 py-1 transition-colors text-[#64748B] hover:text-[#0F172A]" href="#">
+<span class="material-symbols-outlined text-[22px]">widgets</span>
+<span class="font-label text-[11px] font-medium mt-0.5">Widgets</span>
+</a>
+<a aria-current="page" class="flex flex-col items-center justify-center min-h-[49px] px-3 py-1 transition-colors text-[#2563EB]" href="#">
+<span class="material-symbols-outlined text-[22px]" style="font-variation-settings: 'FILL' 1;">add_circle</span>
+<span class="font-label text-[11px] font-semibold mt-0.5">Create</span>
+</a>
+<a class="flex flex-col items-center justify-center min-h-[49px] px-3 py-1 transition-colors text-[#64748B] hover:text-[#0F172A]" href="#">
+<span class="material-symbols-outlined text-[22px]">grid_view</span>
+<span class="font-label text-[11px] font-medium mt-0.5">Gallery</span>
+</a>
+<a class="flex flex-col items-center justify-center min-h-[49px] px-3 py-1 transition-colors text-[#64748B] hover:text-[#0F172A]" href="#">
+<span class="material-symbols-outlined text-[22px]">settings</span>
+<span class="font-label text-[11px] font-medium mt-0.5">Settings</span>
+</a>
+</nav>
+</div>
+<script>
+function toggleCheck(btn) {
+  const circle = btn.querySelector('span:first-child');
+  const icon = circle.querySelector('.material-symbols-outlined');
+  const label = btn.querySelector('span:last-child');
+  const isChecked = !icon.classList.contains('hidden');
+  if (isChecked) {
+    icon.classList.add('hidden');
+    circle.classList.remove('bg-white', 'text-[#9F1239]');
+    circle.classList.add('border', 'border-white/60');
+    label.classList.remove('line-through', 'opacity-75');
+  } else {
+    icon.classList.remove('hidden');
+    circle.classList.add('bg-white', 'text-[#9F1239]');
+    circle.classList.remove('border', 'border-white/60');
+    label.classList.add('line-through', 'opacity-75');
+  }
+  const openCount = document.querySelectorAll('[onclick="toggleCheck(this)"] .material-symbols-outlined.hidden').length;
+  document.getElementById('tasks-left').textContent = `${openCount} task${openCount === 1 ? '' : 's'} left`;
+}
+function setSegment(btn) {
+  const group = btn.parentElement;
+  group.querySelectorAll('button').forEach(b => {
+    b.classList.remove('bg-[#FFFFFF]', 'text-[#0F172A]', 'shadow-sm');
+    b.classList.add('text-[#64748B]');
+  });
+  btn.classList.add('bg-[#FFFFFF]', 'text-[#0F172A]', 'shadow-sm');
+  btn.classList.remove('text-[#64748B]');
+}
+function fillPrompt(chip) {
+  const input = document.getElementById('prompt-input');
+  input.value = chip.textContent.trim();
+  input.focus();
+}
+</script>
+</body></html>

@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>AIWidgetMaker - 18 Home Screen WidgetKit Showcase (Dark)</title>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-secondary-fixed": "#002109",
+            "on-tertiary-fixed-variant": "#7d2d00",
+            "secondary-fixed-dim": "#62df7d",
+            "tertiary-fixed": "#ffdbcd",
+            "surface-container-lowest": "#ffffff",
+            "surface-tint": "#0053db",
+            "secondary-fixed": "#7ffc97",
+            "surface-dim": "#d9dadc",
+            "on-primary-fixed": "#00174b",
+            "on-primary-container": "#eeefff",
+            "surface-container": "#edeef0",
+            "tertiary": "#943700",
+            "inverse-on-surface": "#f0f1f3",
+            "background": "#f8f9fb",
+            "on-surface-variant": "#434655",
+            "secondary": "#006e2d",
+            "inverse-surface": "#2e3132",
+            "error": "#ba1a1a",
+            "primary": "#004ac6",
+            "on-secondary-fixed-variant": "#005320",
+            "on-secondary": "#ffffff",
+            "on-tertiary-fixed": "#360f00",
+            "surface-container-high": "#e7e8ea",
+            "inverse-primary": "#b4c5ff",
+            "surface-container-highest": "#e1e2e4",
+            "outline": "#737686",
+            "surface": "#f8f9fb",
+            "error-container": "#ffdad6",
+            "surface-container-low": "#f2f4f6",
+            "on-tertiary": "#ffffff",
+            "primary-fixed-dim": "#b4c5ff",
+            "on-background": "#191c1e",
+            "on-error": "#ffffff",
+            "on-primary": "#ffffff",
+            "secondary-container": "#7cf994",
+            "on-tertiary-container": "#ffede6",
+            "primary-fixed": "#dbe1ff",
+            "outline-variant": "#c3c6d7",
+            "surface-bright": "#f8f9fb",
+            "tertiary-container": "#bc4800",
+            "on-primary-fixed-variant": "#003ea8",
+            "surface-variant": "#e1e2e4",
+            "on-secondary-container": "#007230",
+            "on-surface": "#191c1e",
+            "primary-container": "#2563eb",
+            "on-error-container": "#93000a",
+            "tertiary-fixed-dim": "#ffb596"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "fontFamily": {
+            "headline": ["Plus Jakarta Sans"],
+            "display": ["Plus Jakarta Sans"],
+            "body": ["Inter"],
+            "label": ["Inter"]
+          }
+        },
+      },
+    }
+  </script>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+</head>
+<body class="bg-[#111318] text-[#F8FAFC] font-body antialiased min-h-screen pb-16 max-w-[390px] mx-auto">
+<!-- iOS Status Bar -->
+<div class="sticky top-0 z-50 bg-[#111318]/80 backdrop-blur-md w-full px-6 pt-3 pb-2 flex justify-between items-center text-xs font-semibold text-[#F8FAFC]">
+<span>9:41</span>
+<div class="flex items-center space-x-2">
+<span class="material-symbols-outlined text-sm">signal_cellular_alt</span>
+<span class="material-symbols-outlined text-sm">wifi</span>
+<span class="material-symbols-outlined text-sm">battery_full</span>
+</div>
+</div>
+<!-- Top Navigation Bar (Pushed State) -->
+<header class="sticky top-[33px] z-40 bg-[#111318]/90 backdrop-blur-md px-4 py-2 flex items-center justify-between gap-2 border-b border-white/[0.08]">
+<a class="flex items-center text-[#3B82F6] font-medium text-sm min-h-[44px] min-w-[44px] shrink-0 hover:opacity-80 transition-opacity" href="#">
+<span class="material-symbols-outlined text-xl">chevron_left</span>
+<span>Widgets</span>
+</a>
+<h1 class="text-base font-headline font-bold text-[#F8FAFC] truncate text-center">Home Screen &amp; Surfaces</h1>
+<div class="w-12 shrink-0"></div>
+</header>
+<!-- Interactive Segmented Appearance Toggle -->
+<div class="px-4 py-3 max-w-[390px] mx-auto">
+<div class="bg-[#1C1F26] p-1 rounded-full flex items-center justify-between text-xs font-medium text-[#94A3B8] shadow-inner border border-white/[0.08]">
+<button class="flex-1 py-2 rounded-full hover:text-[#F8FAFC] text-center transition-all">Default</button>
+<button class="flex-1 py-2 rounded-full bg-[#3B82F6] text-white shadow-sm font-semibold text-center transition-all">Dark</button>
+<button class="flex-1 py-2 rounded-full hover:text-[#F8FAFC] text-center transition-all">Tinted</button>
+</div>
+</div>
+<main class="max-w-[390px] mx-auto px-4 space-y-8 mt-2">
+<!-- Section 1: iPhone Home Screen Sizes -->
+<section class="space-y-4">
+<div class="flex items-center justify-between px-1">
+<h2 class="text-sm font-headline font-bold text-[#94A3B8] uppercase tracking-wider">iPhone Home Screen Sizes</h2>
+<span class="text-xs text-[#3B82F6] font-medium">WidgetKit Live</span>
+</div>
+<!-- Simulated iOS Wallpaper Grid -->
+<div class="relative bg-[#1C1F26] rounded-[32px] p-4 border border-white/[0.08] shadow-sm overflow-hidden space-y-4">
+<div class="absolute -top-10 -right-10 w-40 h-40 bg-blue-500/10 rounded-full blur-2xl pointer-events-none"></div>
+<div class="absolute -bottom-10 -left-10 w-40 h-40 bg-purple-500/10 rounded-full blur-2xl pointer-events-none"></div>
+<!-- Pair of Small 2x2 widgets side-by-side -->
+<div class="grid grid-cols-2 gap-3 relative z-10">
+<!-- a) Pickleball Scoreboard widget (Locked #D9F99D) -->
+<div class="bg-[#D9F99D] text-[#1A2E05] rounded-[22px] p-3.5 flex flex-col justify-between shadow-sm hover:scale-[1.02] transition-transform cursor-pointer">
+<div class="flex items-center justify-between gap-1">
+<div class="flex items-center space-x-1 min-w-0">
+<span class="material-symbols-outlined text-sm shrink-0">sports_tennis</span>
+<span class="text-xs font-bold tracking-tight truncate">Pickleball</span>
+</div>
+<span class="bg-[#1A2E05]/10 text-[#1A2E05] text-[11px] font-bold px-1.5 py-0.5 rounded-full whitespace-nowrap shrink-0">67%</span>
+</div>
+<div class="my-3 flex items-center justify-center space-x-2">
+<div class="bg-[#1A2E05] text-[#D9F99D] rounded-xl px-3 py-1.5 text-center">
+<span class="text-2xl font-black">4</span>
+</div>
+<span class="text-lg font-bold opacity-60">|</span>
+<div class="bg-[#1A2E05] text-[#D9F99D] rounded-xl px-3 py-1.5 text-center">
+<span class="text-2xl font-black">2</span>
+</div>
+</div>
+<div class="flex items-center justify-between text-[11px] font-semibold opacity-80">
+<span>Match Point</span>
+<span>Set 2</span>
+</div>
+</div>
+<!-- b) Water Tracker widget -->
+<div class="bg-[#1C1F26] text-[#F8FAFC] rounded-[22px] p-3.5 flex flex-col justify-between shadow-sm border border-white/[0.08] hover:scale-[1.02] transition-transform cursor-pointer">
+<div class="flex items-center justify-between">
+<div class="flex items-center space-x-1 text-[#3B82F6]">
+<span class="material-symbols-outlined text-sm">water_drop</span>
+<span class="text-xs font-bold tracking-tight text-[#F8FAFC]">Water</span>
+</div>
+<button class="w-6 h-6 rounded-full bg-[#3B82F6]/20 text-[#3B82F6] flex items-center justify-center hover:bg-[#3B82F6] hover:text-white transition-colors">
+<span class="material-symbols-outlined text-sm font-bold">add</span>
+</button>
+</div>
+<div class="my-2 flex items-center justify-center space-x-3">
+<div class="relative w-12 h-12 flex items-center justify-center">
+<svg class="w-full h-full transform -rotate-90" viewbox="0 0 36 36">
+<path class="text-[#111318]" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="currentColor" stroke-width="3.5"></path>
+<path class="text-[#3B82F6]" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="currentColor" stroke-dasharray="75, 100" stroke-linecap="round" stroke-width="3.5"></path>
+</svg>
+<span class="absolute text-xs font-bold text-[#F8FAFC]">6/8</span>
+</div>
+</div>
+<div class="text-[11px] text-[#94A3B8] text-center">
+<span>75% daily goal</span>
+</div>
+</div>
+</div>
+<!-- Medium 4x2 widget: Meeting Prep -->
+<div class="bg-[#1D4ED8] text-white rounded-[22px] p-4 flex flex-col justify-between shadow-md relative z-10 hover:scale-[1.01] transition-transform cursor-pointer">
+<div class="flex items-center justify-between mb-2">
+<div class="flex items-center space-x-1.5">
+<span class="material-symbols-outlined text-sm text-blue-100">calendar_today</span>
+<span class="text-xs font-semibold text-[#F8FAFC]">In 24m · Budget review</span>
+</div>
+<span class="bg-white text-[#1D4ED8] text-[11px] font-bold px-2.5 py-0.5 rounded-full">Join</span>
+</div>
+<div class="space-y-1 my-1">
+<div class="flex items-center space-x-2 text-xs text-blue-100">
+<span class="w-1 h-1 bg-white/80 rounded-full"></span>
+<p class="truncate">Bring Q1 numbers and forecast docs</p>
+</div>
+<div class="flex items-center space-x-2 text-xs text-blue-100">
+<span class="w-1 h-1 bg-white/80 rounded-full"></span>
+<p class="truncate">Decide team offsite location for Q3</p>
+</div>
+<div class="flex items-center space-x-2 text-xs text-blue-100">
+<span class="w-1 h-1 bg-white/80 rounded-full"></span>
+<p class="truncate">Cedar + video recording enabled</p>
+</div>
+</div>
+<div class="mt-3 pt-2 border-t border-white/[0.08] flex items-center justify-between text-[11px] text-[#94A3B8]">
+<span>Conference Room A</span>
+<span>4 attendees</span>
+</div>
+</div>
+<!-- Large 4x4 widget: Launch Countdown -->
+<div class="bg-[#9F1239] text-white rounded-[22px] p-4 flex flex-col justify-between shadow-md relative z-10 hover:scale-[1.01] transition-transform cursor-pointer">
+<div class="flex items-center justify-between mb-3">
+<div>
+<span class="text-[11px] uppercase tracking-wider font-bold text-rose-200">Milestone</span>
+<h3 class="text-sm font-bold text-[#F8FAFC]">Launch in 31 days</h3>
+</div>
+<span class="text-xs bg-white/10 px-2 py-1 rounded-lg text-rose-100">Thu, Jan 14</span>
+</div>
+<div class="grid grid-cols-6 gap-1.5 my-2 opacity-30">
+<div class="w-2 h-2 rounded-full bg-white"></div>
+<div class="w-2 h-2 rounded-full bg-white"></div>
+<div class="w-2 h-2 rounded-full bg-white"></div>
+<div class="w-2 h-2 rounded-full bg-white"></div>
+<div class="w-2 h-2 rounded-full bg-white"></div>
+<div class="w-2 h-2 rounded-full bg-white"></div>
+<div class="w-2 h-2 rounded-full bg-white"></div>
+<div class="w-2 h-2 rounded-full bg-[#3B82F6]"></div>
+<div class="w-2 h-2 rounded-full bg-[#3B82F6]"></div>
+<div class="w-2 h-2 rounded-full bg-white"></div>
+<div class="w-2 h-2 rounded-full bg-white"></div>
+<div class="w-2 h-2 rounded-full bg-white"></div>
+</div>
+<div class="space-y-2 my-2">
+<div class="flex items-center justify-between bg-black/20 p-2 rounded-xl text-xs">
+<span class="line-through text-[#94A3B8]">QA checked &amp; security audit</span>
+<span class="material-symbols-outlined text-sm text-[#22C55E]">check_circle</span>
+</div>
+<div class="flex items-center justify-between bg-black/10 p-2 rounded-xl text-xs text-white">
+<span>Pricing page final copy</span>
+<span class="w-4 h-4 rounded-full border border-white/20 flex items-center justify-center"></span>
+</div>
+<div class="flex items-center justify-between bg-black/10 p-2 rounded-xl text-xs text-white">
+<span>Press kit &amp; media assets</span>
+<span class="w-4 h-4 rounded-full border border-white/20 flex items-center justify-center"></span>
+</div>
+</div>
+<div class="mt-2 pt-2 border-t border-white/15 flex items-center justify-between text-[11px] text-rose-100">
+<span>2 tasks left</span>
+<span>Target: 09:00 UTC</span>
+</div>
+</div>
+<!-- Dock representation -->
+<div class="bg-[#111318]/60 backdrop-blur-md rounded-2xl p-2.5 flex justify-around items-center border border-white/[0.08]">
+<div class="w-10 h-10 rounded-xl bg-[#3B82F6] shadow-sm flex items-center justify-center text-white"><span class="material-symbols-outlined text-xl">chat</span></div>
+<div class="w-10 h-10 rounded-xl bg-[#22C55E] shadow-sm flex items-center justify-center text-white"><span class="material-symbols-outlined text-xl">chevron_forward</span></div>
+<div class="w-10 h-10 rounded-xl bg-amber-500 shadow-sm flex items-center justify-center text-white"><span class="material-symbols-outlined text-xl">mail</span></div>
+<div class="w-10 h-10 rounded-xl bg-indigo-600 shadow-sm flex items-center justify-center text-white"><span class="material-symbols-outlined text-xl">music_note</span></div>
+</div>
+</div>
+<div class="flex items-center justify-center space-x-1.5 text-xs text-[#94A3B8] py-1">
+<span class="material-symbols-outlined text-sm text-[#3B82F6]">info</span>
+<span>Extra Large (4×6) supported on iOS 27+</span>
+</div>
+</section>
+<!-- Section 2: Lock Screen & StandBy -->
+<section class="space-y-3">
+<div class="flex items-center justify-between px-1">
+<h2 class="text-sm font-headline font-bold text-[#94A3B8] uppercase tracking-wider">Lock Screen &amp; StandBy</h2>
+<span class="text-xs text-[#94A3B8]">Always-On</span>
+</div>
+<div class="bg-[#1C1F26] text-[#F8FAFC] rounded-2xl p-4 shadow-sm border border-white/[0.08] space-y-3">
+<div class="flex items-center justify-between text-xs text-[#94A3B8] pb-2 border-b border-white/[0.08]">
+<span>StandBy Ambient View</span>
+<span class="text-[#22C55E] font-medium">Active</span>
+</div>
+<div class="flex items-center justify-between">
+<div class="flex items-center space-x-3 bg-white/5 px-3 py-2 rounded-xl border border-white/[0.08]">
+<div class="relative w-7 h-7 flex items-center justify-center">
+<svg class="w-full h-full transform -rotate-90" viewbox="0 0 36 36">
+<path class="text-white/20" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="currentColor" stroke-width="4"></path>
+<path class="text-[#22C55E]" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="currentColor" stroke-dasharray="75, 100" stroke-linecap="round" stroke-width="4"></path>
+</svg>
+<span class="absolute text-[11px] font-bold text-[#F8FAFC]">6/8</span>
+</div>
+<div>
+<p class="text-xs font-semibold text-[#F8FAFC]">Water</p>
+<p class="text-[11px] text-[#94A3B8]">75% completed</p>
+</div>
+</div>
+<div class="bg-white/5 px-3 py-2.5 rounded-xl flex-1 ml-3 border border-white/[0.08]">
+<div class="flex items-center space-x-1.5 text-xs font-medium text-[#3B82F6]">
+<span class="material-symbols-outlined text-xs">schedule</span>
+<span>In 24m · Budget review</span>
+</div>
+</div>
+</div>
+</div>
+</section>
+<!-- Section 3: iOS Edit Widget → Choose Picker -->
+<section class="space-y-3 pb-6">
+<div class="flex items-center justify-between px-1">
+<h2 class="text-sm font-headline font-bold text-[#94A3B8] uppercase tracking-wider">iOS Edit Widget → Choose Picker</h2>
+<span class="text-xs text-[#3B82F6] font-medium">Sheet Preview</span>
+</div>
+<div class="bg-[#1C1F26] rounded-2xl border border-white/[0.08] shadow-sm overflow-hidden divide-y divide-white/[0.08]">
+<div class="px-4 py-3.5 flex items-center justify-between bg-[#3B82F6]/10 cursor-pointer">
+<div class="flex items-center space-x-3">
+<div class="w-8 h-8 rounded-lg bg-[#3B82F6]/20 text-[#3B82F6] flex items-center justify-center">
+<span class="material-symbols-outlined text-lg">calendar_today</span>
+</div>
+<div>
+<p class="text-sm font-semibold text-[#F8FAFC]">Meeting Prep</p>
+<p class="text-xs text-[#94A3B8]">Medium 4×2 · Next event reminder</p>
+</div>
+</div>
+<span class="material-symbols-outlined text-[#3B82F6] font-bold">check</span>
+</div>
+<div class="px-4 py-3.5 flex items-center justify-between hover:bg-white/5 transition-colors cursor-pointer">
+<div class="flex items-center space-x-3">
+<div class="w-8 h-8 rounded-lg bg-rose-500/20 text-rose-400 flex items-center justify-center">
+<span class="material-symbols-outlined text-lg">flag</span>
+</div>
+<div>
+<p class="text-sm font-medium text-[#F8FAFC]">Launch Countdown</p>
+<p class="text-xs text-[#94A3B8]">Large 4×4 · Target progress</p>
+</div>
+</div>
+</div>
+<div class="px-4 py-3.5 flex items-center justify-between hover:bg-white/5 transition-colors cursor-pointer">
+<div class="flex items-center space-x-3">
+<div class="w-8 h-8 rounded-lg bg-[#22C55E]/20 text-[#22C55E] flex items-center justify-center">
+<span class="material-symbols-outlined text-lg">sports_tennis</span>
+</div>
+<div>
+<p class="text-sm font-medium text-[#F8FAFC]">Pickleball Scoreboard</p>
+<p class="text-xs text-[#94A3B8]">Small 2×2 · Split-flap match tracker</p>
+</div>
+</div>
+</div>
+<div class="px-4 py-3.5 flex items-center justify-between hover:bg-white/5 transition-colors cursor-pointer">
+<div class="flex items-center space-x-3">
+<div class="w-8 h-8 rounded-lg bg-[#3B82F6]/20 text-[#3B82F6] flex items-center justify-center">
+<span class="material-symbols-outlined text-lg">water_drop</span>
+</div>
+<div>
+<p class="text-sm font-medium text-[#F8FAFC]">Water Tracker</p>
+<p class="text-xs text-[#94A3B8]">Small 2×2 · Circular hydration ring</p>
+</div>
+</div>
+</div>
+</div>
+</section>
+</main>
+</body></html>

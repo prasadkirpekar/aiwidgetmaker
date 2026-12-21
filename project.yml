@@ -1,0 +1,138 @@
+name: AIWidgetMaker
+options:
+  bundleIdPrefix: app.aiwidgetmaker
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+packages:
+  SharedKit:
+    path: SharedKit
+settings:
+  base:
+    SWIFT_VERSION: "5.9"
+    MARKETING_VERSION: "1.2"
+    CURRENT_PROJECT_VERSION: "6"
+    DEVELOPMENT_TEAM: "8D4TS9AD59"
+    CODE_SIGN_STYLE: Automatic
+    TARGETED_DEVICE_FAMILY: "1,2"
+schemes:
+  AIWidgetMaker:
+    build:
+      targets:
+        AIWidgetMaker: all
+        AIWidgetMakerWidgets: all
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - AIWidgetMakerTests
+    profile:
+      config: Release
+    analyze:
+      config: Debug
+    archive:
+      config: Release
+targets:
+  AIWidgetMaker:
+    type: application
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - AIWidgetMaker
+      - path: AIWidgetMaker.storekit
+    dependencies:
+      - package: SharedKit
+      - target: AIWidgetMakerWidgets
+    info:
+      path: AIWidgetMaker/Info.plist
+      properties:
+        CFBundleDisplayName: "AI Widget Maker"
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        ITSAppUsesNonExemptEncryption: false
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        CFBundleURLTypes:
+          - CFBundleURLName: app.aiwidgetmaker
+            CFBundleURLSchemes: [aiwidgetmaker]
+        NSCalendarsFullAccessUsageDescription: "AI Widget Maker reads upcoming calendar meetings locally to display countdowns and prep briefs in your widgets."
+        NSCalendarsUsageDescription: "AI Widget Maker reads upcoming calendar meetings locally to display countdowns and prep briefs in your widgets."
+        NSRemindersFullAccessUsageDescription: "AI Widget Maker displays your selected checklists and reminders inside your widgets."
+        NSRemindersUsageDescription: "AI Widget Maker displays your selected checklists and reminders inside your widgets."
+        # v1.2: NSHealthShareUsageDescription: "AIWidgetMaker reads daily steps and hydration locally while your iPhone is unlocked."
+        # v1.2: NSLocationWhenInUseUsageDescription: "AIWidgetMaker optionally uses your approximate (~1 km) location to fetch local forecasts from Open-Meteo."
+        # v1.2: NSLocalNetworkUsageDescription: "Used only if you configure a self-hosted Ollama server on your local Wi-Fi network."
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: false # v1.2: true for local Ollama
+          NSAllowsArbitraryLoads: false
+    entitlements:
+      path: AIWidgetMaker/AIWidgetMaker.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.app.aiwidgetmaker.shared
+        keychain-access-groups:
+          - "$(AppIdentifierPrefix)app.aiwidgetmaker.shared"
+        com.apple.developer.applesignin:
+          - Default
+        com.apple.developer.associated-domains:
+          - applinks:aiwidgetmaker.app
+        # v1.2: com.apple.developer.healthkit: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.aiwidgetmaker
+        INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents: YES
+  AIWidgetMakerWidgets:
+    type: app-extension
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - AIWidgetMakerWidgets
+    dependencies:
+      - package: SharedKit
+    info:
+      path: AIWidgetMakerWidgets/Info.plist
+      properties:
+        CFBundleDisplayName: "AI Widget Maker"
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      path: AIWidgetMakerWidgets/AIWidgetMakerWidgets.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.app.aiwidgetmaker.shared
+        keychain-access-groups:
+          - "$(AppIdentifierPrefix)app.aiwidgetmaker.shared"
+        # v1.2: com.apple.developer.healthkit: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.aiwidgetmaker.widgets
+        SKIP_INSTALL: YES
+  AIWidgetMakerTests:
+    type: bundle.unit-test
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - AIWidgetMakerTests
+    dependencies:
+      - target: AIWidgetMaker
+      - package: SharedKit
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.aiwidgetmaker.tests
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/AIWidgetMaker.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/AIWidgetMaker"
+        BUNDLE_LOADER: "$(TEST_HOST)"
+        GENERATE_INFOPLIST_FILE: YES

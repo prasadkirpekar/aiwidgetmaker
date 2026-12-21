@@ -1,0 +1,47 @@
+{
+  "_keepLocal": true,
+  "version": "1.0",
+  "products": [
+    {
+      "productID": "app.aiwidgetmaker.credits.300",
+      "referenceName": "Starter Pack 60 Credits",
+      "type": "Consumable",
+      "displayPrice": "1.99",
+      "localizations": [
+        {
+          "locale": "en_US",
+          "displayName": "Starter Pack · 60 Credits",
+          "description": "Build or edit 60 AI widgets."
+        }
+      ]
+    },
+    {
+      "productID": "app.aiwidgetmaker.credits.1200",
+      "referenceName": "Creator Pack 240 Credits",
+      "type": "Consumable",
+      "displayPrice": "4.99",
+      "localizations": [
+        {
+          "locale": "en_US",
+          "displayName": "Creator Pack · 240 Credits",
+          "description": "Best value — 240 AI builds & edits."
+        }
+      ]
+    },
+    {
+      "productID": "app.aiwidgetmaker.credits.4000",
+      "referenceName": "Power Pack 800 Credits",
+      "type": "Consumable",
+      "displayPrice": "9.99",
+      "localizations": [
+        {
+          "locale": "en_US",
+          "displayName": "Power Pack · 800 Credits",
+          "description": "800 AI builds & edits."
+        }
+      ]
+    }
+  ],
+  "nonRenewingSubscriptions": [],
+  "subscriptions": []
+}

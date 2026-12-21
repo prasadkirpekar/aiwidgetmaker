@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>01 Onboarding Welcome - AIWidgetMaker</title>
+<!-- Tailwind CSS & Plugins -->
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<!-- Google Fonts -->
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@500;600;700;800&amp;display=swap" rel="stylesheet"/>
+<!-- Material Symbols -->
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "error": "#ef4444",
+            "surface-container-high": "#272a31",
+            "surface-container-lowest": "#111318",
+            "tertiary": "#f97316",
+            "on-error": "#ffffff",
+            "surface-container-low": "#191b22",
+            "on-primary": "#ffffff",
+            "tertiary-fixed": "#ffdbcd",
+            "primary-fixed": "#dbe1ff",
+            "on-tertiary-fixed": "#360f00",
+            "secondary-fixed-dim": "#22c55e",
+            "tertiary-fixed-dim": "#ffb596",
+            "secondary": "#22c55e",
+            "primary-container": "#3b82f6",
+            "background": "#111318",
+            "primary-fixed-dim": "#b4c5ff",
+            "on-secondary-container": "#22c55e",
+            "surface-variant": "#1c1f26",
+            "on-error-container": "#93000a",
+            "on-background": "#f8fafc",
+            "on-secondary-fixed-variant": "#005320",
+            "on-tertiary-fixed-variant": "#7d2d00",
+            "on-primary-fixed": "#00174b",
+            "outline-variant": "rgba(255,255,255,0.08)",
+            "tertiary-container": "#bc4800",
+            "inverse-on-surface": "#111318",
+            "secondary-container": "rgba(34, 197, 94, 0.15)",
+            "secondary-fixed": "#22c55e",
+            "inverse-primary": "#b4c5ff",
+            "on-primary-fixed-variant": "#003ea8",
+            "on-surface": "#f8fafc",
+            "error-container": "#ffdad6",
+            "surface-tint": "#3b82f6",
+            "on-secondary-fixed": "#002109",
+            "on-tertiary": "#ffffff",
+            "surface-container": "#1c1f26",
+            "inverse-surface": "#f8fafc",
+            "surface-bright": "#222630",
+            "on-tertiary-container": "#ffede6",
+            "surface-dim": "#0e1015",
+            "on-primary-container": "#eeefff",
+            "on-secondary": "#ffffff",
+            "primary": "#3b82f6",
+            "surface-container-highest": "#323640",
+            "surface": "#111318",
+            "on-surface-variant": "#94a3b8",
+            "outline": "rgba(255,255,255,0.08)"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "fontFamily": {
+            "headline": ["Plus Jakarta Sans"],
+            "display": ["Plus Jakarta Sans"],
+            "body": ["Inter"],
+            "label": ["Inter"]
+          }
+        },
+      },
+    }
+  </script>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+</head>
+<body class="bg-[#0A0C10] text-[#F8FAFC] font-body antialiased selection:bg-primary-container selection:text-white min-h-screen flex justify-center items-center">
+<!-- iOS Device Frame Container -->
+<div class="w-full max-w-[390px] min-h-[844px] bg-[#111318] relative flex flex-col justify-between overflow-hidden shadow-2xl md:rounded-[48px] md:my-8 border border-white/10">
+<!-- iOS Status Bar -->
+<div class="w-full h-11 px-7 flex justify-between items-center z-50 select-none pt-2">
+<span class="text-xs font-semibold tracking-tight text-[#F8FAFC]">9:41</span>
+<div class="flex items-center space-x-1.5 text-[#F8FAFC]">
+<span class="material-symbols-outlined text-sm" style="font-variation-settings: 'FILL' 1;">signal_cellular_alt</span>
+<span class="material-symbols-outlined text-sm" style="font-variation-settings: 'FILL' 1;">wifi</span>
+<span class="material-symbols-outlined text-base" style="font-variation-settings: 'FILL' 1;">battery_full</span>
+</div>
+</div>
+<!-- Main Scrollable Content Canvas -->
+<div class="flex-1 overflow-y-auto px-5 pb-8 pt-2 flex flex-col">
+<!-- App Brand Header -->
+<div class="flex items-center justify-between mb-4">
+<div class="flex items-center space-x-2">
+<div class="w-8 h-8 rounded-xl bg-[#3B82F6] flex items-center justify-center text-white shadow-sm">
+<span class="material-symbols-outlined text-lg" style="font-variation-settings: 'FILL' 1;">widgets</span>
+</div>
+<span class="font-headline font-bold text-base tracking-tight text-[#F8FAFC]">AIWidgetMaker</span>
+</div>
+<div class="px-2.5 py-1 rounded-full bg-[#1C1F26] border border-white/[0.08] text-[11px] font-medium text-[#94A3B8]">
+          iOS 26+
+        </div>
+</div>
+<!-- Hero Showcase: Canonical Widget Bento -->
+<div class="w-full space-y-2.5 my-2">
+<!-- Widget 1: Cobalt Blue Meeting Prep (Locked #1D4ED8) -->
+<div class="w-full bg-[#1D4ED8] rounded-2xl p-3.5 shadow-md flex items-center justify-between text-white">
+<div class="min-w-0 pr-2">
+<div class="flex items-center space-x-1.5">
+<span class="material-symbols-outlined text-sm text-blue-100" style="font-variation-settings: 'FILL' 1;">calendar_today</span>
+<span class="text-[11px] font-semibold text-blue-100">Meeting Prep · In 24m</span>
+</div>
+<h4 class="text-sm font-bold tracking-tight mt-0.5 truncate">Budget review</h4>
+<p class="text-[11px] text-blue-100 truncate">Cedar + video · Bring Q1 numbers</p>
+</div>
+<button class="bg-white text-[#1D4ED8] px-3.5 min-h-[36px] rounded-full text-xs font-bold shadow-sm shrink-0">Join</button>
+</div>
+<!-- Bottom Row: Launch Countdown (#9F1239) + Pickleball Scoreboard (#D9F99D) -->
+<div class="grid grid-cols-2 gap-2.5">
+<div class="bg-[#9F1239] rounded-2xl p-3 shadow-sm text-white flex flex-col justify-between min-h-[86px]">
+<div class="flex items-center justify-between">
+<span class="text-[11px] font-semibold text-rose-100">Launch</span>
+<span class="text-[11px] bg-white/15 text-white px-2 py-0.5 rounded-full font-medium">2 left</span>
+</div>
+<div>
+<span class="text-lg font-extrabold font-headline leading-none">31 days</span>
+<p class="text-[11px] text-rose-100 mt-0.5">Thu, Jan 14</p>
+</div>
+</div>
+<div class="bg-[#D9F99D] rounded-2xl p-3 shadow-sm text-[#1A2E05] flex flex-col justify-between min-h-[86px]">
+<div class="flex items-center justify-between">
+<span class="text-[11px] font-bold">Pickleball</span>
+<span class="material-symbols-outlined text-sm text-[#1A2E05]" style="font-variation-settings: 'FILL' 1;">sports_tennis</span>
+</div>
+<div class="flex items-center justify-between">
+<div class="flex items-center space-x-1 font-headline font-extrabold text-sm">
+<span class="bg-[#1A2E05] text-[#D9F99D] px-2 py-0.5 rounded-md">4</span>
+<span>|</span>
+<span class="bg-[#1A2E05] text-[#D9F99D] px-2 py-0.5 rounded-md">2</span>
+</div>
+<span class="text-[11px] font-bold">67% won</span>
+</div>
+</div>
+</div>
+</div>
+<!-- Headline & Subheadline -->
+<div class="mt-4 text-center px-1">
+<h1 class="text-2xl font-extrabold font-headline text-[#F8FAFC] tracking-tight leading-snug">
+          Custom iPhone Widgets, Powered by AI.
+        </h1>
+<p class="mt-2 text-sm text-[#94A3B8] font-body leading-relaxed">
+          Start with 50 free credits or bring your own API key (free forever). Zero subscriptions.
+        </p>
+</div>
+<!-- Two Feature Cards -->
+<div class="mt-5 space-y-2.5">
+<div class="bg-[#1C1F26] p-3.5 rounded-xl border border-white/[0.08] shadow-sm flex items-start space-x-3">
+<div class="w-9 h-9 rounded-lg bg-[#3B82F6]/15 flex items-center justify-center text-[#3B82F6] shrink-0 mt-0.5">
+<span class="material-symbols-outlined text-lg" style="font-variation-settings: 'FILL' 1;">bolt</span>
+</div>
+<div class="flex-1 min-w-0">
+<div class="flex items-center justify-between gap-2">
+<h3 class="text-sm font-bold text-[#F8FAFC] font-headline">Start Free with 50 Credits</h3>
+<span class="text-[11px] font-semibold bg-[#3B82F6]/15 text-[#3B82F6] px-2 py-0.5 rounded-full shrink-0">AI · Credits</span>
+</div>
+<p class="text-xs text-[#94A3B8] mt-1 leading-normal">
+              Top up only when needed with consumable credit packs—or skip credits with free BYOK.
+            </p>
+</div>
+</div>
+<div class="bg-[#1C1F26] p-3.5 rounded-xl border border-white/[0.08] shadow-sm flex items-start space-x-3">
+<div class="w-9 h-9 rounded-lg bg-[#22C55E]/15 flex items-center justify-center text-[#22C55E] shrink-0 mt-0.5">
+<span class="material-symbols-outlined text-lg" style="font-variation-settings: 'FILL' 1;">lock</span>
+</div>
+<div class="flex-1 min-w-0">
+<div class="flex items-center justify-between gap-2">
+<h3 class="text-sm font-bold text-[#F8FAFC] font-headline">Offline &amp; Keychain Privacy</h3>
+<span class="text-[11px] font-semibold bg-[#22C55E]/15 text-[#22C55E] px-2 py-0.5 rounded-full shrink-0">Free · Local</span>
+</div>
+<p class="text-xs text-[#94A3B8] mt-1 leading-normal">
+              Starter templates work offline with zero credits or API keys. BYOK keys stay in Apple Keychain.
+            </p>
+</div>
+</div>
+</div>
+</div>
+<!-- Bottom Action Area -->
+<div class="w-full px-5 pt-2 pb-6 bg-gradient-to-t from-[#111318] via-[#111318] to-transparent z-40 flex flex-col space-y-2">
+<button class="w-full min-h-[48px] px-4 bg-[#3B82F6] hover:bg-blue-600 text-white font-headline font-semibold rounded-xl shadow-sm active:scale-95 transition-all text-sm flex items-center justify-center space-x-2">
+<span class="material-symbols-outlined text-base">auto_awesome</span>
+<span>Start with 50 Free Credits</span>
+</button>
+<button class="w-full min-h-[44px] px-4 bg-[#1C1F26] hover:bg-white/[0.05] text-[#F8FAFC] font-headline font-semibold rounded-xl border border-white/[0.08] active:scale-95 transition-all text-xs flex items-center justify-center space-x-1.5">
+<span class="material-symbols-outlined text-sm text-[#22C55E]">key</span>
+<span>Connect Your Own Key (Free)</span>
+</button>
+<button class="w-full min-h-[44px] text-[#3B82F6] font-headline font-semibold text-xs hover:underline">
+        Browse Offline Templates
+      </button>
+<!-- iOS Home Indicator -->
+<div class="w-full flex justify-center pt-2">
+<div class="w-32 h-1 bg-white/20 rounded-full"></div>
+</div>
+</div>
+</div>
+</body></html>

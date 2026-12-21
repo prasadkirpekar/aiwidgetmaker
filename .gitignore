@@ -1,0 +1,15 @@
+# macOS and Xcode user/build state
+.DS_Store
+**/.DS_Store
+**/xcuserdata/
+**/*.xcuserstate
+**/DerivedData/
+**/.build/
+
+# JavaScript tooling output and installed dependencies
+**/node_modules/
+**/.next/
+**/coverage/
+**/.turbo/
+**/*.tsbuildinfo
+**/.eslintcache

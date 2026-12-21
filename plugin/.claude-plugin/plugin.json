@@ -1,0 +1,20 @@
+{
+  "name": "ai-widget-maker",
+  "version": "1.2.0",
+  "description": "Design native iPhone Home Screen widgets in natural language and import them into AI Widget Maker with one tap.",
+  "author": {
+    "name": "AI Widget Maker",
+    "url": "https://aiwidgetmaker.app"
+  },
+  "homepage": "https://aiwidgetmaker.app",
+  "repository": "https://github.com/aiwidgetmaker/plugin",
+  "license": "MIT",
+  "keywords": [
+    "ios",
+    "widgets",
+    "swiftui",
+    "widgetkit",
+    "home-screen",
+    "mcp"
+  ]
+}

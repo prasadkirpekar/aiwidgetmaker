@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>AIWidgetMaker - 13 Widget Permission Prompt</title>
+<!-- Tailwind CSS v3 -->
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<!-- Tailwind Theme Configuration -->
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "background": "#f8f9fb",
+            "primary-container": "#2563eb",
+            "secondary": "#006e2d",
+            "primary": "#004ac6",
+            "error": "#ba1a1a",
+            "tertiary-container": "#bc4800",
+            "on-tertiary-fixed": "#360f00",
+            "on-primary-fixed-variant": "#003ea8",
+            "primary-fixed-dim": "#b4c5ff",
+            "outline-variant": "#c3c6d7",
+            "surface-variant": "#e1e2e4",
+            "tertiary-fixed": "#ffdbcd",
+            "on-secondary": "#ffffff",
+            "primary-fixed": "#dbe1ff",
+            "on-background": "#191c1e",
+            "secondary-fixed-dim": "#62df7d",
+            "on-tertiary-fixed-variant": "#7d2d00",
+            "on-error": "#ffffff",
+            "surface": "#f8f9fb",
+            "surface-bright": "#f8f9fb",
+            "on-surface": "#191c1e",
+            "surface-dim": "#d9dadc",
+            "on-tertiary": "#ffffff",
+            "secondary-fixed": "#7ffc97",
+            "inverse-primary": "#b4c5ff",
+            "surface-tint": "#0053db",
+            "on-primary-fixed": "#00174b",
+            "inverse-on-surface": "#f0f1f3",
+            "on-primary": "#ffffff",
+            "on-error-container": "#93000a",
+            "inverse-surface": "#2e3132",
+            "on-secondary-container": "#007230",
+            "secondary-container": "#7cf994",
+            "surface-container": "#edeef0",
+            "on-primary-container": "#eeefff",
+            "tertiary-fixed-dim": "#ffb596",
+            "surface-container-high": "#e7e8ea",
+            "on-secondary-fixed": "#002109",
+            "surface-container-lowest": "#ffffff",
+            "surface-container-low": "#f2f4f6",
+            "surface-container-highest": "#e1e2e4",
+            "tertiary": "#943700",
+            "on-surface-variant": "#434655",
+            "on-tertiary-container": "#ffede6",
+            "outline": "#737686",
+            "on-secondary-fixed-variant": "#005320",
+            "error-container": "#ffdad6"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "fontFamily": {
+            "headline": ["Plus Jakarta Sans"],
+            "display": ["Plus Jakarta Sans"],
+            "body": ["Inter"],
+            "label": ["Inter"]
+          }
+        },
+      },
+    }
+  </script>
+<!-- Material Symbols -->
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@100..900&family=Plus+Jakarta+Sans:wght@100..900&display=swap" rel="stylesheet"/>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+    }
+  </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-slate-900/40 text-on-background font-body antialiased min-h-screen flex items-center justify-center p-0 md:py-8">
+<!-- Mobile Viewport Frame (390px) -->
+<div class="w-full max-w-[390px] min-h-screen md:min-h-[844px] bg-[#F7F8FA] flex flex-col justify-between shadow-2xl md:rounded-[40px] overflow-hidden relative border border-outline-variant/20">
+<!-- Top Area & Modal Header -->
+<div class="w-full bg-[#F7F8FA] pt-3 pb-2 px-4 sticky top-0 z-20 backdrop-blur-md bg-opacity-90">
+<!-- Modal Grabber Bar -->
+<div class="w-10 h-1 bg-outline-variant/50 rounded-full mx-auto mb-3"></div>
+<!-- TopAppBar / Header -->
+<div class="flex justify-between items-center w-full">
+<!-- Leading empty for spacing symmetry -->
+<div class="w-16"></div>
+<!-- Headline -->
+<h1 class="text-base font-headline font-bold text-on-surface text-center">Allow Widget Access</h1>
+<!-- Trailing Text Button -->
+<button class="w-16 text-right text-sm font-label font-semibold text-[#2563EB] hover:opacity-80 transition-opacity" onclick="alert('Cancelled')">
+          Cancel
+        </button>
+</div>
+</div>
+<!-- Scrollable Content Canvas -->
+<div class="flex-1 overflow-y-auto px-4 py-3 space-y-4">
+<!-- Top Compact Cobalt Blue Widget Preview -->
+<div class="w-full bg-[#1D4ED8] text-white rounded-2xl p-4 shadow-sm relative overflow-hidden flex flex-col justify-between space-y-3">
+<!-- Background subtle glow/texture -->
+<div class="absolute -right-6 -bottom-6 w-28 h-28 bg-white/10 rounded-full blur-xl pointer-events-none"></div>
+<!-- Preview Header Info -->
+<div class="flex justify-between items-start">
+<div class="flex items-center space-x-2">
+<span class="material-symbols-outlined text-white/90 text-lg" style="font-variation-settings: 'FILL' 1;">schedule</span>
+<span class="text-xs font-label font-medium text-white/90">In 24m · Budget review</span>
+</div>
+<!-- White Join Pill -->
+<span class="bg-white text-[#1D4ED8] text-xs font-label font-bold px-2.5 py-1 rounded-full shadow-xs">
+            Join
+          </span>
+</div>
+<!-- Bullets / Context -->
+<div class="space-y-1.5 pt-1 border-t border-white/10">
+<div class="flex items-center space-x-2 text-xs text-white/90">
+<span class="w-1.5 h-1.5 rounded-full bg-white/80"></span>
+<span>Bring Q1 numbers</span>
+</div>
+<div class="flex items-center space-x-2 text-xs text-white/90">
+<span class="w-1.5 h-1.5 rounded-full bg-white/80"></span>
+<span>Decide team offsite</span>
+</div>
+<div class="flex items-center space-x-2 text-xs text-white/90">
+<span class="w-1.5 h-1.5 rounded-full bg-white/80"></span>
+<span>Cedar + video</span>
+</div>
+</div>
+</div>
+<!-- Section: Requested Permissions -->
+<div class="space-y-2">
+<h2 class="text-xs font-label font-bold uppercase tracking-wider text-[#64748B] px-1">Requested Permissions</h2>
+<!-- White Card Container -->
+<div class="bg-white rounded-2xl border border-[#E5E7EB] divide-y divide-[#E5E7EB] overflow-hidden shadow-xs">
+<!-- Row 1: Read Apple Calendar -->
+<div class="flex items-center justify-between p-3.5">
+<div class="flex items-center space-x-3 pr-2">
+<div class="w-8 h-8 rounded-xl bg-[#F2F4F6] flex items-center justify-center text-[#2563EB] shrink-0">
+<span class="material-symbols-outlined text-lg" style="font-variation-settings: 'FILL' 1;">calendar_today</span>
+</div>
+<div>
+<p class="text-xs font-headline font-semibold text-[#0F172A]">Read Apple Calendar (EventKit)</p>
+<p class="text-[11px] text-[#64748B]">Syncs upcoming events</p>
+</div>
+</div>
+<!-- iOS Green Toggle Switch (ON) -->
+<label class="relative inline-flex items-center cursor-pointer shrink-0">
+<input checked="" class="sr-only peer" type="checkbox"/>
+<div class="w-11 h-6 bg-[#E5E7EB] peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#16A34A]"></div>
+</label>
+</div>
+<!-- Row 2: Open Link -->
+<div class="flex items-center justify-between p-3.5">
+<div class="flex items-center space-x-3 pr-2">
+<div class="w-8 h-8 rounded-xl bg-[#F2F4F6] flex items-center justify-center text-[#2563EB] shrink-0">
+<span class="material-symbols-outlined text-lg" style="font-variation-settings: 'FILL' 1;">link</span>
+</div>
+<div>
+<p class="text-xs font-headline font-semibold text-[#0F172A]">Open Link: meet.google.com</p>
+<p class="text-[11px] text-[#64748B]">Quick launch meeting URLs</p>
+</div>
+</div>
+<!-- iOS Green Toggle Switch (ON) -->
+<label class="relative inline-flex items-center cursor-pointer shrink-0">
+<input checked="" class="sr-only peer" type="checkbox"/>
+<div class="w-11 h-6 bg-[#E5E7EB] peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#16A34A]"></div>
+</label>
+</div>
+<!-- Row 3: Background AI Summary -->
+<div class="flex items-center justify-between p-3.5">
+<div class="flex items-center space-x-3 pr-2">
+<div class="w-8 h-8 rounded-xl bg-[#F2F4F6] flex items-center justify-center text-[#2563EB] shrink-0">
+<span class="material-symbols-outlined text-lg" style="font-variation-settings: 'FILL' 1;">neurology</span>
+</div>
+<div>
+<p class="text-xs font-headline font-semibold text-[#0F172A]">Background AI Summary</p>
+<p class="text-[11px] text-[#64748B]">1 credit/refresh · pauses after 7d inactive</p>
+</div>
+</div>
+<!-- iOS Green Toggle Switch (ON) -->
+<label class="relative inline-flex items-center cursor-pointer shrink-0">
+<input checked="" class="sr-only peer" type="checkbox"/>
+<div class="w-11 h-6 bg-[#E5E7EB] peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#16A34A]"></div>
+</label>
+</div>
+</div>
+</div>
+<!-- Calm Safeguard Info Card -->
+<div class="bg-white rounded-2xl border border-[#E5E7EB] p-3.5 flex items-start space-x-3 shadow-xs">
+<div class="text-[#16A34A] shrink-0 mt-0.5">
+<span class="material-symbols-outlined text-lg" style="font-variation-settings: 'FILL' 1;">verified_user</span>
+</div>
+<p class="text-[11px] font-body text-[#64748B] leading-relaxed">
+          Write actions (like deleting or sending messages) always require Tap again confirmation.
+        </p>
+</div>
+</div>
+<!-- Bottom Actions Area -->
+<div class="w-full bg-[#F7F8FA] p-4 pb-6 space-y-2 border-t border-[#E5E7EB]/50">
+<!-- Full-width Royal Blue CTA -->
+<button class="w-full bg-[#2563EB] hover:bg-[#1d4ed8] text-white font-headline font-semibold py-3 px-4 rounded-xl text-sm shadow-sm transition-all active:scale-[0.98]" onclick="alert('Widget Allowed & Activated!')">
+        Allow & Activate Widget
+      </button>
+<!-- Secondary Text Button -->
+<button class="w-full py-2 text-center text-xs font-label font-medium text-[#64748B] hover:text-[#0F172A] transition-colors" onclick="alert('Kept Paused')">
+        Keep Paused
+      </button>
+</div>
+</div>
+</body></html>

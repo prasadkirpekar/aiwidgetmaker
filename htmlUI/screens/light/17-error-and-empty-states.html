@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Widget States &amp; Errors - AIWidgetMaker</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@600;700;800&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          colors: {
+            "on-primary-container": "#eeefff",
+            "primary-fixed": "#dbe1ff",
+            "on-surface-variant": "#434655",
+            "on-background": "#191c1e",
+            "on-primary-fixed": "#00174b",
+            "tertiary-fixed-dim": "#ffb596",
+            "on-secondary-fixed-variant": "#005320",
+            "surface": "#f8f9fb",
+            "on-error": "#ffffff",
+            "on-secondary-fixed": "#002109",
+            "secondary-fixed-dim": "#62df7d",
+            "background": "#f8f9fb",
+            "surface-variant": "#e1e2e4",
+            "outline": "#737686",
+            "outline-variant": "#c3c6d7",
+            "inverse-on-surface": "#f0f1f3",
+            "tertiary": "#943700",
+            "secondary": "#006e2d",
+            "surface-container-low": "#f2f4f6",
+            "on-error-container": "#93000a",
+            "tertiary-fixed": "#ffdbcd",
+            "on-tertiary-container": "#ffede6",
+            "surface-container": "#edeef0",
+            "surface-tint": "#0053db",
+            "surface-container-lowest": "#ffffff",
+            "secondary-fixed": "#7ffc97",
+            "secondary-container": "#7cf994",
+            "on-tertiary-fixed-variant": "#7d2d00",
+            "on-tertiary-fixed": "#360f00",
+            "surface-container-high": "#e7e8ea",
+            "on-secondary-container": "#007230",
+            "inverse-surface": "#2e3132",
+            "on-secondary": "#ffffff",
+            "primary-container": "#2563eb",
+            "primary": "#004ac6",
+            "inverse-primary": "#b4c5ff",
+            "surface-bright": "#f8f9fb",
+            "on-surface": "#191c1e",
+            "tertiary-container": "#bc4800",
+            "on-tertiary": "#ffffff",
+            "surface-dim": "#d9dadc",
+            "on-primary-fixed-variant": "#003ea8",
+            "error-container": "#ffdad6",
+            "surface-container-highest": "#e1e2e4",
+            "primary-fixed-dim": "#b4c5ff",
+            "error": "#ba1a1a",
+            "on-primary": "#ffffff"
+          },
+          borderRadius: {
+            DEFAULT: "0.25rem",
+            lg: "0.5rem",
+            xl: "0.75rem",
+            "2xl": "1rem",
+            full: "9999px"
+          },
+          fontFamily: {
+            headline: ["Plus Jakarta Sans"],
+            display: ["Plus Jakarta Sans"],
+            body: ["Inter"],
+            label: ["Inter"]
+          }
+        },
+      },
+    }
+  </script>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-[#F7F8FA] text-slate-900 font-body antialiased flex justify-center min-h-screen">
+<div class="w-full max-w-[390px] bg-[#F7F8FA] min-h-screen flex flex-col relative shadow-xl border-x border-[#E5E7EB]">
+<!-- iOS Status Bar -->
+<div class="w-full h-11 px-6 flex justify-between items-center bg-surface/85 backdrop-blur-md sticky top-0 z-50">
+<span class="text-xs font-semibold text-slate-900">9:41</span>
+<div class="flex items-center space-x-1.5 text-slate-900">
+<span class="material-symbols-outlined text-[15px]" style="font-variation-settings: 'FILL' 1;">signal_cellular_alt</span>
+<span class="material-symbols-outlined text-[15px]" style="font-variation-settings: 'FILL' 1;">wifi</span>
+<span class="material-symbols-outlined text-[16px]" style="font-variation-settings: 'FILL' 1;">battery_full</span>
+</div>
+</div>
+<!-- TopAppBar -->
+<header class="bg-surface dark:bg-surface-container text-primary dark:text-inverse-primary flex justify-between items-center w-full px-4 h-14 sticky top-11 z-40">
+<div class="flex items-center space-x-2">
+<a class="flex items-center text-[#2563EB] hover:opacity-80 transition-opacity" href="#">
+<span class="material-symbols-outlined text-xl">chevron_left</span>
+<span class="text-base font-semibold font-headline">Widgets</span>
+</a>
+</div>
+<h1 class="text-base font-bold font-headline text-on-surface dark:text-inverse-on-surface tracking-tight">Widget States &amp; Errors</h1>
+<button class="text-on-surface-variant hover:bg-surface-variant/50 p-1.5 rounded-full transition-colors">
+<span class="material-symbols-outlined text-xl">more_vert</span>
+</button>
+</header>
+<!-- Scrollable Container -->
+<main class="flex-1 pb-12 px-4 pt-3 space-y-4 overflow-y-auto">
+<!-- Card 1 (Empty My Widgets) -->
+<div class="bg-white border border-[#E5E7EB] rounded-2xl p-5 shadow-sm flex flex-col items-center text-center">
+<div class="w-12 h-12 rounded-full bg-blue-50 text-[#2563EB] flex items-center justify-center mb-3">
+<span class="material-symbols-outlined text-2xl" data-icon="widgets">widgets</span>
+</div>
+<h2 class="text-base font-bold font-headline text-slate-900 mb-1">No Widgets Yet</h2>
+<p class="text-xs text-slate-500 mb-4 px-2 leading-relaxed">Create your first custom widget or explore starter templates.</p>
+<button class="bg-[#2563EB] hover:bg-blue-700 text-white w-full py-3 rounded-xl font-medium text-sm text-center shadow-sm transition-colors">
+          Create with 50 Free Credits
+        </button>
+<a class="text-[#2563EB] text-xs font-medium text-center block mt-3 hover:underline" href="#">
+          Browse Offline Templates
+        </a>
+</div>
+<!-- Card 2 (Action Needed Error Widget) -->
+<div class="bg-white border border-[#E5E7EB] rounded-2xl p-5 shadow-sm">
+<div class="flex items-center justify-between mb-2">
+<div class="bg-red-50 text-red-600 px-2.5 py-1 rounded-full text-xs font-semibold flex items-center gap-1 w-max">
+<span class="material-symbols-outlined text-sm" data-icon="error">error</span>
+            Action Needed
+          </div>
+<span class="text-[11px] text-slate-400 font-medium">GitHub API</span>
+</div>
+<h2 class="text-sm font-bold font-headline text-slate-900 mb-1">Couldn't update · Rate limit 429</h2>
+<p class="text-xs text-slate-500 mb-4 leading-relaxed">GitHub API returned status 429 Too Many Requests.</p>
+<div class="grid grid-cols-2 gap-2.5">
+<button class="bg-surface hover:bg-surface-variant text-slate-700 border border-[#E5K7EB] py-2.5 rounded-xl font-medium text-xs text-center transition-colors">
+            Retry
+          </button>
+<button class="bg-[#2563EB] hover:bg-blue-700 text-white py-2.5 rounded-xl font-medium text-xs text-center shadow-sm transition-colors">
+            Fix with AI
+          </button>
+</div>
+</div>
+<!-- Card 3 (7-Day Inactivity Pause) -->
+<div class="bg-white border border-[#E5E7EB] rounded-2xl p-5 shadow-sm">
+<div class="flex items-center justify-between mb-2">
+<div class="bg-amber-50 text-amber-700 px-2.5 py-1 rounded-full text-xs font-semibold flex items-center gap-1 w-max">
+<span class="material-symbols-outlined text-sm" data-icon="pause_circle">pause_circle</span>
+            Paused
+          </div>
+<span class="text-[11px] text-slate-400 font-medium">7d Inactivity</span>
+</div>
+<h2 class="text-sm font-bold font-headline text-slate-900 mb-1">Open app to resume background updates</h2>
+<p class="text-xs text-slate-500 mb-4 leading-relaxed">iOS pauses background polling after 7 days of inactivity to preserve battery.</p>
+<button class="bg-[#2563EB] hover:bg-blue-700 text-white w-full py-2.5 rounded-xl font-medium text-xs text-center shadow-sm transition-colors">
+          Resume Now
+        </button>
+</div>
+<!-- Card 4 (Credits / Daily Cap Reached) -->
+<div class="bg-white border border-[#E5E7EB] rounded-2xl p-5 shadow-sm">
+<div class="flex items-center justify-between mb-2">
+<div class="bg-slate-100 text-slate-600 px-2.5 py-1 rounded-full text-xs font-semibold flex items-center gap-1 w-max">
+<span class="material-symbols-outlined text-sm" data-icon="bolt">bolt</span>
+            Daily Limit
+          </div>
+<span class="text-[11px] text-slate-400 font-medium">20/20 Used</span>
+</div>
+<h2 class="text-sm font-bold font-headline text-slate-900 mb-1">0 credits left · Daily limit 20/20</h2>
+<p class="text-xs text-slate-500 mb-4 leading-relaxed">You have reached your daily AI refresh cap and run out of credits.</p>
+<div class="grid grid-cols-2 gap-2.5">
+<button class="bg-surface hover:bg-surface-variant text-slate-700 border border-[#E5E7EB] py-2.5 rounded-xl font-medium text-xs text-center transition-colors">
+            Buy Credits
+          </button>
+<button class="bg-[#2563EB] hover:bg-blue-700 text-white py-2.5 rounded-xl font-medium text-xs text-center shadow-sm transition-colors">
+            Use Free BYOK
+          </button>
+</div>
+</div>
+<!-- Card 5 (Ask Sheet Gate) -->
+<div class="bg-white border border-[#E5E7EB] rounded-2xl p-5 shadow-sm">
+<div class="flex items-center justify-between mb-2">
+<div class="bg-emerald-50 text-[#16A34A] px-2.5 py-1 rounded-full text-xs font-semibold flex items-center gap-1 w-max">
+<span class="material-symbols-outlined text-sm" data-icon="vpn_key">vpn_key</span>
+            Auth Required
+          </div>
+<span class="text-[11px] text-slate-400 font-medium">Keychain</span>
+</div>
+<h2 class="text-sm font-bold font-headline text-slate-900 mb-1">No AI Credits or Key Configured</h2>
+<p class="text-xs text-slate-500 mb-4 leading-relaxed">Add an API key in Keychain or top up credits to ask AI questions.</p>
+<div class="grid grid-cols-2 gap-2.5">
+<button class="bg-surface hover:bg-surface-variant text-slate-700 border border-[#E5E7EB] py-2.5 rounded-xl font-medium text-xs text-center transition-colors">
+            Top Up Credits
+          </button>
+<button class="bg-[#2563EB] hover:bg-blue-700 text-white py-2.5 rounded-xl font-medium text-xs text-center shadow-sm transition-colors">
+            Add Free Key
+          </button>
+</div>
+</div>
+</main>
+<!-- Home Indicator Bar -->
+<div class="w-full h-6 bg-transparent flex justify-center items-center absolute bottom-0 left-0 pointer-events-none">
+<div class="w-32 h-1 bg-slate-300 rounded-full"></div>
+</div>
+</div>
+</body></html>

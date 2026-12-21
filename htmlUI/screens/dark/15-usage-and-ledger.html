@@ -1,0 +1,257 @@
+<html><head><meta charset="utf-8"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+  tailwind.config = {
+    darkMode: "class",
+    theme: {
+      extend: {
+        "colors": {
+          "secondary": "#22C55E",
+          "outline": "rgba(255,255,255,0.08)",
+          "primary": "#3B82F6",
+          "surface": "#1C1F26",
+          "background": "#111318",
+          "on-background": "#F8FAFC",
+          "on-surface": "#F8FAFC",
+          "surface-container": "#1C1F26",
+          "surface-container-low": "#161920",
+          "surface-container-high": "#272A32",
+          "surface-container-highest": "#323640",
+          "outline-variant": "rgba(255,255,255,0.08)"
+        },
+        "borderRadius": {
+          "DEFAULT": "0.25rem",
+          "lg": "0.5rem",
+          "xl": "0.75rem",
+          "full": "9999px"
+        },
+        "fontFamily": {
+          "headline": ["Plus Jakarta Sans"],
+          "display": ["Plus Jakarta Sans"],
+          "body": ["Inter"],
+          "label": ["Inter"]
+        }
+      },
+    },
+  }
+</script>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+</head><body class="bg-[#111318] text-[#F8FAFC] font-body antialiased min-h-screen flex justify-center items-start">
+<!-- iOS Mobile Frame Container -->
+<div class="w-full max-w-[390px] bg-[#111318] min-h-screen pb-12 flex flex-col relative shadow-xl overflow-hidden border-x border-[rgba(255,255,255,0.08)]">
+<!-- iOS Status Bar -->
+<div class="w-full h-11 px-6 flex justify-between items-center text-[#F8FAFC] text-sm font-semibold select-none pt-2 bg-[#1C1F26] border-b border-[rgba(255,255,255,0.08)]">
+<span>9:41</span>
+<div class="flex items-center space-x-1.5">
+<span class="material-symbols-outlined text-[16px]" style="font-variation-settings: 'FILL' 1;">signal_cellular_alt</span>
+<span class="material-symbols-outlined text-[16px]" style="font-variation-settings: 'FILL' 1;">wifi</span>
+<span class="material-symbols-outlined text-[16px]" style="font-variation-settings: 'FILL' 1;">battery_full</span>
+</div>
+</div>
+<!-- TopAppBar -->
+<div class="bg-[#1C1F26] text-[#3B82F6] flex justify-between items-center w-full px-4 h-14 max-w-[390px] mx-auto border-b border-[rgba(255,255,255,0.08)]">
+<div class="flex items-center space-x-1">
+<a class="flex items-center text-[#3B82F6] hover:opacity-80 transition-opacity" href="#">
+<span class="material-symbols-outlined text-xl">chevron_left</span>
+<span class="text-sm font-medium font-label">Settings</span>
+</a>
+</div>
+<h1 class="text-base font-headline font-bold text-[#F8FAFC]">Usage &amp; Credits (Dark)</h1>
+<div class="w-7"></div> <!-- Spacer for balance -->
+</div>
+<!-- Main Scrollable Canvas -->
+<div class="flex-1 px-4 py-5 space-y-5 overflow-y-auto">
+<!-- Top Balance Card -->
+<div class="bg-[#1C1F26] rounded-2xl p-5 border border-[rgba(255,255,255,0.08)] shadow-sm flex flex-col space-y-4">
+<div class="flex justify-between items-start">
+<div>
+<div class="text-3xl font-extrabold font-headline tracking-tight text-[#F8FAFC]">42 Credits Left</div>
+<div class="text-xs text-[#94A3B8] font-medium mt-0.5">50 free starter credits included</div>
+</div>
+<button class="bg-[#3B82F6] text-white text-xs font-semibold px-4 py-2 rounded-full shadow-sm hover:bg-blue-600 active:scale-98 transition-all">
+            Top Up
+          </button>
+</div>
+<div class="pt-2 border-t border-[rgba(255,255,255,0.08)] flex items-center justify-between">
+<span class="text-xs text-[#94A3B8] font-medium">BYOK Est. Spend This Month</span>
+<span class="text-xs font-semibold text-[#F8FAFC] bg-[#272A32] px-2.5 py-1 rounded-md">$0.14 (Direct)</span>
+</div>
+</div>
+<!-- Section 1: 7-Day Refresh Efficiency -->
+<div class="bg-[#1C1F26] rounded-2xl p-5 border border-[rgba(255,255,255,0.08)] shadow-sm flex flex-col space-y-4">
+<div class="flex justify-between items-center">
+<h2 class="text-sm font-bold font-headline text-[#F8FAFC]">7-Day Refresh Efficiency</h2>
+<span class="text-[11px] font-semibold text-[#22C55E] bg-[#22C55E]/15 px-2 py-0.5 rounded-full flex items-center gap-1">
+<span class="material-symbols-outlined text-[12px]" style="font-variation-settings: 'FILL' 1;">check_circle</span>
+            84% refreshes Free · Local (0 credits)
+          </span>
+</div>
+<!-- Clean Vertical Bar Chart -->
+<div class="pt-2 pb-1 flex items-end justify-between h-28 px-2">
+<!-- Mon -->
+<div class="flex flex-col items-center gap-1.5 flex-1">
+<div class="w-6 bg-[#272A32] h-20 rounded-lg relative overflow-hidden flex flex-col justify-end">
+<div class="w-full bg-[#3B82F6] h-[75%] rounded-b-lg"></div>
+</div>
+<span class="text-[11px] text-[#94A3B8] font-medium">Mon</span>
+</div>
+<!-- Tue -->
+<div class="flex flex-col items-center gap-1.5 flex-1">
+<div class="w-6 bg-[#272A32] h-20 rounded-lg relative overflow-hidden flex flex-col justify-end">
+<div class="w-full bg-[#3B82F6] h-[60%] rounded-b-lg"></div>
+</div>
+<span class="text-[11px] text-[#94A3B8] font-medium">Tue</span>
+</div>
+<!-- Wed -->
+<div class="flex flex-col items-center gap-1.5 flex-1">
+<div class="w-6 bg-[#272A32] h-20 rounded-lg relative overflow-hidden flex flex-col justify-end">
+<div class="w-full bg-[#3B82F6] h-[90%] rounded-b-lg"></div>
+</div>
+<span class="text-[11px] text-[#94A3B8] font-medium">Wed</span>
+</div>
+<!-- Thu -->
+<div class="flex flex-col items-center gap-1.5 flex-1">
+<div class="w-6 bg-[#272A32] h-20 rounded-lg relative overflow-hidden flex flex-col justify-end">
+<div class="w-full bg-[#3B82F6] h-[80%] rounded-b-lg"></div>
+</div>
+<span class="text-[11px] text-[#94A3B8] font-medium">Thu</span>
+</div>
+<!-- Fri -->
+<div class="flex flex-col items-center gap-1.5 flex-1">
+<div class="w-6 bg-[#272A32] h-20 rounded-lg relative overflow-hidden flex flex-col justify-end">
+<div class="w-full bg-[#22C55E] h-[95%] rounded-b-lg"></div>
+</div>
+<span class="text-[11px] text-[#94A3B8] font-medium">Fri</span>
+</div>
+<!-- Sat -->
+<div class="flex flex-col items-center gap-1.5 flex-1">
+<div class="w-6 bg-[#272A32] h-20 rounded-lg relative overflow-hidden flex flex-col justify-end">
+<div class="w-full bg-[#22C55E] h-[100%] rounded-b-lg"></div>
+</div>
+<span class="text-[11px] text-[#94A3B8] font-medium">Sat</span>
+</div>
+<!-- Sun -->
+<div class="flex flex-col items-center gap-1.5 flex-1">
+<div class="w-6 bg-[#272A32] h-20 rounded-lg relative overflow-hidden flex flex-col justify-end">
+<div class="w-full bg-[#22C55E] h-[90%] rounded-b-lg"></div>
+</div>
+<span class="text-[11px] text-[#94A3B8] font-medium">Sun</span>
+</div>
+</div>
+</div>
+<!-- Section 2: Usage by Widget -->
+<div class="bg-[#1C1F26] rounded-2xl p-5 border border-[rgba(255,255,255,0.08)] shadow-sm flex flex-col space-y-3.5">
+<h2 class="text-sm font-bold font-headline text-[#F8FAFC]">Usage by Widget</h2>
+<div class="divide-y divide-[rgba(255,255,255,0.08)]">
+<!-- Widget 1 -->
+<div class="py-2.5 flex items-center justify-between first:pt-0 last:pb-0">
+<div class="flex items-center space-x-3">
+<div class="w-8 h-8 rounded-lg bg-[#3B82F6]/15 text-[#3B82F6] flex items-center justify-center font-bold text-xs">
+                MP
+              </div>
+<div>
+<div class="text-xs font-semibold text-[#F8FAFC]">Meeting Prep</div>
+<div class="text-[11px] text-[#94A3B8]">4/20 calls · 4 cr today</div>
+</div>
+</div>
+<span class="text-xs font-semibold text-[#3B82F6]">4 cr</span>
+</div>
+<!-- Widget 2 -->
+<div class="py-2.5 flex items-center justify-between first:pt-0 last:pb-0">
+<div class="flex items-center space-x-3">
+<div class="w-8 h-8 rounded-lg bg-[#22C55E]/15 text-[#22C55E] flex items-center justify-center font-bold text-xs">
+                LC
+              </div>
+<div>
+<div class="text-xs font-semibold text-[#F8FAFC]">Launch Countdown</div>
+<div class="text-[11px] text-[#94A3B8]">0 cr · Free · Local</div>
+</div>
+</div>
+<span class="text-[11px] font-medium text-[#22C55E] bg-[#22C55E]/15 px-2 py-0.5 rounded-full">Local</span>
+</div>
+<!-- Widget 3 -->
+<div class="py-2.5 flex items-center justify-between first:pt-0 last:pb-0">
+<div class="flex items-center space-x-3">
+<div class="w-8 h-8 rounded-lg bg-[#22C55E]/15 text-[#22C55E] flex items-center justify-center font-bold text-xs">
+                PS
+              </div>
+<div>
+<div class="text-xs font-semibold text-[#F8FAFC]">Pickleball Scoreboard</div>
+<div class="text-[11px] text-[#94A3B8]">0 cr · Free · Local</div>
+</div>
+</div>
+<span class="text-[11px] font-medium text-[#22C55E] bg-[#22C55E]/15 px-2 py-0.5 rounded-full">Local</span>
+</div>
+</div>
+</div>
+<!-- Section 3: Recent Activity Ledger -->
+<div class="bg-[#1C1F26] rounded-2xl p-5 border border-[rgba(255,255,255,0.08)] shadow-sm flex flex-col space-y-3.5">
+<h2 class="text-sm font-bold font-headline text-[#F8FAFC]">Recent Activity Ledger</h2>
+<div class="divide-y divide-[rgba(255,255,255,0.08)]">
+<!-- Activity 1 -->
+<div class="py-2.5 flex items-center justify-between first:pt-0 last:pb-0">
+<div class="flex items-center space-x-3">
+<div class="w-7 h-7 rounded-full bg-[#22C55E]/15 text-[#22C55E] flex items-center justify-center">
+<span class="material-symbols-outlined text-sm">add</span>
+</div>
+<div>
+<div class="text-xs font-semibold text-[#F8FAFC]">+50 Free Starter Credits</div>
+<div class="text-[11px] text-[#94A3B8]">Install</div>
+</div>
+</div>
+<span class="text-xs font-bold text-[#22C55E]">+50</span>
+</div>
+<!-- Activity 2 -->
+<div class="py-2.5 flex items-center justify-between first:pt-0 last:pb-0">
+<div class="flex items-center space-x-3">
+<div class="w-7 h-7 rounded-full bg-[#272A32] text-[#94A3B8] flex items-center justify-center">
+<span class="material-symbols-outlined text-sm">remove</span>
+</div>
+<div>
+<div class="text-xs font-semibold text-[#F8FAFC]">-5 Created Launch Countdown</div>
+<div class="text-[11px] text-[#94A3B8]">Widget generation</div>
+</div>
+</div>
+<span class="text-xs font-bold text-[#F8FAFC]">-5</span>
+</div>
+<!-- Activity 3 -->
+<div class="py-2.5 flex items-center justify-between first:pt-0 last:pb-0">
+<div class="flex items-center space-x-3">
+<div class="w-7 h-7 rounded-full bg-[#272A32] text-[#94A3B8] flex items-center justify-center">
+<span class="material-symbols-outlined text-sm">remove</span>
+</div>
+<div>
+<div class="text-xs font-semibold text-[#F8FAFC]">-3 Meeting Prep Refreshes</div>
+<div class="text-[11px] text-[#94A3B8]">Cloud execution</div>
+</div>
+</div>
+<span class="text-xs font-bold text-[#F8FAFC]">-3</span>
+</div>
+<!-- Activity 4 -->
+<div class="py-2.5 flex items-center justify-between first:pt-0 last:pb-0">
+<div class="flex items-center space-x-3">
+<div class="w-7 h-7 rounded-full bg-[#272A32] text-[#94A3B8] flex items-center justify-center">
+<span class="material-symbols-outlined text-sm">remove</span>
+</div>
+<div>
+<div class="text-xs font-semibold text-[#F8FAFC]">-1 Ask AI Question</div>
+<div class="text-[11px] text-[#94A3B8]">Prompt assist</div>
+</div>
+</div>
+<span class="text-xs font-bold text-[#F8FAFC]">-1</span>
+</div>
+</div>
+</div>
+</div>
+<!-- iOS Home Indicator Bar -->
+<div class="w-full h-6 flex justify-center items-center absolute bottom-0 left-0 bg-transparent pointer-events-none">
+<div class="w-32 h-1 bg-[#F8FAFC]/20 rounded-full"></div>
+</div>
+</div>
+</body></html>

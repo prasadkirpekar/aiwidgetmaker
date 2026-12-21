@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" name="viewport"/>
+<title>04 Template Gallery — AIWidgetMaker</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@600;700;800&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "inverse-surface": "#2e3132",
+            "surface-container-lowest": "#ffffff",
+            "on-primary": "#ffffff",
+            "on-error-container": "#93000a",
+            "surface-dim": "#d9dadc",
+            "on-tertiary-fixed": "#360f00",
+            "on-secondary-container": "#007230",
+            "secondary-fixed": "#7ffc97",
+            "on-secondary-fixed-variant": "#005320",
+            "primary-container": "#2563eb",
+            "tertiary-fixed-dim": "#ffb596",
+            "on-background": "#191c1e",
+            "outline-variant": "#c3c6d7",
+            "primary-fixed": "#dbe1ff",
+            "on-tertiary": "#ffffff",
+            "on-secondary": "#ffffff",
+            "surface-container-low": "#f2f4f6",
+            "on-primary-container": "#eeefff",
+            "surface-container": "#edeef0",
+            "on-surface-variant": "#434655",
+            "secondary-container": "#7cf994",
+            "surface-container-high": "#e7e8ea",
+            "surface": "#f8f9fb",
+            "error-container": "#ffdad6",
+            "on-error": "#ffffff",
+            "secondary": "#006e2d",
+            "background": "#f8f9fb",
+            "inverse-on-surface": "#f0f1f3",
+            "outline": "#737686",
+            "surface-container-highest": "#e1e2e4",
+            "on-secondary-fixed": "#002109",
+            "secondary-fixed-dim": "#62df7d",
+            "surface-variant": "#e1e2e4",
+            "on-primary-fixed": "#00174b",
+            "on-tertiary-fixed-variant": "#7d2d00",
+            "on-tertiary-container": "#ffede6",
+            "on-surface": "#191c1e",
+            "error": "#ba1a1a",
+            "tertiary": "#943700",
+            "inverse-primary": "#b4c5ff",
+            "tertiary-container": "#bc4800",
+            "tertiary-fixed": "#ffdbcd",
+            "surface-tint": "#0053db",
+            "primary": "#004ac6",
+            "on-primary-fixed-variant": "#003ea8",
+            "primary-fixed-dim": "#b4c5ff",
+            "surface-bright": "#f8f9fb"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {},
+          "fontFamily": {
+            "headline": [
+              "Plus Jakarta Sans"
+            ],
+            "display": [
+              "Plus Jakarta Sans"
+            ],
+            "body": [
+              "Inter"
+            ],
+            "label": [
+              "Inter"
+            ]
+          },
+          "fontSize": {}
+        },
+      },
+    }
+  </script>
+<style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-[#F7F8FA] text-[#0F172A] font-body antialiased min-h-screen">
+<div class="w-full max-w-[390px] mx-auto bg-[#F7F8FA] min-h-screen flex flex-col relative pb-24">
+<!-- iOS Status Bar -->
+<div class="flex justify-between items-center px-6 pt-3 pb-1.5 text-xs font-semibold text-[#0F172A] select-none bg-[#F7F8FA] sticky top-0 z-40">
+<span class="tracking-tight">9:41</span>
+<div class="flex items-center gap-1.5">
+<span class="material-symbols-outlined text-sm leading-none">signal_cellular_alt</span>
+<span class="material-symbols-outlined text-sm leading-none">wifi</span>
+<span class="material-symbols-outlined text-base leading-none" style="font-variation-settings: 'FILL' 1;">battery_full</span>
+</div>
+</div>
+<!-- Unified iOS Large Title Header -->
+<header class="px-4 pt-2 pb-2 space-y-1">
+<h1 class="text-3xl font-extrabold font-headline tracking-tight text-[#0F172A]">Gallery</h1>
+<p class="text-sm text-[#64748B] leading-snug">Works offline with zero credits or keys — customize any template with AI</p>
+</header>
+<!-- Main Content -->
+<main class="px-4 pt-2 space-y-4 flex-1">
+<!-- iOS Search Bar -->
+<div class="relative">
+<span class="material-symbols-outlined text-[#64748B] text-lg absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none">search</span>
+<input class="w-full bg-[#FFFFFF] text-[#0F172A] placeholder-[#64748B] text-sm rounded-xl pl-10 pr-4 py-2.5 border border-[#E5E7EB] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/30 transition-all" placeholder="Search templates, APIs, trackers..." type="search"/>
+</div>
+<!-- Category Filter Pills -->
+<div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5" id="category-pills">
+<button class="filter-pill shrink-0 px-3.5 min-h-[34px] rounded-full text-xs font-semibold bg-[#2563EB] text-white active:scale-95 transition-all" data-filter="all">All</button>
+<button class="filter-pill shrink-0 px-3.5 min-h-[34px] rounded-full text-xs font-medium bg-[#FFFFFF] text-[#64748B] border border-[#E5E7EB] active:scale-95 transition-all" data-filter="no-key">Free · Local</button>
+<button class="filter-pill shrink-0 px-3.5 min-h-[34px] rounded-full text-xs font-medium bg-[#FFFFFF] text-[#64748B] border border-[#E5E7EB] active:scale-95 transition-all" data-filter="productivity">Productivity</button>
+<button class="filter-pill shrink-0 px-3.5 min-h-[34px] rounded-full text-xs font-medium bg-[#FFFFFF] text-[#64748B] border border-[#E5E7EB] active:scale-95 transition-all" data-filter="developer">Developer</button>
+<button class="filter-pill shrink-0 px-3.5 min-h-[34px] rounded-full text-xs font-medium bg-[#FFFFFF] text-[#64748B] border border-[#E5E7EB] active:scale-95 transition-all" data-filter="calendar-health">Calendar &amp; Health</button>
+</div>
+<!-- Template Cards -->
+<div class="space-y-4">
+<!-- 1) GitHub PRs & CI Status -->
+<article class="template-card bg-[#FFFFFF] rounded-2xl border border-[#E5E7EB] p-4 shadow-sm space-y-3.5" data-category="developer productivity">
+<div class="flex items-start justify-between gap-2">
+<div>
+<h2 class="text-base font-bold font-headline text-[#0F172A]">GitHub PRs &amp; CI Status</h2>
+<p class="text-xs text-[#64748B] mt-0.5">Live repository pull requests &amp; build checks</p>
+</div>
+<span class="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium bg-[#F1F5F9] text-[#64748B] border border-[#E5E7EB]">API Token · 0 credits</span>
+</div>
+<div class="bg-[#F1F5F9] rounded-2xl p-3.5 border border-[#E5E7EB] space-y-2">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-1.5">
+<span class="material-symbols-outlined text-sm text-[#0F172A]">code</span>
+<span class="text-xs font-semibold text-[#0F172A]">aiwidgetmaker/ios-app</span>
+</div>
+<span class="text-[11px] font-semibold text-[#16A34A]">3 Open</span>
+</div>
+<div class="space-y-1.5">
+<div class="flex items-center justify-between bg-[#FFFFFF] px-2.5 py-1.5 rounded-lg border border-[#E5E7EB]">
+<span class="text-xs text-[#0F172A] font-medium truncate">#412 Fix WidgetKit timeline</span>
+<span class="material-symbols-outlined text-sm text-[#16A34A] shrink-0" style="font-variation-settings: 'FILL' 1;">check_circle</span>
+</div>
+<div class="flex items-center justify-between bg-[#FFFFFF] px-2.5 py-1.5 rounded-lg border border-[#E5E7EB]">
+<span class="text-xs text-[#0F172A] font-medium truncate">#415 Keychain BYOK sync</span>
+<span class="material-symbols-outlined text-sm text-[#16A34A] shrink-0" style="font-variation-settings: 'FILL' 1;">check_circle</span>
+</div>
+<div class="flex items-center justify-between bg-[#FFFFFF] px-2.5 py-1.5 rounded-lg border border-[#E5E7EB]">
+<span class="text-xs text-[#0F172A] font-medium truncate">#418 Daylight HIG tokens</span>
+<span class="material-symbols-outlined text-sm text-[#16A34A] shrink-0" style="font-variation-settings: 'FILL' 1;">check_circle</span>
+</div>
+</div>
+</div>
+<div class="flex items-center gap-2.5">
+<button class="flex-1 bg-[#2563EB] text-white text-xs font-semibold min-h-[40px] rounded-xl active:scale-95 transition-transform">Use Template</button>
+<button class="px-4 min-h-[40px] bg-[#F1F5F9] text-[#0F172A] text-xs font-semibold rounded-xl border border-[#E5E7EB] active:scale-95 transition-transform">Customize</button>
+</div>
+</article>
+<!-- 2) 2-Column Pair: Water Tracker & Pickleball Scoreboard -->
+<div class="grid grid-cols-2 gap-3">
+<article class="template-card bg-[#FFFFFF] rounded-2xl border border-[#E5E7EB] p-3 shadow-sm flex flex-col justify-between space-y-2.5" data-category="no-key calendar-health">
+<div class="space-y-1.5">
+<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#16A34A]/15 text-[#16A34A]">Free · Local</span>
+<h3 class="text-sm font-bold font-headline text-[#0F172A] leading-tight">Water Tracker</h3>
+</div>
+<div class="bg-[#F1F5F9] rounded-2xl p-3 flex flex-col items-center justify-center space-y-2 border border-[#E5E7EB]">
+<div class="relative w-14 h-14 flex items-center justify-center">
+<svg class="w-14 h-14 -rotate-90" viewBox="0 0 36 36">
+<path class="text-[#E5E7EB]" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="currentColor" stroke-width="3.5"></path>
+<path class="text-[#2563EB] transition-all duration-300" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" id="water-ring" stroke="currentColor" stroke-dasharray="75, 100" stroke-linecap="round" stroke-width="3.5"></path>
+</svg>
+<span class="absolute text-xs font-bold text-[#0F172A]" id="water-count">6/8</span>
+</div>
+<div class="flex items-center justify-between w-full">
+<span class="text-[11px] font-medium text-[#64748B]">cups</span>
+<button class="px-2.5 py-0.5 rounded-full bg-[#2563EB] text-white text-[11px] font-bold active:scale-90 transition-transform" id="water-add-btn">+1</button>
+</div>
+</div>
+<div class="flex flex-col gap-1.5">
+<button class="w-full bg-[#2563EB] text-white text-xs font-semibold min-h-[36px] rounded-xl active:scale-95 transition-transform">Use Template</button>
+<button class="w-full bg-[#F1F5F9] text-[#0F172A] text-xs font-semibold min-h-[34px] rounded-xl border border-[#E5E7EB] active:scale-95 transition-transform">Customize</button>
+</div>
+</article>
+<article class="template-card bg-[#FFFFFF] rounded-2xl border border-[#E5E7EB] p-3 shadow-sm flex flex-col justify-between space-y-2.5" data-category="no-key productivity">
+<div class="space-y-1.5">
+<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#16A34A]/15 text-[#16A34A]">Free · Local</span>
+<h3 class="text-sm font-bold font-headline text-[#0F172A] leading-tight">Pickleball Scoreboard</h3>
+</div>
+<div class="bg-[#D9F99D] text-[#1A2E05] rounded-2xl p-3 flex flex-col items-center justify-center space-y-2 cursor-pointer select-none active:scale-95 transition-transform" id="pickleball-widget">
+<div class="flex items-center gap-1.5 w-full justify-center">
+<div class="bg-[#1A2E05] rounded-lg px-2.5 py-1 text-center">
+<span class="text-xl font-extrabold font-headline text-[#D9F99D]" id="score-left">4</span>
+</div>
+<span class="text-[#1A2E05] font-bold text-sm">|</span>
+<div class="bg-[#1A2E05] rounded-lg px-2.5 py-1 text-center">
+<span class="text-xl font-extrabold font-headline text-[#D9F99D]" id="score-right">2</span>
+</div>
+</div>
+<span class="text-[11px] font-bold text-[#1A2E05]">67% won · Tap</span>
+</div>
+<div class="flex flex-col gap-1.5">
+<button class="w-full bg-[#2563EB] text-white text-xs font-semibold min-h-[36px] rounded-xl active:scale-95 transition-transform">Use Template</button>
+<button class="w-full bg-[#F1F5F9] text-[#0F172A] text-xs font-semibold min-h-[34px] rounded-xl border border-[#E5E7EB] active:scale-95 transition-transform">Customize</button>
+</div>
+</article>
+</div>
+<!-- 3) Next Calendar Meeting (#1D4ED8 Locked Color) -->
+<article class="template-card bg-[#FFFFFF] rounded-2xl border border-[#E5E7EB] p-4 shadow-sm space-y-3.5" data-category="no-key calendar-health productivity">
+<div class="flex items-start justify-between gap-2">
+<div>
+<h2 class="text-base font-bold font-headline text-[#0F172A]">Next Calendar Meeting</h2>
+<p class="text-xs text-[#64748B] mt-0.5">EventKit countdown &amp; one-tap join</p>
+</div>
+<span class="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#16A34A]/15 text-[#16A34A]">Free · Local</span>
+</div>
+<div class="bg-[#1D4ED8] text-white rounded-2xl p-3.5 flex items-center justify-between gap-3">
+<div>
+<p class="text-[11px] font-medium text-blue-100">In 24m · EventKit</p>
+<p class="text-sm font-bold text-white">Budget review</p>
+</div>
+<button class="px-3.5 min-h-[32px] rounded-full bg-white text-[#1D4ED8] text-xs font-bold active:scale-95 transition-transform">Join</button>
+</div>
+<div class="flex items-center gap-2.5">
+<button class="flex-1 bg-[#2563EB] text-white text-xs font-semibold min-h-[40px] rounded-xl active:scale-95 transition-transform">Use Template</button>
+<button class="px-4 min-h-[40px] bg-[#F1F5F9] text-[#0F172A] text-xs font-semibold rounded-xl border border-[#E5E7EB] active:scale-95 transition-transform">Customize</button>
+</div>
+</article>
+<!-- 4) Health Steps & Rings -->
+<article class="template-card bg-[#FFFFFF] rounded-2xl border border-[#E5E7EB] p-4 shadow-sm space-y-3.5" data-category="calendar-health no-key">
+<div class="flex items-start justify-between gap-2">
+<div>
+<h2 class="text-base font-bold font-headline text-[#0F172A]">Health Steps &amp; Rings</h2>
+<p class="text-xs text-[#64748B] mt-0.5">Daily movement &amp; active energy summary</p>
+</div>
+<span class="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#16A34A]/15 text-[#16A34A]">Free · Local</span>
+</div>
+<div class="bg-[#F1F5F9] rounded-2xl p-3.5 border border-[#E5E7EB] space-y-2.5">
+<div class="flex items-center justify-between">
+<div class="flex items-baseline gap-1.5">
+<span class="text-lg font-extrabold font-headline text-[#0F172A]">8,420</span>
+<span class="text-xs text-[#64748B] font-medium">steps</span>
+</div>
+<span class="text-xs font-semibold text-[#EA580C]">480 kcal</span>
+</div>
+<div class="w-full h-2.5 bg-[#FFFFFF] rounded-full overflow-hidden">
+<div class="h-full bg-[#16A34A] rounded-full" style="width: 84%;"></div>
+</div>
+</div>
+<div class="flex items-center gap-2.5">
+<button class="flex-1 bg-[#2563EB] text-white text-xs font-semibold min-h-[40px] rounded-xl active:scale-95 transition-transform">Use Template</button>
+<button class="px-4 min-h-[40px] bg-[#F1F5F9] text-[#0F172A] text-xs font-semibold rounded-xl border border-[#E5E7EB] active:scale-95 transition-transform">Customize</button>
+</div>
+</article>
+</div>
+</main>
+<nav aria-label="Main Navigation" class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[390px] z-50 bg-[#FFFFFF]/90 border-t border-[#E5E7EB] backdrop-blur-md flex justify-around items-center px-2 pt-1 pb-3">
+<a class="flex flex-col items-center justify-center min-h-[49px] px-3 py-1 transition-colors text-[#64748B] hover:text-[#0F172A]" href="#">
+<span class="material-symbols-outlined text-[22px]">widgets</span>
+<span class="font-label text-[11px] font-medium mt-0.5">Widgets</span>
+</a>
+<a class="flex flex-col items-center justify-center min-h-[49px] px-3 py-1 transition-colors text-[#64748B] hover:text-[#0F172A]" href="#">
+<span class="material-symbols-outlined text-[22px]">add_circle</span>
+<span class="font-label text-[11px] font-medium mt-0.5">Create</span>
+</a>
+<a aria-current="page" class="flex flex-col items-center justify-center min-h-[49px] px-3 py-1 transition-colors text-[#2563EB]" href="#">
+<span class="material-symbols-outlined text-[22px]" style="font-variation-settings: 'FILL' 1;">grid_view</span>
+<span class="font-label text-[11px] font-semibold mt-0.5">Gallery</span>
+</a>
+<a class="flex flex-col items-center justify-center min-h-[49px] px-3 py-1 transition-colors text-[#64748B] hover:text-[#0F172A]" href="#">
+<span class="material-symbols-outlined text-[22px]">settings</span>
+<span class="font-label text-[11px] font-medium mt-0.5">Settings</span>
+</a>
+</nav>
+</div>
+<script>
+const pills = document.querySelectorAll('.filter-pill');
+const cards = document.querySelectorAll('.template-card');
+pills.forEach(pill => {
+  pill.addEventListener('click', () => {
+    const f = pill.dataset.filter;
+    pills.forEach(p => {
+      p.classList.remove('bg-[#2563EB]', 'text-white', 'font-semibold');
+      p.classList.add('bg-[#FFFFFF]', 'text-[#64748B]', 'border', 'border-[#E5E7EB]', 'font-medium');
+    });
+    pill.classList.remove('bg-[#FFFFFF]', 'text-[#64748B]', 'border', 'border-[#E5E7EB]', 'font-medium');
+    pill.classList.add('bg-[#2563EB]', 'text-white', 'font-semibold');
+    cards.forEach(c => {
+      c.style.display = (f === 'all' || c.dataset.category.includes(f)) ? '' : 'none';
+    });
+  });
+});
+let cups = 6;
+const waterBtn = document.getElementById('water-add-btn');
+if (waterBtn) {
+  waterBtn.addEventListener('click', () => {
+    cups = cups >= 8 ? 1 : cups + 1;
+    document.getElementById('water-count').textContent = `${cups}/8`;
+    document.getElementById('water-ring').setAttribute('stroke-dasharray', `${Math.round((cups/8)*100)}, 100`);
+  });
+}
+let left = 4;
+const pb = document.getElementById('pickleball-widget');
+if (pb) {
+  pb.addEventListener('click', () => {
+    left = left >= 11 ? 0 : left + 1;
+    document.getElementById('score-left').textContent = left;
+  });
+}
+</script>
+</body></html>

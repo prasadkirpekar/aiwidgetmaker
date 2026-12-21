@@ -1,0 +1,131 @@
+@import "tailwindcss";
+
+/* AIWidgetMaker Website v2 — MOSAIC
+   Tokens mirror the iOS app (htmlUI/styles.css); only layout language is new.
+   Theme is resolved pre-paint by the inline script in layout.tsx:
+   html[data-theme="light" | "dark"], defaulting to the OS colour scheme. */
+:root,
+[data-theme="light"] {
+  --bg: #f7f8fa;
+  --surface: #ffffff;
+  --surface-2: #f1f5f9;
+  --surface-3: #e2e8f0;
+  --border: #e5e7eb;
+  --text: #0f172a;
+  --ink: #0f172a;
+  --muted: #475569;
+  --accent: #2563eb;
+  --accent-hover: #1d4ed8;
+  --accent-soft: rgba(37, 99, 235, 0.12);
+  --accent-text: #1d4ed8;
+  --success: #047857;
+  --success-soft: rgba(22, 163, 74, 0.14);
+  --wallpaper: linear-gradient(155deg, #dce7f7 0%, #edf2fa 52%, #e3eaf8 100%);
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  --bg: #111318;
+  --surface: #1c1f26;
+  --surface-2: #252932;
+  --surface-3: #2f3541;
+  --border: rgba(255, 255, 255, 0.09);
+  --text: #f8fafc;
+  --ink: #0f172a;
+  --muted: #94a3b8;
+  --accent: #2563eb;
+  --accent-hover: #1d4ed8;
+  --accent-soft: rgba(59, 130, 246, 0.18);
+  --accent-text: #7db4ff;
+  --success: #34d399;
+  --success-soft: rgba(52, 211, 153, 0.15);
+  --wallpaper: linear-gradient(155deg, #161d2c 0%, #11151f 55%, #1a2232 100%);
+  color-scheme: dark;
+}
+
+/* Locked widget brand surfaces — solid fills, identical identity in both themes */
+:root {
+  --cobalt: #1d4ed8;
+  --cobalt-dark: #172554;
+  --berry: #9f1239;
+  --berry-dark: #4c0519;
+  --brand-lime: #d9f99d;
+  --brand-lime-dark: #1a2e05;
+  --lime-ink: #1a2e05;
+}
+
+@theme inline {
+  --color-background: var(--bg);
+  --color-foreground: var(--text);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-border: var(--border);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-text: var(--accent-text);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-ink: var(--ink);
+  --color-cobalt: var(--cobalt);
+  --color-berry: var(--berry);
+  --color-brandlime: var(--brand-lime);
+  --color-limeink: var(--lime-ink);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+/* Floating pill nav clearance for anchored sections */
+[id] {
+  scroll-margin-top: 112px;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-geist-sans), -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: rgba(37, 99, 235, 0.25);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* v2 signature helpers */
+.wallpaper {
+  background: var(--wallpaper);
+}
+
+.ghost-num {
+  color: transparent;
+  -webkit-text-stroke: 2px var(--surface-3);
+  user-select: none;
+}
+
+.wordmark-outline {
+  color: transparent;
+  -webkit-text-stroke: 1.5px rgba(255, 255, 255, 0.22);
+}
+
+details > summary {
+  list-style: none;
+}
+details > summary::-webkit-details-marker {
+  display: none;
+}
+details[open ] > summary .faq-chevron {
+  transform: rotate(45deg);
+}

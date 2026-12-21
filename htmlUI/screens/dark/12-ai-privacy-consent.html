@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>AIWidgetMaker - 12 AI Privacy &amp; Consent (Dark)</title>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "tertiary-fixed-dim": "#ffb596",
+            "surface-container-low": "#191c24",
+            "error": "#f87171",
+            "surface-container-highest": "#272a31",
+            "background": "#111318",
+            "on-secondary-fixed-variant": "#22c55e",
+            "secondary-container": "#22c55e/20",
+            "surface-bright": "#1c1f26",
+            "surface-container-high": "#222630",
+            "on-secondary": "#ffffff",
+            "primary-fixed-dim": "#3b82f6",
+            "on-tertiary-fixed": "#360f00",
+            "surface-container-lowest": "#0b0d12",
+            "tertiary-fixed": "#ffdbcd",
+            "surface-variant": "#1c1f26",
+            "inverse-primary": "#3b82f6",
+            "secondary-fixed-dim": "#22c55e",
+            "surface-container": "#161920",
+            "on-surface": "#f8fafc",
+            "surface-dim": "#0b0d12",
+            "tertiary-container": "#bc4800",
+            "on-primary-container": "#ffffff",
+            "outline": "rgba(255,255,255,0.08)",
+            "on-primary-fixed-variant": "#3b82f6",
+            "outline-variant": "rgba(255,255,255,0.08)",
+            "on-tertiary": "#ffffff",
+            "on-tertiary-fixed-variant": "#7d2d00",
+            "primary-container": "#3b82f6",
+            "surface-tint": "#3b82f6",
+            "surface": "#111318",
+            "on-error": "#ffffff",
+            "inverse-surface": "#f8fafc",
+            "primary": "#3b82f6",
+            "secondary": "#22c55e",
+            "on-error-container": "#ffdad6",
+            "on-primary-fixed": "#ffffff",
+            "on-secondary-container": "#22c55e",
+            "secondary-fixed": "#22c55e",
+            "on-surface-variant": "#94a3b8",
+            "primary-fixed": "#3b82f6",
+            "tertiary": "#ffb786",
+            "on-tertiary-container": "#ffede6",
+            "on-background": "#f8fafc",
+            "on-secondary-fixed": "#ffffff",
+            "error-container": "#93000a",
+            "inverse-on-surface": "#111318",
+            "on-primary": "#ffffff"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "fontFamily": {
+            "headline": [
+              "Plus Jakarta Sans"
+            ],
+            "display": [
+              "Plus Jakarta Sans"
+            ],
+            "body": [
+              "Inter"
+            ],
+            "label": [
+              "Inter"
+            ]
+          }
+        },
+      },
+    }
+  </script>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+</head>
+<body class="bg-[#0b0d12] font-body text-[#f8fafc] antialiased flex items-center justify-center min-h-screen p-0 md:p-6">
+<!-- Mobile Device Frame Container -->
+<div class="w-full max-w-[390px] h-[844px] bg-[#111318] rounded-none md:rounded-[48px] shadow-2xl flex flex-col overflow-hidden relative border border-[rgba(255,255,255,0.08)]">
+<!-- iOS Status Bar -->
+<div class="w-full h-11 bg-[#111318] flex justify-between items-center px-6 pt-2 select-none z-20 shrink-0 text-[#f8fafc]">
+<span class="text-[15px] font-semibold tracking-tight text-[#f8fafc]">9:41</span>
+<div class="flex items-center space-x-2 text-[#f8fafc]">
+<span class="material-symbols-outlined text-[16px]" data-icon="signal_cellular_alt">signal_cellular_alt</span>
+<span class="material-symbols-outlined text-[16px]" data-icon="wifi">wifi</span>
+<span class="material-symbols-outlined text-[18px]" data-icon="battery_full">battery_full</span>
+</div>
+</div>
+<!-- Grabber Bar -->
+<div class="w-full flex justify-center pt-2 pb-1 bg-[#111318] shrink-0">
+<div class="w-9 h-1 bg-[rgba(255,255,255,0.2)] rounded-full"></div>
+</div>
+<!-- Top App Bar -->
+<header class="flex justify-between items-center w-full px-4 py-3 bg-[#111318] border-b border-[rgba(255,255,255,0.08)] shrink-0">
+<div class="flex items-center space-x-2">
+<button class="text-[#94a3b8] hover:opacity-85 transition-all p-1 rounded-full bg-[#1c1f26]">
+<span class="material-symbols-outlined text-[20px]" data-icon="close">close</span>
+</button>
+<h1 class="text-lg font-headline font-bold text-[#f8fafc]">AI Data &amp; Privacy</h1>
+</div>
+<button class="text-[#3b82f6] font-semibold text-sm hover:opacity-80 transition-all">Done</button>
+</header>
+<!-- Scrollable Content Canvas -->
+<main class="flex-1 overflow-y-auto px-4 py-4 space-y-4 pb-12 bg-[#111318]">
+<!-- Calm Emerald Shield Hero Banner -->
+<div class="bg-gradient-to-br from-[#22c55e]/15 to-[#22c55e]/5 border border-[#22c55e]/30 rounded-2xl p-5 flex items-start space-x-4 shadow-sm">
+<div class="w-10 h-10 rounded-xl bg-[#22c55e] text-white flex items-center justify-center shrink-0 shadow-sm">
+<span class="material-symbols-outlined text-[22px]" data-icon="shield" style="font-variation-settings: 'FILL' 1;">shield</span>
+</div>
+<div class="space-y-1">
+<h2 class="text-[17px] font-headline font-bold text-[#f8fafc]">How Your Data Flows</h2>
+<p class="text-[13px] text-[#94a3b8] leading-relaxed">
+            AIWidgetMaker is engineered with strict client-side privacy controls. Review how your widget data and prompts are handled below.
+          </p>
+</div>
+</div>
+<!-- Card 1: Credits Mode (Hosted API) -->
+<div class="bg-[#1c1f26] border border-[rgba(255,255,255,0.08)] rounded-2xl p-4 shadow-sm space-y-2 relative overflow-hidden">
+<div class="absolute top-0 left-0 w-1 h-full bg-[#3b82f6]"></div>
+<div class="flex items-center justify-between">
+<div class="flex items-center space-x-2.5">
+<div class="w-8 h-8 rounded-lg bg-[#3b82f6]/20 text-[#3b82f6] flex items-center justify-center">
+<span class="material-symbols-outlined text-[18px]" data-icon="cloud_sync" style="font-variation-settings: 'FILL' 1;">cloud_sync</span>
+</div>
+<h3 class="font-headline font-semibold text-[#f8fafc] text-[15px]">Credits Mode (Hosted API)</h3>
+</div>
+<span class="text-[11px] font-medium bg-[#222630] text-[#94a3b8] px-2 py-0.5 rounded-full">Proxied</span>
+</div>
+<p class="text-[13px] text-[#94a3b8] leading-relaxed pl-10">
+          Prompts and approved widget data route through AIWidgetMaker's stateless proxy to Anthropic or Google AI. Never stored or used for model training.
+        </p>
+</div>
+<!-- Card 2: BYOK Mode (Your Own Key) -->
+<div class="bg-[#1c1f26] border border-[rgba(255,255,255,0.08)] rounded-2xl p-4 shadow-sm space-y-2 relative overflow-hidden">
+<div class="absolute top-0 left-0 w-1 h-full bg-[#22c55e]"></div>
+<div class="flex items-center justify-between">
+<div class="flex items-center space-x-2.5">
+<div class="w-8 h-8 rounded-lg bg-[#22c55e]/20 text-[#22c55e] flex items-center justify-center">
+<span class="material-symbols-outlined text-[18px]" data-icon="vpn_key" style="font-variation-settings: 'FILL' 1;">vpn_key</span>
+</div>
+<h3 class="font-headline font-semibold text-[#f8fafc] text-[15px]">BYOK Mode (Your Own Key)</h3>
+</div>
+<span class="text-[11px] font-medium bg-[#22c55e]/20 text-[#22c55e] px-2 py-0.5 rounded-full flex items-center space-x-1">
+<span class="material-symbols-outlined text-[12px]" data-icon="lock" style="font-variation-settings: 'FILL' 1;">lock</span>
+<span>Secure</span>
+</span>
+</div>
+<p class="text-[13px] text-[#94a3b8] leading-relaxed pl-10">
+          Prompts go directly from your iPhone to your chosen provider (Anthropic, OpenAI, Google, or local server) using your Keychain key.
+        </p>
+</div>
+<!-- Card 3: Never Sent Without Consent -->
+<div class="bg-[#1c1f26] border border-[rgba(255,255,255,0.08)] rounded-2xl p-4 shadow-sm space-y-3">
+<div class="flex items-center space-x-2.5">
+<div class="w-8 h-8 rounded-lg bg-[#22c55e]/20 text-[#22c55e] flex items-center justify-center">
+<span class="material-symbols-outlined text-[18px]" data-icon="verified_user" style="font-variation-settings: 'FILL' 1;">verified_user</span>
+</div>
+<h3 class="font-headline font-semibold text-[#f8fafc] text-[15px]">Never Sent Without Consent</h3>
+</div>
+<div class="grid grid-cols-1 gap-2 pt-1 pl-10">
+<div class="flex items-center space-x-2 text-[13px] text-[#94a3b8]">
+<span class="material-symbols-outlined text-[#22c55e] text-[16px]" data-icon="check_circle" style="font-variation-settings: 'FILL' 1;">check_circle</span>
+<span>iOS Keychain credentials</span>
+</div>
+<div class="flex items-center space-x-2 text-[13px] text-[#94a3b8]">
+<span class="material-symbols-outlined text-[#22c55e] text-[16px]" data-icon="check_circle" style="font-variation-settings: 'FILL' 1;">check_circle</span>
+<span>Unlinked Calendar or Health data</span>
+</div>
+<div class="flex items-center space-x-2 text-[13px] text-[#94a3b8]">
+<span class="material-symbols-outlined text-[#22c55e] text-[16px]" data-icon="check_circle" style="font-variation-settings: 'FILL' 1;">check_circle</span>
+<span>Free · Local offline widgets</span>
+</div>
+</div>
+</div>
+<!-- Action Buttons -->
+<div class="space-y-2.5 pt-2">
+<button class="w-full bg-[#3b82f6] hover:bg-[#2563eb] text-white font-semibold py-3.5 px-4 rounded-xl shadow-md transition-all flex items-center justify-center space-x-2 text-[15px]">
+<span>I Understand &amp; Continue</span>
+<span class="material-symbols-outlined text-[18px]" data-icon="arrow_forward">arrow_forward</span>
+</button>
+<button class="w-full bg-[#1c1f26] hover:bg-[#222630] text-[#94a3b8] border border-[rgba(255,255,255,0.08)] font-semibold py-3 px-4 rounded-xl transition-all text-[14px]">
+          Stay Offline (Templates Only)
+        </button>
+</div>
+<!-- App Store Guideline Note -->
+<div class="text-center pt-2 pb-4">
+<p class="text-[11px] text-[#94a3b8]/60">
+          App Store Guideline 5.1.2(i) Compliant Data Disclosure.<br/>Your trust and privacy remain absolute.
+        </p>
+</div>
+</main>
+<!-- iOS Home Indicator Bar -->
+<div class="w-full h-5 bg-[#111318] flex justify-center items-center pb-2 shrink-0 select-none">
+<div class="w-32 h-1 bg-[rgba(255,255,255,0.2)] rounded-full"></div>
+</div>
+</div>
+</body></html>

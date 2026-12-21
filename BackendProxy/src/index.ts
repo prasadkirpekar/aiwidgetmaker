@@ -1,0 +1,579 @@
+// AIWidgetMaker Widget AI proxy — Cloudflare Worker (D1 + AI Gateway Unified Billing + Sign in with Apple).
+// Cost optimizations:
+//   1. Exact/normalized D1 prompt cache (ai_prompt_cache) for new unlinked widget builds
+//   2. Server-side static system prompts (PROMPT_BUILD_V1 / PROMPT_EDIT_V1 / PROMPT_REPAIR_V1)
+//   3. Cloudflare AI Gateway routing configured via Worker env vars (AI_GATEWAY_ID,
+//      AI_PRIMARY_MODEL, AI_FAST_EDIT_MODEL, AI_FALLBACK_MODEL, AI_SAFETY_FALLBACK_MODEL)
+//   4. Server-side auto-normalizer fixing minor LLM quirks before returning or caching
+//   5. Async generation logging to D1 (ai_generation_logs) via ctx.waitUntil
+// Personal Calendar/Reminders data and BYOK keys are never stored.
+// Bindings:
+//   - DB: D1 database (aiwidgetmaker-db)
+//   - AI: Cloudflare Workers AI / AI Gateway binding
+//   - SESSION_SECRET: Secret text used to sign/verify HS256 session JWTs
+
+import {
+  COST,
+  MAX_GLOBAL_CALLS_PER_DAY,
+  MAX_REPAIRS_PER_DAY,
+  MAX_REPAIRS_PER_HOUR,
+  MAX_USER_CALLS_PER_HOUR,
+  PACK_CREDITS,
+  SCHEMA_VERSION,
+  STARTER_CREDITS,
+  resolveAIConfig,
+  type Env,
+  type ExecutionContext,
+} from "./types";
+import {
+  PROMPT_BUILD_V1,
+  PROMPT_EDIT_V1,
+  PROMPT_REFRESH_V1,
+  PROMPT_REPAIR_V1,
+  isCacheableWidgetJSON,
+  isSimpleEdit,
+  normalizePrompt,
+} from "./prompts";
+import {
+  sha256Hex,
+  signSessionToken,
+  verifyAppleIdentityToken,
+  verifySessionToken,
+  verifyStoreKitJWS,
+} from "./auth";
+import { runAIModel } from "./ai";
+import { normalizeWidgetResponse } from "./normalize";
+import {
+  handleAASA,
+  handleConnectorRedirect,
+  handleCreateImport,
+  handleGetImport,
+  handleOpenAIAppsChallenge,
+  handleOpenLandingPage,
+} from "./imports";
+import { handleMCP } from "./mcp";
+
+function json(obj: unknown, status = 200, extraHeaders: Record<string, string> = {}): Response {
+  return new Response(JSON.stringify(obj), {
+    status,
+    headers: { "content-type": "application/json", ...extraHeaders },
+  });
+}
+
+
+function logGenerationAsync(
+  env: Env,
+  ctx: ExecutionContext | undefined,
+  entry: {
+    userHash: string;
+    mode: string;
+    model: string;
+    cacheHit: boolean;
+    isRepair: boolean;
+    prompt: string;
+    enhancedPrompt?: string | null;
+    responseJson: string;
+    latencyMs: number;
+  }
+): void {
+  const promise = env.DB.prepare(
+    `INSERT INTO ai_generation_logs
+      (user_hash, mode, model, cache_hit, is_repair, prompt, enhanced_prompt, response_json, latency_ms, schema_version)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  )
+    .bind(
+      entry.userHash,
+      entry.mode,
+      entry.model,
+      entry.cacheHit ? 1 : 0,
+      entry.isRepair ? 1 : 0,
+      entry.prompt.slice(0, 500),
+      entry.enhancedPrompt ? entry.enhancedPrompt.slice(0, 500) : null,
+      entry.responseJson.slice(0, 16000),
+      Math.max(0, Math.round(entry.latencyMs)),
+      SCHEMA_VERSION
+    )
+    .run()
+    .catch(() => {});
+  if (ctx?.waitUntil) {
+    ctx.waitUntil(promise);
+  }
+}
+
+export default {
+  async fetch(req: Request, env: Env, ctx?: ExecutionContext): Promise<Response> {
+    const url = new URL(req.url);
+
+    // Public: Universal Links AASA & OpenAI domain verification
+    if (req.method === "GET" && url.pathname === "/.well-known/apple-app-site-association") {
+      return handleAASA();
+    }
+    if (req.method === "GET" && url.pathname === "/.well-known/openai-apps-challenge") {
+      return handleOpenAIAppsChallenge(env);
+    }
+
+    // Public: Stateless Streamable HTTP MCP server (ChatGPT & Claude)
+    if (url.pathname === "/mcp" || url.pathname === "/mcp/") {
+      return handleMCP(req, env, ctx);
+    }
+
+    // Public: Short-lived widget import API + Universal Link web fallback page
+    if (req.method === "POST" && (url.pathname === "/v1/imports" || url.pathname === "/v1/imports/")) {
+      return handleCreateImport(req, env, ctx);
+    }
+    if (req.method === "GET" && url.pathname.startsWith("/v1/imports/")) {
+      const id = decodeURIComponent(url.pathname.slice("/v1/imports/".length)).replace(/\/+$/, "");
+      return handleGetImport(env, id);
+    }
+    if (req.method === "GET" && url.pathname.startsWith("/open/")) {
+      const id = decodeURIComponent(url.pathname.slice("/open/".length)).replace(/\/+$/, "");
+      return handleOpenLandingPage(env, id);
+    }
+    if (req.method === "GET" && (url.pathname === "/claude" || url.pathname === "/claude/")) {
+      return handleConnectorRedirect(env, "claude");
+    }
+    if (req.method === "GET" && (url.pathname === "/chatgpt" || url.pathname === "/chatgpt/")) {
+      return handleConnectorRedirect(env, "chatgpt");
+    }
+
+    // Public: health
+    if (req.method === "GET" && url.pathname === "/health") {
+      const aiCfg = resolveAIConfig(env);
+      return json({
+        ok: true,
+        service: "aiwidgetmaker-api",
+        db: Boolean(env.DB),
+        ai: Boolean(env.AI),
+        auth: Boolean(env.SESSION_SECRET),
+        schemaVersion: SCHEMA_VERSION,
+        gateway: aiCfg.gatewayId,
+        models: {
+          primary: aiCfg.primary,
+          fastEdit: aiCfg.fastEdit,
+          fallback: aiCfg.fallback,
+          safetyFallback: aiCfg.safetyFallback,
+        },
+        guardrails: {
+          maxUserPerHour: MAX_USER_CALLS_PER_HOUR,
+          maxRepairsPerHour: MAX_REPAIRS_PER_HOUR,
+          maxGlobalPerDay: MAX_GLOBAL_CALLS_PER_DAY,
+        },
+      });
+    }
+
+    // Public: edge-cached templates (1-hour caches.default + normalized key)
+    if (req.method === "GET" && url.pathname === "/v1/templates") {
+      const category = (url.searchParams.get("category") || "").trim().slice(0, 64);
+      const canonicalUrl = category
+        ? `${url.origin}/v1/templates?category=${encodeURIComponent(category)}`
+        : `${url.origin}/v1/templates`;
+      const edgeCache = (caches as unknown as { default?: Cache }).default;
+      const cacheKey = new Request(canonicalUrl, { method: "GET" });
+      if (edgeCache) {
+        const hit = await edgeCache.match(cacheKey).catch(() => undefined);
+        if (hit) {
+          const headers = new Headers(hit.headers);
+          headers.set("x-edge-cache", "HIT");
+          return new Response(hit.body, { status: hit.status, headers });
+        }
+      }
+
+      const stmt = category
+        ? env.DB.prepare(
+            "SELECT id, title, category, description, spec_json, sort_order, updated_at FROM templates WHERE is_active = 1 AND category = ? ORDER BY sort_order ASC, id ASC"
+          ).bind(category)
+        : env.DB.prepare(
+            "SELECT id, title, category, description, spec_json, sort_order, updated_at FROM templates WHERE is_active = 1 ORDER BY sort_order ASC, id ASC"
+          );
+      const { results } = await stmt.all<{
+        id: string;
+        title: string;
+        category: string;
+        description: string;
+        spec_json: string;
+        sort_order: number;
+        updated_at: string;
+      }>();
+      const templates = (results || []).map((r) => ({
+        id: r.id,
+        title: r.title,
+        category: r.category,
+        description: r.description,
+        spec: JSON.parse(r.spec_json),
+        sortOrder: r.sort_order,
+        updatedAt: r.updated_at,
+      }));
+      const resp = json({ templates }, 200, {
+        "cache-control": "public, max-age=300, s-maxage=3600",
+        "x-edge-cache": "MISS",
+      });
+      if (edgeCache) {
+        const putPromise = edgeCache.put(cacheKey, resp.clone()).catch(() => {});
+        if (ctx?.waitUntil) {
+          ctx.waitUntil(putPromise);
+        } else {
+          await putPromise;
+        }
+      }
+      return resp;
+    }
+
+    // Public: Sign in with Apple exchange -> HMAC session JWT
+    if (req.method === "POST" && url.pathname === "/v1/auth/apple") {
+      if (!env.SESSION_SECRET) return json({ error: "auth_not_configured" }, 500);
+      const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+      const identityToken = String(body.identityToken || "").trim();
+      const rawNonce = body.rawNonce ? String(body.rawNonce).trim() : "";
+      if (!identityToken) return json({ error: "identityToken required" }, 400);
+
+      let applePayload: { sub: string };
+      try {
+        applePayload = await verifyAppleIdentityToken(identityToken, rawNonce);
+      } catch (err) {
+        return json({ error: "apple_auth_failed", detail: String((err as Error).message || err) }, 401);
+      }
+
+      const sub = applePayload.sub;
+      const ins = await env.DB.prepare(
+        "INSERT OR IGNORE INTO users (apple_sub, credits, starter_granted) VALUES (?, ?, 1)"
+      ).bind(sub, STARTER_CREDITS).run();
+      const creditsGranted = ins.meta?.changes && ins.meta.changes > 0 ? STARTER_CREDITS : 0;
+      const row = await env.DB.prepare(
+        "SELECT credits FROM users WHERE apple_sub = ?"
+      ).bind(sub).first<{ credits: number }>();
+      const sessionToken = await signSessionToken(sub, env.SESSION_SECRET);
+      return json({
+        sessionToken,
+        userId: sub,
+        balance: row ? row.credits : 0,
+        creditsGranted,
+      });
+    }
+
+    // Protected routes require valid Bearer session JWT
+    if (
+      url.pathname === "/v1/credits/balance" ||
+      url.pathname === "/v1/credits/verify-iap" ||
+      url.pathname === "/v1/ai/execute" ||
+      url.pathname === "/v1/auth/account"
+    ) {
+      let sub: string;
+      try {
+        sub = await verifySessionToken(req, env.SESSION_SECRET);
+      } catch (err) {
+        return json({ error: "unauthorized", detail: String((err as Error).message || err) }, 401);
+      }
+
+      if (req.method === "GET" && url.pathname === "/v1/credits/balance") {
+        const row = await env.DB.prepare(
+          "SELECT credits FROM users WHERE apple_sub = ?"
+        ).bind(sub).first<{ credits: number }>();
+        if (!row) return json({ error: "account_not_found" }, 401);
+        return json({ balance: row.credits, userId: sub });
+      }
+
+      if (req.method === "DELETE" && url.pathname === "/v1/auth/account") {
+        await env.DB.prepare("DELETE FROM iap_transactions WHERE device_install_id = ?").bind(sub).run();
+        await env.DB.prepare("DELETE FROM users WHERE apple_sub = ?").bind(sub).run();
+        return json({ deleted: true });
+      }
+
+      if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
+      const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+
+      if (url.pathname === "/v1/credits/verify-iap") {
+        const jws = String(body.signedTransactionInfo || "").trim();
+        if (!jws) return json({ error: "signedTransactionInfo required" }, 400);
+
+        let payload: Record<string, unknown>;
+        try {
+          payload = await verifyStoreKitJWS(jws);
+        } catch (err) {
+          return json({ error: "jws_verification_failed", detail: String((err as Error).message || err) }, 401);
+        }
+
+        const txId = String(payload.transactionId || "").trim();
+        const productId = String(payload.productId || "").trim();
+        const added = PACK_CREDITS[productId] || 0;
+        if (!txId || !added) {
+          return json({ error: "invalid_product_or_transaction", productId }, 400);
+        }
+
+        const ins = await env.DB.prepare(
+          "INSERT OR IGNORE INTO iap_transactions (transaction_id, device_install_id, product_id, credits_added) VALUES (?, ?, ?, ?)"
+        ).bind(txId, sub, productId, added).run();
+        if (ins.meta?.changes && ins.meta.changes > 0) {
+          await env.DB.prepare(
+            "INSERT INTO users (apple_sub, credits, starter_granted) VALUES (?, ?, 1) ON CONFLICT(apple_sub) DO UPDATE SET credits = credits + ?, updated_at = datetime('now')"
+          ).bind(sub, added, added).run();
+        }
+        const row = await env.DB.prepare(
+          "SELECT credits FROM users WHERE apple_sub = ?"
+        ).bind(sub).first<{ credits: number }>();
+        return json({
+          verified: true,
+          productId,
+          transactionId: txId,
+          added: ins.meta?.changes && ins.meta.changes > 0 ? added : 0,
+          balance: row ? row.credits : 0,
+        });
+      }
+
+      if (url.pathname === "/v1/ai/execute") {
+        const startedAt = Date.now();
+        const tier = body.tier === "builder" ? "builder" : "refresh";
+        const rawMode = typeof body.mode === "string" ? body.mode : "";
+        const isRepair = rawMode === "repair";
+        const cost = isRepair ? 0 : COST[tier];
+
+        const rawPrompt = (typeof body.prompt === "string" ? body.prompt.trim() : "").slice(0, 800);
+        const sources = Array.isArray(body.sources)
+          ? body.sources
+              .slice(0, 8)
+              .map((s) => String(s).slice(0, 120))
+              .filter((s) => s.length > 0)
+          : [];
+        const currentSpecJson = (
+          typeof body.currentSpecJson === "string" ? body.currentSpecJson.trim() : ""
+        ).slice(0, 8000);
+        const rawError = (typeof body.rawError === "string" ? body.rawError.trim() : "").slice(0, 500);
+        const rawOutput = (typeof body.rawOutput === "string" ? body.rawOutput : "").slice(0, 6000);
+
+        let effectiveMode: "build" | "edit" | "repair" | "refresh";
+        let systemPrompt: string;
+        let userPrompt: string;
+
+        const nowUTC = new Date().toISOString();
+        if (rawMode === "repair") {
+          effectiveMode = "repair";
+          systemPrompt = PROMPT_REPAIR_V1;
+          const origLine = rawPrompt ? `Original request: ${rawPrompt}\n` : "";
+          userPrompt = `${origLine}Error: ${rawError || "Invalid JSON"}\n\nFix and output ONLY valid JSON:\n${rawOutput}`;
+        } else if (rawMode === "edit") {
+          effectiveMode = "edit";
+          systemPrompt = PROMPT_EDIT_V1;
+          const sourcesLine = sources.length > 0 ? `\nSources: ${sources.join(", ")}` : "";
+          const specLine = currentSpecJson ? `\nCurrent spec: ${currentSpecJson}` : "";
+          userPrompt = `Request: ${rawPrompt}${sourcesLine}${specLine}\nCurrent UTC: ${nowUTC}`;
+        } else if (rawMode === "build") {
+          effectiveMode = "build";
+          systemPrompt = PROMPT_BUILD_V1;
+          const sourcesLine = sources.length > 0 ? `\nSources: ${sources.join(", ")}` : "";
+          userPrompt = `Request: ${rawPrompt}${sourcesLine}\nCurrent UTC: ${nowUTC}`;
+        } else if (rawMode === "refresh") {
+          effectiveMode = "refresh";
+          systemPrompt = PROMPT_REFRESH_V1;
+          const widgetTitle = (typeof body.widgetTitle === "string" ? body.widgetTitle.trim() : "").slice(0, 64);
+          const rawPayload = String(body.rawPayload ?? body.userPrompt ?? "").trim().slice(0, 4000);
+          userPrompt = rawPayload
+            ? widgetTitle
+              ? `Widget: ${widgetTitle}\nSource data:\n${rawPayload}`
+              : rawPayload
+            : "";
+        } else {
+          return json(
+            { error: "invalid_mode", detail: "mode must be build, edit, repair, or refresh" },
+            400
+          );
+        }
+
+        const logPromptText = rawPrompt || userPrompt;
+        if (!userPrompt || (rawMode === "build" && !rawPrompt) || (rawMode === "edit" && !rawPrompt)) {
+          return json({ error: "userPrompt required" }, 400);
+        }
+        if (!env.AI) return json({ error: "workers_ai_not_bound" }, 501);
+
+        const row = await env.DB.prepare(
+          "SELECT credits FROM users WHERE apple_sub = ?"
+        ).bind(sub).first<{ credits: number }>();
+        if (!row) return json({ error: "account_not_found" }, 401);
+        const balance = row.credits;
+        if (cost > 0 && balance < cost) {
+          return json({ error: "insufficient_credits", balance }, 402);
+        }
+
+        const userHash = (await sha256Hex(sub)).slice(0, 16);
+
+        // 1. Exact/normalized D1 prompt cache for unlinked from-scratch builds.
+        const cacheEligible =
+          effectiveMode === "build" &&
+          !isRepair &&
+          !currentSpecJson &&
+          sources.length === 0 &&
+          rawPrompt.length > 0;
+        const normalizedPrompt = cacheEligible ? normalizePrompt(rawPrompt) : "";
+        const promptHash = cacheEligible
+          ? await sha256Hex(`${SCHEMA_VERSION}:${normalizedPrompt}`)
+          : "";
+
+        if (cacheEligible && promptHash) {
+          const cached = await env.DB.prepare(
+            "SELECT response_json, model FROM ai_prompt_cache WHERE prompt_hash = ?"
+          )
+            .bind(promptHash)
+            .first<{ response_json: string; model: string }>();
+          if (cached && cached.response_json) {
+            let remaining = balance;
+            if (cost > 0) {
+              const upd = await env.DB.prepare(
+                "UPDATE users SET credits = credits - ?, updated_at = datetime('now') WHERE apple_sub = ? AND credits >= ?"
+              )
+                .bind(cost, sub, cost)
+                .run();
+              if (!upd.meta || !upd.meta.changes) {
+                return json({ error: "insufficient_credits" }, 402);
+              }
+              const after = await env.DB.prepare(
+                "SELECT credits FROM users WHERE apple_sub = ?"
+              )
+                .bind(sub)
+                .first<{ credits: number }>();
+              remaining = after ? after.credits : 0;
+            }
+            const hitUpdate = env.DB.prepare(
+              "UPDATE ai_prompt_cache SET hit_count = hit_count + 1, last_hit_at = datetime('now') WHERE prompt_hash = ?"
+            )
+              .bind(promptHash)
+              .run()
+              .catch(() => {});
+            if (ctx?.waitUntil) ctx.waitUntil(hitUpdate);
+            logGenerationAsync(env, ctx, {
+              userHash,
+              mode: effectiveMode,
+              model: cached.model,
+              cacheHit: true,
+              isRepair: false,
+              prompt: logPromptText,
+              responseJson: cached.response_json,
+              latencyMs: Date.now() - startedAt,
+            });
+            return json({
+              content: cached.response_json,
+              model: cached.model,
+              cacheHit: true,
+              creditsDeducted: cost,
+              remainingBalance: remaining,
+            });
+          }
+        }
+
+        // 2. D1 per-user rate limits, repair-loop protection, and global circuit breaker.
+        const limits = await env.DB.prepare(
+          `SELECT
+            SUM(CASE WHEN user_hash = ? AND cache_hit = 0 AND created_at >= datetime('now', '-1 hour') THEN 1 ELSE 0 END) AS user_hr,
+            SUM(CASE WHEN user_hash = ? AND is_repair = 1 AND created_at >= datetime('now', '-1 hour') THEN 1 ELSE 0 END) AS rep_hr,
+            SUM(CASE WHEN user_hash = ? AND is_repair = 1 AND created_at >= datetime('now', '-1 day') THEN 1 ELSE 0 END) AS rep_day,
+            SUM(CASE WHEN user_hash = ? AND is_repair = 0 AND cache_hit = 0 AND created_at >= datetime('now', '-10 minutes') THEN 1 ELSE 0 END) AS recent_paid,
+            SUM(CASE WHEN cache_hit = 0 AND created_at >= datetime('now', '-1 day') THEN 1 ELSE 0 END) AS global_day
+          FROM ai_generation_logs
+          WHERE created_at >= datetime('now', '-1 day')`
+        )
+          .bind(userHash, userHash, userHash, userHash)
+          .first<{
+            user_hr: number | null;
+            rep_hr: number | null;
+            rep_day: number | null;
+            recent_paid: number | null;
+            global_day: number | null;
+          }>();
+        const userHr = Number(limits?.user_hr || 0);
+        const repHr = Number(limits?.rep_hr || 0);
+        const repDay = Number(limits?.rep_day || 0);
+        const recentPaid = Number(limits?.recent_paid || 0);
+        const globalDay = Number(limits?.global_day || 0);
+
+        if (isRepair && (recentPaid < 1 || repHr >= MAX_REPAIRS_PER_HOUR || repDay >= MAX_REPAIRS_PER_DAY)) {
+          return json({ error: "rate_limit_exceeded", detail: "Please wait a moment before retrying." }, 429);
+        }
+        if (userHr >= MAX_USER_CALLS_PER_HOUR) {
+          return json({ error: "rate_limit_exceeded", detail: "Hourly AI limit reached. Please try again shortly." }, 429);
+        }
+        if (globalDay >= MAX_GLOBAL_CALLS_PER_DAY) {
+          return json({ error: "service_busy", detail: "Widget AI is temporarily at daily capacity. Please try again later." }, 503);
+        }
+
+        // 3. Smart tiered model routing via AI Gateway (models from env vars with defaults).
+        const aiCfg = resolveAIConfig(env);
+        let primaryModel: string;
+        let affinityKey: string;
+        if (effectiveMode === "repair") {
+          primaryModel = aiCfg.primary;
+          affinityKey = `aiwm-${SCHEMA_VERSION}-repair`;
+        } else if (effectiveMode === "edit" && isSimpleEdit(rawPrompt)) {
+          primaryModel = aiCfg.fastEdit;
+          affinityKey = `aiwm-${SCHEMA_VERSION}-edit-fast`;
+        } else if (effectiveMode === "edit") {
+          primaryModel = aiCfg.primary;
+          affinityKey = `aiwm-${SCHEMA_VERSION}-edit`;
+        } else if (effectiveMode === "build") {
+          primaryModel = aiCfg.primary;
+          affinityKey = `aiwm-${SCHEMA_VERSION}-build`;
+        } else {
+          primaryModel = aiCfg.fastEdit;
+          affinityKey = `aiwm-${SCHEMA_VERSION}-refresh`;
+        }
+
+        // 4. Call AI Gateway with env-configured fallback chain, then normalize output.
+        const { content: rawContent, model } = await runAIModel(
+          env,
+          primaryModel,
+          affinityKey,
+          systemPrompt,
+          userPrompt,
+          true
+        );
+        const content = normalizeWidgetResponse(rawContent, effectiveMode, rawPrompt);
+
+        let remaining = balance;
+        if (cost > 0) {
+          const upd = await env.DB.prepare(
+            "UPDATE users SET credits = credits - ?, updated_at = datetime('now') WHERE apple_sub = ? AND credits >= ?"
+          ).bind(cost, sub, cost).run();
+          if (!upd.meta || !upd.meta.changes) {
+            return json({ error: "insufficient_credits" }, 402);
+          }
+          const after = await env.DB.prepare(
+            "SELECT credits FROM users WHERE apple_sub = ?"
+          ).bind(sub).first<{ credits: number }>();
+          remaining = after ? after.credits : 0;
+        }
+
+        // 4. Populate D1 cache asynchronously for valid new-build JSON responses.
+        if (cacheEligible && promptHash && isCacheableWidgetJSON(content)) {
+          const cacheWrite = env.DB.prepare(
+            `INSERT OR REPLACE INTO ai_prompt_cache
+              (prompt_hash, normalized_prompt, schema_version, response_json, model, hit_count, created_at, last_hit_at)
+             VALUES (?, ?, ?, ?, ?, 0, datetime('now'), datetime('now'))`
+          )
+            .bind(promptHash, normalizedPrompt, SCHEMA_VERSION, content, model)
+            .run()
+            .catch(() => {});
+          if (ctx?.waitUntil) ctx.waitUntil(cacheWrite);
+        }
+
+        // 5. Async generation log for analytics / future fine-tuning dataset.
+        logGenerationAsync(env, ctx, {
+          userHash,
+          mode: effectiveMode,
+          model,
+          cacheHit: false,
+          isRepair,
+          prompt: logPromptText,
+          enhancedPrompt: null,
+          responseJson: content,
+          latencyMs: Date.now() - startedAt,
+        });
+
+        return json({
+          content,
+          model,
+          cacheHit: false,
+          creditsDeducted: cost,
+          remainingBalance: remaining,
+        });
+      }
+    }
+
+    return json({ error: "not_found" }, 404);
+  },
+};

@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>07 Data Sources &amp; Tokens - AIWidgetMaker</title>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "secondary-fixed-dim": "#62df7d",
+            "inverse-on-surface": "#f0f1f3",
+            "outline-variant": "#c3c6d7",
+            "primary": "#3B82F6",
+            "on-tertiary-container": "#ffede6",
+            "background": "#111318",
+            "on-secondary-container": "#007230",
+            "on-surface": "#F8FAFC",
+            "primary-fixed": "#dbe1ff",
+            "on-tertiary-fixed-variant": "#7d2d00",
+            "tertiary-container": "#bc4800",
+            "surface-variant": "#262A34",
+            "on-tertiary": "#ffffff",
+            "surface-container-low": "#1C1F26",
+            "primary-container": "#3B82F6",
+            "on-secondary-fixed-variant": "#005320",
+            "primary-fixed-dim": "#b4c5ff",
+            "on-primary-fixed-variant": "#003ea8",
+            "outline": "#737686",
+            "secondary-fixed": "#7ffc97",
+            "on-error-container": "#93000a",
+            "surface-bright": "#1C1F26",
+            "on-background": "#F8FAFC",
+            "on-error": "#ffffff",
+            "tertiary": "#943700",
+            "tertiary-fixed-dim": "#ffb596",
+            "surface-container-lowest": "#111318",
+            "on-secondary-fixed": "#002109",
+            "error-container": "#ffdad6",
+            "surface-dim": "#111318",
+            "on-surface-variant": "#94A3B8",
+            "error": "#ba1a1a",
+            "tertiary-fixed": "#ffdbcd",
+            "inverse-surface": "#1C1F26",
+            "on-primary": "#ffffff",
+            "secondary-container": "#7cf994",
+            "surface": "#111318",
+            "inverse-primary": "#b4c5ff",
+            "on-secondary": "#ffffff",
+            "surface-container-highest": "#1C1F26",
+            "on-tertiary-fixed": "#360f00",
+            "surface-container": "#1C1F26",
+            "surface-container-high": "#1C1F26",
+            "on-primary-container": "#ffffff",
+            "on-primary-fixed": "#00174b",
+            "surface-tint": "#3B82F6",
+            "secondary": "#22C55E"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "fontFamily": {
+            "headline": ["Plus Jakarta Sans"],
+            "display": ["Plus Jakarta Sans"],
+            "body": ["Inter"],
+            "label": ["Inter"]
+          }
+        },
+      },
+    }
+  </script>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+</head>
+<body class="bg-[#111318] text-[#F8FAFC] font-body antialiased min-h-screen pb-8 selection:bg-primary-container selection:text-on-primary-container">
+<!-- iOS Status Bar -->
+<div class="sticky top-0 z-50 bg-[#111318]/90 backdrop-blur-md px-6 pt-3 pb-2 flex justify-between items-center text-xs font-semibold text-[#F8FAFC]">
+<span>9:41</span>
+<div class="flex items-center space-x-1.5 text-xs">
+<span class="material-symbols-outlined text-[16px]">signal_cellular_alt</span>
+<span class="material-symbols-outlined text-[16px]">wifi</span>
+<span class="material-symbols-outlined text-[16px]">battery_full</span>
+</div>
+</div>
+<!-- TopAppBar -->
+<header class="sticky top-[29px] z-40 bg-[#111318]/90 backdrop-blur-md w-full px-4 py-3 max-w-[390px] mx-auto flex justify-between items-center border-b border-white/[0.08]">
+<div class="flex items-center space-x-2">
+<a class="text-[#3B82F6] hover:opacity-80 transition-opacity flex items-center text-sm font-medium" href="#">
+<span class="material-symbols-outlined text-lg">chevron_left</span>
+<span>Settings</span>
+</a>
+</div>
+<h1 class="font-headline text-lg font-bold text-[#F8FAFC]">Data Sources</h1>
+<button class="bg-[#3B82F6] text-white hover:opacity-90 text-xs font-semibold px-3 py-1.5 rounded-full transition-all flex items-center space-x-1">
+<span class="material-symbols-outlined text-sm">add</span>
+<span>Add</span>
+</button>
+</header>
+<!-- Main Scrollable Canvas -->
+<main class="max-w-[390px] mx-auto px-4 py-6 space-y-6">
+<!-- Section 1: On-Device Native Sources -->
+<section class="space-y-2">
+<h2 class="text-[11px] font-bold tracking-wider text-[#94A3B8] uppercase px-1">ON-DEVICE NATIVE SOURCES (PRIVATE · ZERO SERVER)</h2>
+<div class="bg-[#1C1F26] rounded-2xl border border-white/[0.08] divide-y divide-white/[0.08] shadow-sm overflow-hidden">
+<!-- Item 1 -->
+<div class="p-4 flex items-center justify-between hover:bg-[#262A34]/50 transition-colors">
+<div class="flex items-center space-x-3">
+<div class="w-10 h-10 rounded-xl bg-[#262A34] flex items-center justify-center text-[#3B82F6]">
+<span class="material-symbols-outlined">calendar_today</span>
+</div>
+<div>
+<div class="font-headline font-semibold text-sm text-[#F8FAFC]">Apple Calendar &amp; Reminders</div>
+<div class="text-xs text-[#94A3B8]">(EventKit)</div>
+</div>
+</div>
+<div class="flex items-center space-x-3">
+<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#22C55E]/10 text-[#22C55E]">
+              Connected
+            </span>
+<label class="relative inline-flex items-center cursor-pointer">
+<input checked="" class="sr-only peer" type="checkbox"/>
+<div class="w-9 h-5 bg-[#262A34] peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[#22C55E]"></div>
+</label>
+</div>
+</div>
+<!-- Item 2 -->
+<div class="p-4 flex items-center justify-between hover:bg-[#262A34]/50 transition-colors">
+<div class="flex items-center space-x-3">
+<div class="w-10 h-10 rounded-xl bg-[#262A34] flex items-center justify-center text-error">
+<span class="material-symbols-outlined">favorite</span>
+</div>
+<div>
+<div class="font-headline font-semibold text-sm text-[#F8FAFC]">Apple Health</div>
+<div class="text-xs text-[#94A3B8]">(HealthKit)</div>
+</div>
+</div>
+<div class="flex items-center space-x-3">
+<label class="relative inline-flex items-center cursor-pointer">
+<input class="sr-only peer" type="checkbox"/>
+<div class="w-9 h-5 bg-[#262A34] peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[#22C55E]"></div>
+</label>
+</div>
+</div>
+<!-- Item 3 -->
+<div class="p-4 flex items-center justify-between hover:bg-[#262A34]/50 transition-colors cursor-pointer">
+<div class="flex items-center space-x-3">
+<div class="w-10 h-10 rounded-xl bg-[#262A34] flex items-center justify-center text-[#94A3B8]">
+<span class="material-symbols-outlined">location_on</span>
+</div>
+<div>
+<div class="font-headline font-semibold text-sm text-[#F8FAFC]">Location Services</div>
+<div class="text-xs text-[#94A3B8]">Rounded (~1 km)</div>
+</div>
+</div>
+<div class="flex items-center space-x-1 text-[#94A3B8]">
+<span class="material-symbols-outlined text-lg">chevron_right</span>
+</div>
+</div>
+<!-- Item 4 -->
+<div class="p-4 flex items-center justify-between hover:bg-[#262A34]/50 transition-colors">
+<div class="flex items-center space-x-3">
+<div class="w-10 h-10 rounded-xl bg-[#262A34] flex items-center justify-center text-[#3B82F6]">
+<span class="material-symbols-outlined">partly_cloudy_day</span>
+</div>
+<div>
+<div class="font-headline font-semibold text-sm text-[#F8FAFC]">Apple WeatherKit</div>
+<div class="text-xs text-[#94A3B8]">Weather data</div>
+</div>
+</div>
+<div class="flex items-center space-x-3">
+<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#22C55E]/10 text-[#22C55E]">
+              Connected
+            </span>
+<label class="relative inline-flex items-center cursor-pointer">
+<input checked="" class="sr-only peer" type="checkbox"/>
+<div class="w-9 h-5 bg-[#262A34] peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[#22C55E]"></div>
+</label>
+</div>
+</div>
+</div>
+</section>
+<!-- Section 2: Personal API Tokens -->
+<section class="space-y-2">
+<h2 class="text-[11px] font-bold tracking-wider text-[#94A3B8] uppercase px-1">PERSONAL API TOKENS (IOS KEYCHAIN)</h2>
+<div class="bg-[#1C1F26] rounded-2xl border border-white/[0.08] divide-y divide-white/[0.08] shadow-sm overflow-hidden">
+<!-- Token 1 -->
+<div class="p-4 flex items-center justify-between hover:bg-[#262A34]/50 transition-colors cursor-pointer">
+<div class="flex items-center space-x-3">
+<div class="w-10 h-10 rounded-xl bg-[#262A34] flex items-center justify-center text-[#F8FAFC]">
+<span class="material-symbols-outlined">code</span>
+</div>
+<div>
+<div class="font-headline font-semibold text-sm text-[#F8FAFC]">GitHub PAT</div>
+<div class="text-xs text-[#94A3B8] flex items-center space-x-1">
+<span>ghp_••••8x3m</span>
+<span>·</span>
+<span>Read-only</span>
+</div>
+</div>
+</div>
+<div class="flex items-center space-x-2">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#22C55E]/15 text-[#22C55E]"><span class="w-1.5 h-1.5 rounded-full bg-[#22C55E]"></span>Connected</span>
+<span class="material-symbols-outlined text-lg text-[#94A3B8]">chevron_right</span>
+</div>
+</div>
+<!-- Token 2 -->
+<div class="p-4 flex items-center justify-between hover:bg-[#262A34]/50 transition-colors cursor-pointer">
+<div class="flex items-center space-x-3">
+<div class="w-10 h-10 rounded-xl bg-[#262A34] flex items-center justify-center text-[#F8FAFC]">
+<span class="material-symbols-outlined">description</span>
+</div>
+<div>
+<div class="font-headline font-semibold text-sm text-[#F8FAFC]">Notion Integration</div>
+<div class="text-xs text-[#94A3B8] flex items-center space-x-1">
+<span>ntn_••••4c9a</span>
+<span>·</span>
+<span>Read-write</span>
+</div>
+</div>
+</div>
+<div class="flex items-center space-x-2">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#22C55E]/15 text-[#22C55E]"><span class="w-1.5 h-1.5 rounded-full bg-[#22C55E]"></span>Connected</span>
+<span class="material-symbols-outlined text-lg text-[#94A3B8]">chevron_right</span>
+</div>
+</div>
+<!-- Action Row -->
+<div class="p-4 flex items-center justify-between hover:bg-[#3B82F6]/10 transition-colors cursor-pointer">
+<div class="flex items-center space-x-3">
+<div class="w-10 h-10 rounded-xl bg-[#262A34] flex items-center justify-center text-[#3B82F6]">
+<span class="material-symbols-outlined">add_moderator</span>
+</div>
+<div>
+<div class="font-headline font-semibold text-sm text-[#3B82F6]">Linear / Stripe / Home Assistant</div>
+<div class="text-xs text-[#3B82F6]/80 font-medium">Add Personal Token ›</div>
+</div>
+</div>
+<span class="material-symbols-outlined text-lg text-[#3B82F6]">chevron_right</span>
+</div>
+</div>
+</section>
+<!-- Section 3: Custom Endpoints & Remote MCP -->
+<section class="space-y-2">
+<h2 class="text-[11px] font-bold tracking-wider text-[#94A3B8] uppercase px-1">CUSTOM ENDPOINTS &amp; REMOTE MCP</h2>
+<div class="bg-[#1C1F26] rounded-2xl border border-white/[0.08] divide-y divide-white/[0.08] shadow-sm overflow-hidden">
+<!-- Endpoint 1 -->
+<div class="p-4 flex items-center justify-between hover:bg-[#262A34]/50 transition-colors cursor-pointer">
+<div class="flex items-center space-x-3">
+<div class="w-10 h-10 rounded-xl bg-[#262A34] flex items-center justify-center text-[#F8FAFC]">
+<span class="material-symbols-outlined">dns</span>
+</div>
+<div class="overflow-hidden">
+<div class="font-headline font-semibold text-sm text-[#F8FAFC] truncate">https://mcp.myserver.dev/sse</div>
+<div class="text-xs text-[#94A3B8]">Bearer Token · 4 tools</div>
+</div>
+</div>
+<div class="flex items-center space-x-2 shrink-0">
+<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#22C55E]/10 text-[#22C55E]">
+              Active
+            </span>
+<span class="material-symbols-outlined text-lg text-[#94A3B8]">chevron_right</span>
+</div>
+</div>
+<!-- Add REST API Action Row -->
+<div class="p-4 flex items-center justify-between hover:bg-[#3B82F6]/10 transition-colors cursor-pointer bg-[#262A34]/30">
+<div class="flex items-center space-x-3">
+<div class="w-10 h-10 rounded-xl bg-[#3B82F6] text-white flex items-center justify-center shadow-sm">
+<span class="material-symbols-outlined">hub</span>
+</div>
+<div>
+<div class="font-headline font-semibold text-sm text-[#3B82F6]">+ Add REST API / RSS / MCP Server</div>
+<div class="text-xs text-[#94A3B8]">Connect external feeds and models securely</div>
+</div>
+</div>
+<span class="material-symbols-outlined text-lg text-[#3B82F6]">chevron_right</span>
+</div>
+</div>
+</section>
+<!-- Bottom Subtle Footnote -->
+<div class="px-2 pt-2 pb-4 text-center">
+<p class="text-xs text-[#94A3B8] leading-relaxed flex items-center justify-center space-x-1">
+<span class="material-symbols-outlined text-sm">lock</span>
+<span>All personal tokens and credentials stay securely encrypted on-device in iOS Keychain.</span>
+</p>
+</div>
+</main>
+</body></html>
