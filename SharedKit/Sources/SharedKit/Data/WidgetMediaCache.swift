@@ -117,7 +117,14 @@ public enum WidgetMediaCache {
     ) async -> Bool {
         var imageURLs: [String] = []
         var mapCoords: [(Double, Double)] = []
-        collectMediaTargets(in: spec.rootNode, snapshot: snapshot, imageURLs: &imageURLs, mapCoords: &mapCoords)
+        collectMediaTargets(
+            in: spec.rootNode,
+            components: spec.components,
+            visited: [],
+            snapshot: snapshot,
+            imageURLs: &imageURLs,
+            mapCoords: &mapCoords
+        )
 
         var anyUpdated = false
         for url in imageURLs.prefix(4) {
@@ -154,6 +161,8 @@ public enum WidgetMediaCache {
 
     private static func collectMediaTargets(
         in node: WidgetNode,
+        components: [String: WidgetNode],
+        visited: Set<String>,
         snapshot: WidgetSnapshot,
         imageURLs: inout [String],
         mapCoords: inout [(Double, Double)]
@@ -172,11 +181,29 @@ public enum WidgetMediaCache {
                !mapCoords.contains(where: { abs($0.0 - rLat) < 0.0005 && abs($0.1 - rLon) < 0.0005 }) {
                 mapCoords.append((rLat, rLon))
             }
+        case .component(let name):
+            guard !visited.contains(name), let component = components[name] else { return }
+            collectMediaTargets(
+                in: component,
+                components: components,
+                visited: visited.union([name]),
+                snapshot: snapshot,
+                imageURLs: &imageURLs,
+                mapCoords: &mapCoords
+            )
+            return
         default:
             break
         }
         for child in node.children {
-            collectMediaTargets(in: child, snapshot: snapshot, imageURLs: &imageURLs, mapCoords: &mapCoords)
+            collectMediaTargets(
+                in: child,
+                components: components,
+                visited: visited,
+                snapshot: snapshot,
+                imageURLs: &imageURLs,
+                mapCoords: &mapCoords
+            )
         }
     }
 }

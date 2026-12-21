@@ -101,6 +101,8 @@ public struct WidgetSpec: Codable, Equatable, Sendable {
     public var backgroundPattern: BackgroundPatternToken?
     public var preferredFamily: WidgetFamilySize?
     public var accessorySummary: AccessorySummarySpec?
+    /// Reusable, named layout fragments. Component bodies share the widget snapshot.
+    public var components: [String: WidgetNode]
     public var rootNode: WidgetNode
 
     private enum CodingKeys: String, CodingKey {
@@ -110,7 +112,7 @@ public struct WidgetSpec: Codable, Equatable, Sendable {
         case backgroundGradientTo, accentColor, fontDesign
         case customBgHex, customBgEndHex, customInkHex
         case gradientDirection, borderStyle, backgroundPattern, preferredFamily
-        case accessorySummary, rootNode
+        case accessorySummary, components, rootNode
     }
 
     public init(schemaVersion: Int = WidgetSpecMigrator.currentVersion, id: String, title: String, kind: WidgetKind,
@@ -130,6 +132,7 @@ public struct WidgetSpec: Codable, Equatable, Sendable {
                 backgroundPattern: BackgroundPatternToken? = nil,
                 preferredFamily: WidgetFamilySize? = nil,
                 accessorySummary: AccessorySummarySpec? = nil,
+                components: [String: WidgetNode] = [:],
                 rootNode: WidgetNode) {
         self.schemaVersion = schemaVersion
         self.id = id
@@ -155,12 +158,13 @@ public struct WidgetSpec: Codable, Equatable, Sendable {
         self.backgroundPattern = backgroundPattern
         self.preferredFamily = preferredFamily
         self.accessorySummary = accessorySummary
+        self.components = components
         self.rootNode = rootNode
     }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        schemaVersion = try c.decodeIfPresent(Int.self, forKey: .schemaVersion) ?? WidgetSpecMigrator.currentVersion
+        schemaVersion = try c.decode(Int.self, forKey: .schemaVersion)
         id = try c.decodeIfPresent(String.self, forKey: .id) ?? ("w-custom-" + UUID().uuidString.prefix(8).lowercased())
         title = try c.decode(String.self, forKey: .title)
         kind = try c.decodeIfPresent(WidgetKind.self, forKey: .kind) ?? .custom
@@ -186,6 +190,7 @@ public struct WidgetSpec: Codable, Equatable, Sendable {
         backgroundPattern = try c.decodeIfPresent(BackgroundPatternToken.self, forKey: .backgroundPattern)
         preferredFamily = try c.decodeIfPresent(WidgetFamilySize.self, forKey: .preferredFamily)
         accessorySummary = try c.decodeIfPresent(AccessorySummarySpec.self, forKey: .accessorySummary)
+        components = try c.decodeIfPresent([String: WidgetNode].self, forKey: .components) ?? [:]
         rootNode = try c.decode(WidgetNode.self, forKey: .rootNode)
     }
 }
@@ -379,6 +384,8 @@ public indirect enum WidgetNode: Equatable, Sendable {
     case deltaBadge(valueBindKey: String, suffix: String?, positiveColor: ColorToken?, negativeColor: ColorToken?)
     case weekStrip(highlightedDaysBindKey: String?, color: ColorToken?)
     case miniCalendar(highlightedDaysBindKey: String?, color: ColorToken?)
+    case component(name: String)
+    case when(condition: WidgetExpression, show: WidgetNode, otherwise: WidgetNode?)
     case toggleButton(label: String, stateKey: String, onLabel: String?, offLabel: String?, onColor: ColorToken?, offColor: ColorToken?, icon: String?)
     case stepper(counterKey: String, label: String?, step: Double, minValue: Double?, maxValue: Double?, unitLabel: String?, color: ColorToken?)
     case quickAddRow(counterKey: String, amounts: [Double], unitLabel: String?, maxValue: Double?, color: ColorToken?)
@@ -389,7 +396,27 @@ public indirect enum WidgetNode: Equatable, Sendable {
         switch self {
         case .vStack(_, _, _, let c), .hStack(_, _, let c), .zStack(_, _, let c), .grid(_, _, let c): return c
         case .familyFilter(_, let child): return [child]
+        case .when(_, let show, let otherwise): return [show] + (otherwise.map { [$0] } ?? [])
         default: return []
+        }
+    }
+
+    func mapChildren(_ transform: (WidgetNode) throws -> WidgetNode) rethrows -> WidgetNode {
+        switch self {
+        case .vStack(let spacing, let alignment, let surfaceColor, let children):
+            return .vStack(spacing: spacing, alignment: alignment, surfaceColor: surfaceColor, children: try children.map(transform))
+        case .hStack(let spacing, let surfaceColor, let children):
+            return .hStack(spacing: spacing, surfaceColor: surfaceColor, children: try children.map(transform))
+        case .zStack(let alignment, let surfaceColor, let children):
+            return .zStack(alignment: alignment, surfaceColor: surfaceColor, children: try children.map(transform))
+        case .familyFilter(let families, let child):
+            return .familyFilter(families: families, child: try transform(child))
+        case .grid(let columns, let spacing, let children):
+            return .grid(columns: columns, spacing: spacing, children: try children.map(transform))
+        case .when(let condition, let show, let otherwise):
+            return .when(condition: condition, show: try transform(show), otherwise: try otherwise.map(transform))
+        default:
+            return self
         }
     }
 }

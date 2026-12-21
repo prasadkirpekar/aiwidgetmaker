@@ -120,12 +120,27 @@ public struct WidgetDataRefresher: Sendable {
         return (snap, healthLocked)
     }
 
+    public static func hasMediaNodes(in spec: WidgetSpec) -> Bool {
+        hasMediaNodes(spec.rootNode, components: spec.components, visited: [])
+    }
+
     public static func hasMediaNodes(_ node: WidgetNode) -> Bool {
+        hasMediaNodes(node, components: [:], visited: [])
+    }
+
+    private static func hasMediaNodes(
+        _ node: WidgetNode,
+        components: [String: WidgetNode],
+        visited: Set<String>
+    ) -> Bool {
         switch node {
         case .image, .mapSnapshot:
             return true
+        case .component(let name):
+            guard !visited.contains(name), let component = components[name] else { return false }
+            return hasMediaNodes(component, components: components, visited: visited.union([name]))
         default:
-            return node.children.contains(where: hasMediaNodes)
+            return node.children.contains { hasMediaNodes($0, components: components, visited: visited) }
         }
     }
 

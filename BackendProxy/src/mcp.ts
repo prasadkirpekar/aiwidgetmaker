@@ -9,7 +9,7 @@ import {
   PREVIEW_RESOURCE_URI,
   buildPreviewAppHTML,
 } from "./preview";
-import { EXAMPLE_WIDGETS_V1, SHARED_SPEC_RULES } from "./prompts";
+import { EXAMPLE_WIDGETS_V2, SHARED_SPEC_RULES } from "./prompts";
 import { THEME_SWATCHES } from "./themes";
 import type { Env, ExecutionContext } from "./types";
 import { validateWidgetSpecObject } from "./validate";
@@ -239,10 +239,6 @@ function parseAndValidateImportInput(args: Record<string, unknown>):
   if (typeof args.title === "string" && args.title.trim()) {
     workingSpec.title = args.title.trim().slice(0, 32);
   }
-  if (workingSpec.schemaVersion === undefined) {
-    workingSpec.schemaVersion = 1;
-  }
-
   // Run existing normalizer to fix minor quirks (openURL https://, cadence aliases, etc.)
   const normalizedEnvelopeStr = normalizeWidgetResponse(
     JSON.stringify({ spec: workingSpec, initialSnapshot: snapshotObj }),
@@ -483,12 +479,12 @@ export async function handleMCP(
       return jsonRpcResult(
         id,
         toolResult({
-          schemaVersion: 1,
+          schemaVersion: 2,
           limits: { maxDepth: 6, maxNodes: 40, minFontPoints: 11, titleMaxChars: 32, maxSpecBytes: MAX_SPEC_BYTES },
           sizeProfiles: SIZE_PROFILES,
           themes: Object.keys(THEME_SWATCHES),
           rules: SHARED_SPEC_RULES,
-          examples: EXAMPLE_WIDGETS_V1,
+          examples: EXAMPLE_WIDGETS_V2,
         })
       );
     }

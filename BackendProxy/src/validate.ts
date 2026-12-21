@@ -18,7 +18,7 @@ export const VALID_NODE_TYPES = new Set([
   "bulletList", "dotMatrix", "progressBar", "progressRing", "activityRings",
   "gauge", "barChart", "sparkline", "heatmap", "stackedBar", "weekStrip",
   "miniCalendar", "relativeDate", "scoreGrid", "checklist", "actionButton",
-  "toggleButton", "stepper", "quickAddRow", "statePicker", "refreshButton",
+  "toggleButton", "stepper", "quickAddRow", "statePicker", "refreshButton", "component", "when",
 ]);
 export const VALID_ACTION_TYPES = new Set([
   "incrementCounter", "undoCounter", "toggleChecklistItem", "toggleFlag",
@@ -38,6 +38,12 @@ function childNodes(node: Record<string, unknown>): Record<string, unknown>[] {
   }
   if (node.child && typeof node.child === "object" && !Array.isArray(node.child)) {
     out.push(node.child as Record<string, unknown>);
+  }
+  if (node.show && typeof node.show === "object" && !Array.isArray(node.show)) {
+    out.push(node.show as Record<string, unknown>);
+  }
+  if (node.otherwise && typeof node.otherwise === "object" && !Array.isArray(node.otherwise)) {
+    out.push(node.otherwise as Record<string, unknown>);
   }
   return out;
 }
@@ -122,6 +128,98 @@ function validateAction(
   }
 }
 
+function validateExpression(expression: unknown, errors: string[], path: string, depth = 1, budget = { remaining: 32 }): void {
+  if (!expression || typeof expression !== "object" || Array.isArray(expression)) {
+    errors.push(`${path} must be an expression object.`);
+    return;
+  }
+  if (depth > 8 || budget.remaining <= 0) {
+    errors.push(`${path} exceeds expression depth or node limit.`);
+    return;
+  }
+  budget.remaining -= 1;
+  const e = expression as Record<string, unknown>;
+  const op = typeof e.op === "string" ? e.op : "";
+  const key = typeof e.key === "string" ? e.key : "";
+  const validKey = /^[A-Za-z0-9_.-]{1,80}$/.test(key);
+  if (["exists", "stringEquals", "numberAtLeast", "numberAtMost"].includes(op) && !validKey) {
+    errors.push(`${path}.key must be 1..80 alphanumeric, underscore, dot, or hyphen characters.`);
+  }
+  switch (op) {
+    case "exists":
+      break;
+    case "stringEquals":
+      if (typeof e.value !== "string" || e.value.length > 160) errors.push(`${path}.value must be a string up to 160 characters.`);
+      break;
+    case "numberAtLeast":
+    case "numberAtMost":
+      if (typeof e.value !== "number" || !Number.isFinite(e.value)) errors.push(`${path}.value must be a finite number.`);
+      break;
+    case "allOf":
+    case "anyOf": {
+      const conditions = Array.isArray(e.conditions) ? e.conditions : [];
+      if (conditions.length < 2 || conditions.length > 6) {
+        errors.push(`${path}.conditions must contain 2..6 expressions.`);
+      }
+      for (let i = 0; i < conditions.length; i++) {
+        validateExpression(conditions[i], errors, `${path}.conditions[${i}]`, depth + 1, budget);
+      }
+      break;
+    }
+    case "not":
+      validateExpression(e.condition, errors, `${path}.condition`, depth + 1, budget);
+      break;
+    default:
+      errors.push(`${path}.op '${op}' is invalid.`);
+  }
+}
+
+function expandComponents(
+  node: Record<string, unknown>,
+  components: Record<string, Record<string, unknown>>,
+  errors: string[],
+  path: string,
+  stack: string[] = [],
+  budget = { remaining: MAX_NODES }
+): Record<string, unknown> | null {
+  if (budget.remaining-- <= 0) {
+    errors.push(`${path} component expansion exceeds the safe limit.`);
+    return null;
+  }
+  if (node.type === "component") {
+    const name = typeof node.name === "string" ? node.name : "";
+    const definition = components[name];
+    if (!/^[A-Za-z][A-Za-z0-9_-]{0,39}$/.test(name) || !definition) {
+      errors.push(`${path}.name '${name}' does not reference a defined component.`);
+      return null;
+    }
+    if (stack.includes(name)) {
+      errors.push(`${path} component cycle: ${[...stack, name].join(" -> ")}.`);
+      return null;
+    }
+    if (stack.length >= MAX_DEPTH) {
+      errors.push(`${path} component reference depth exceeds max ${MAX_DEPTH}.`);
+      return null;
+    }
+    return expandComponents(definition, components, errors, `${path}<${name}>`, [...stack, name], budget);
+  }
+
+  const expanded: Record<string, unknown> = { ...node };
+  if (Array.isArray(node.children)) {
+    expanded.children = node.children.map((child, index) => {
+      if (!child || typeof child !== "object" || Array.isArray(child)) return child;
+      return expandComponents(child as Record<string, unknown>, components, errors, `${path}.children[${index}]`, stack, budget);
+    }).filter(Boolean);
+  }
+  for (const field of ["child", "show", "otherwise"]) {
+    const child = node[field];
+    if (child && typeof child === "object" && !Array.isArray(child)) {
+      expanded[field] = expandComponents(child as Record<string, unknown>, components, errors, `${path}.${field}`, stack, budget);
+    }
+  }
+  return expanded;
+}
+
 function validateNode(
   node: Record<string, unknown>,
   allowedDomains: Set<string>,
@@ -135,6 +233,17 @@ function validateNode(
   }
 
   switch (type) {
+    case "when":
+      validateExpression(node.condition, errors, `${path}.condition`);
+      if (!node.show || typeof node.show !== "object" || Array.isArray(node.show)) {
+        errors.push(`${path}.show must be a WidgetNode object.`);
+      }
+      break;
+    case "component": {
+      const name = typeof node.name === "string" ? node.name : "";
+      if (!/^[A-Za-z][A-Za-z0-9_-]{0,39}$/.test(name)) errors.push(`${path}.name is invalid.`);
+      break;
+    }
     case "text": {
       const style = typeof node.style === "string" ? node.style : "body";
       if (!VALID_TEXT_STYLES.has(style)) {
@@ -343,8 +452,8 @@ export function validateWidgetSpecObject(spec: unknown): string[] {
   }
   const s = spec as Record<string, unknown>;
 
-  if (s.schemaVersion !== undefined && s.schemaVersion !== 1) {
-    errors.push(`Unsupported schemaVersion ${String(s.schemaVersion)}; expected 1.`);
+  if (s.schemaVersion !== 2) {
+    errors.push(`Unsupported schemaVersion ${String(s.schemaVersion)}; expected 2.`);
   }
   if (typeof s.title !== "string" || s.title.trim().length === 0) {
     errors.push("spec.title is required (1..32 chars).");
@@ -376,9 +485,29 @@ export function validateWidgetSpecObject(spec: unknown): string[] {
   }
 
   const root = s.rootNode as Record<string, unknown>;
-  const depth = treeDepth(root);
+  const components: Record<string, Record<string, unknown>> = {};
+  if (s.components !== undefined) {
+    if (!s.components || typeof s.components !== "object" || Array.isArray(s.components)) {
+      errors.push("spec.components must be an object keyed by component name.");
+    } else {
+      const rawComponents = s.components as Record<string, unknown>;
+      if (Object.keys(rawComponents).length > 16) errors.push("spec.components max 16 definitions.");
+      for (const [name, definition] of Object.entries(rawComponents)) {
+        if (!/^[A-Za-z][A-Za-z0-9_-]{0,39}$/.test(name)) errors.push(`spec.components name '${name}' is invalid.`);
+        if (!definition || typeof definition !== "object" || Array.isArray(definition)) {
+          errors.push(`spec.components.${name} must be a WidgetNode object.`);
+        } else {
+          components[name] = definition as Record<string, unknown>;
+        }
+      }
+    }
+  }
+
+  const expandedRoot = expandComponents(root, components, errors, "rootNode");
+  if (!expandedRoot) return errors;
+  const depth = treeDepth(expandedRoot);
   if (depth > MAX_DEPTH) errors.push(`Widget tree depth ${depth} exceeds max ${MAX_DEPTH}.`);
-  const count = nodeCount(root);
+  const count = nodeCount(expandedRoot);
   if (count > MAX_NODES) errors.push(`Widget node count ${count} exceeds max ${MAX_NODES}.`);
 
   const allowedDomains = new Set<string>();
@@ -388,6 +517,15 @@ export function validateWidgetSpecObject(spec: unknown): string[] {
     }
   }
 
-  validateNode(root, allowedDomains, errors, "rootNode");
+  validateNode(expandedRoot, allowedDomains, errors, "rootNode");
+  for (const [name, definition] of Object.entries(components)) {
+    const expandedDefinition = expandComponents(definition, components, errors, `components.${name}`);
+    if (!expandedDefinition) continue;
+    const definitionDepth = treeDepth(expandedDefinition);
+    if (definitionDepth > MAX_DEPTH) errors.push(`Component '${name}' depth ${definitionDepth} exceeds max ${MAX_DEPTH}.`);
+    const definitionCount = nodeCount(expandedDefinition);
+    if (definitionCount > MAX_NODES) errors.push(`Component '${name}' node count ${definitionCount} exceeds max ${MAX_NODES}.`);
+    validateNode(expandedDefinition, allowedDomains, errors, `components.${name}`);
+  }
   return errors;
 }

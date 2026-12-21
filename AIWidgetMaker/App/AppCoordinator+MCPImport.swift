@@ -75,7 +75,7 @@ extension AppCoordinator {
         Self.defaults.set(map, forKey: Self.importedWidgetMapKey)
         persistWidget(widget, reload: true)
 
-        if spec.dataSourceBindings.contains(where: { $0.sourceType != .local }) || WidgetDataRefresher.hasMediaNodes(spec.rootNode) {
+        if spec.dataSourceBindings.contains(where: { $0.sourceType != .local }) || WidgetDataRefresher.hasMediaNodes(in: spec) {
             Task { await self.refreshWidgetLiveData(localId) }
         }
 

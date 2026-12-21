@@ -1,7 +1,7 @@
 // AIWidgetMaker Widget AI proxy — Cloudflare Worker (D1 + AI Gateway Unified Billing + Sign in with Apple).
 // Cost optimizations:
 //   1. Exact/normalized D1 prompt cache (ai_prompt_cache) for new unlinked widget builds
-//   2. Server-side static system prompts (PROMPT_BUILD_V1 / PROMPT_EDIT_V1 / PROMPT_REPAIR_V1)
+//   2. Server-side static system prompts (PROMPT_BUILD_V2 / PROMPT_EDIT_V2 / PROMPT_REPAIR_V2)
 //   3. Cloudflare AI Gateway routing configured via Worker env vars (AI_GATEWAY_ID,
 //      AI_PRIMARY_MODEL, AI_FAST_EDIT_MODEL, AI_FALLBACK_MODEL, AI_SAFETY_FALLBACK_MODEL)
 //   4. Server-side auto-normalizer fixing minor LLM quirks before returning or caching
@@ -26,10 +26,10 @@ import {
   type ExecutionContext,
 } from "./types";
 import {
-  PROMPT_BUILD_V1,
-  PROMPT_EDIT_V1,
+  PROMPT_BUILD_V2,
+  PROMPT_EDIT_V2,
   PROMPT_REFRESH_V1,
-  PROMPT_REPAIR_V1,
+  PROMPT_REPAIR_V2,
   isCacheableWidgetJSON,
   isSimpleEdit,
   normalizePrompt,
@@ -353,18 +353,18 @@ export default {
         const nowUTC = new Date().toISOString();
         if (rawMode === "repair") {
           effectiveMode = "repair";
-          systemPrompt = PROMPT_REPAIR_V1;
+          systemPrompt = PROMPT_REPAIR_V2;
           const origLine = rawPrompt ? `Original request: ${rawPrompt}\n` : "";
           userPrompt = `${origLine}Error: ${rawError || "Invalid JSON"}\n\nFix and output ONLY valid JSON:\n${rawOutput}`;
         } else if (rawMode === "edit") {
           effectiveMode = "edit";
-          systemPrompt = PROMPT_EDIT_V1;
+          systemPrompt = PROMPT_EDIT_V2;
           const sourcesLine = sources.length > 0 ? `\nSources: ${sources.join(", ")}` : "";
           const specLine = currentSpecJson ? `\nCurrent spec: ${currentSpecJson}` : "";
           userPrompt = `Request: ${rawPrompt}${sourcesLine}${specLine}\nCurrent UTC: ${nowUTC}`;
         } else if (rawMode === "build") {
           effectiveMode = "build";
-          systemPrompt = PROMPT_BUILD_V1;
+          systemPrompt = PROMPT_BUILD_V2;
           const sourcesLine = sources.length > 0 ? `\nSources: ${sources.join(", ")}` : "";
           userPrompt = `Request: ${rawPrompt}${sourcesLine}\nCurrent UTC: ${nowUTC}`;
         } else if (rawMode === "refresh") {

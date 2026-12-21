@@ -92,6 +92,12 @@ function walkNode(
   if (n.child && typeof n.child === "object") {
     walkNode(n.child, allowedDomains);
   }
+  if (n.show && typeof n.show === "object") {
+    walkNode(n.show, allowedDomains);
+  }
+  if (n.otherwise && typeof n.otherwise === "object") {
+    walkNode(n.otherwise, allowedDomains);
+  }
   if (n.left && typeof n.left === "object") {
     walkNode(n.left, allowedDomains);
   }
@@ -159,6 +165,11 @@ export function normalizeWidgetResponse(raw: string, mode: string, prompt: strin
     }
     if (spec.rootNode) {
       walkNode(spec.rootNode, allowedDomains);
+    }
+    if (spec.components && typeof spec.components === "object" && !Array.isArray(spec.components)) {
+      for (const component of Object.values(spec.components as Record<string, unknown>)) {
+        walkNode(component, allowedDomains);
+      }
     }
     if (allowedDomains.size > 0) {
       spec.allowedDomains = Array.from(allowedDomains);

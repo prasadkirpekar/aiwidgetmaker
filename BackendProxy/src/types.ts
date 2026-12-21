@@ -35,7 +35,7 @@ export type Env = {
   CHATGPT_PLUGIN_URL?: string;
 };
 
-export const SCHEMA_VERSION = "v3";
+export const SCHEMA_VERSION = "v4";
 export const STARTER_CREDITS = 5;
 export const COST = { builder: 1, refresh: 1 } as const;
 export const BUNDLE_ID = "app.aiwidgetmaker";

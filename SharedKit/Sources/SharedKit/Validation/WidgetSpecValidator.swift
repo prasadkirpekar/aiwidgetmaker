@@ -31,6 +31,7 @@ public enum ValidationError: Error, Equatable, Sendable {
 public enum WidgetSpecValidator {
     public static let maxDepth = 6
     public static let maxNodes = 40
+    public static let maxComponents = 16
     public static let minFontPoints: Double = 11
 
     /// Validates and returns a repaired copy (HealthKit cadence forced per LLD §4.2.6).
@@ -40,9 +41,29 @@ public enum WidgetSpecValidator {
             throw ValidationError.unsupportedSchema(spec.schemaVersion)
         }
         guard spec.title.count <= 32 else { throw ValidationError.titleTooLong(count: spec.title.count) }
-        let depth = treeDepth(spec.rootNode)
+        guard spec.components.count <= maxComponents else {
+            throw ValidationError.invalidNodeParameter("components max \(maxComponents) definitions")
+        }
+        for name in spec.components.keys where !isValidComponentName(name) {
+            throw ValidationError.invalidNodeParameter("component name '\(name)' must match [A-Za-z][A-Za-z0-9_-]{0,39}")
+        }
+
+        var expansionBudget = maxNodes
+        let expandedRoot = try expandComponents(spec.rootNode, definitions: spec.components, stack: [], budget: &expansionBudget)
+        // Check unused definitions too; invalid fragments should not be stored for later use.
+        for definition in spec.components.values {
+            var definitionBudget = maxNodes
+            let expandedDefinition = try expandComponents(definition, definitions: spec.components, stack: [], budget: &definitionBudget)
+            let definitionDepth = treeDepth(expandedDefinition)
+            guard definitionDepth <= maxDepth else { throw ValidationError.treeTooDeep(depth: definitionDepth) }
+            let definitionCount = nodeCount(expandedDefinition)
+            guard definitionCount <= maxNodes else { throw ValidationError.tooManyNodes(count: definitionCount) }
+            try validateNode(expandedDefinition)
+        }
+
+        let depth = treeDepth(expandedRoot)
         guard depth <= maxDepth else { throw ValidationError.treeTooDeep(depth: depth) }
-        let count = nodeCount(spec.rootNode)
+        let count = nodeCount(expandedRoot)
         guard count <= maxNodes else { throw ValidationError.tooManyNodes(count: count) }
 
         if let summary = spec.accessorySummary {
@@ -74,10 +95,10 @@ public enum WidgetSpecValidator {
             }
         }
 
-        try validateNode(spec.rootNode)
+        try validateNode(expandedRoot)
 
         var actions: [WidgetAction] = []
-        collectActions(spec.rootNode, into: &actions)
+        collectActions(expandedRoot, into: &actions)
         for action in actions {
             switch action {
             case .openURL(let template, let host):
@@ -123,7 +144,7 @@ public enum WidgetSpecValidator {
             }
         }
         // Typography floor: every text node style >= 11pt by token construction; double-check styles.
-        for style in textStyles(spec.rootNode) where style.pointSize < minFontPoints {
+        for style in textStyles(expandedRoot) where style.pointSize < minFontPoints {
             throw ValidationError.fontTooSmall(points: style.pointSize)
         }
         return spec
@@ -131,6 +152,9 @@ public enum WidgetSpecValidator {
 
     private static func validateNode(_ node: WidgetNode) throws {
         switch node {
+        case .when(let condition, _, _):
+            var expressionBudget = 32
+            try validateExpression(condition, depth: 1, budget: &expressionBudget)
         case .dotMatrix(let totalDots, _, _, _):
             guard (1...20).contains(totalDots) else {
                 throw ValidationError.invalidNodeParameter("dotMatrix.totalDots \(totalDots) must be 1...20")
@@ -326,6 +350,85 @@ public enum WidgetSpecValidator {
         }
         for child in node.children {
             try validateNode(child)
+        }
+    }
+
+    private static func validateExpression(_ expression: WidgetExpression, depth: Int, budget: inout Int) throws {
+        guard depth <= 8, budget > 0 else {
+            throw ValidationError.invalidNodeParameter("when.condition exceeds expression depth or node limit")
+        }
+        budget -= 1
+        switch expression {
+        case .exists(let key), .stringEquals(let key, _), .numberAtLeast(let key, _), .numberAtMost(let key, _):
+            guard isValidBindingKey(key) else {
+                throw ValidationError.invalidNodeParameter("when.condition keys must be 1...80 alphanumeric, underscore, dot, or hyphen characters")
+            }
+            switch expression {
+            case .stringEquals(_, let value):
+                guard value.count <= 160 else {
+                    throw ValidationError.invalidNodeParameter("when.condition string values max 160 characters")
+                }
+            case .numberAtLeast(_, let value), .numberAtMost(_, let value):
+                guard value.isFinite else {
+                    throw ValidationError.invalidNodeParameter("when.condition numeric values must be finite")
+                }
+            default:
+                break
+            }
+        case .allOf(let conditions), .anyOf(let conditions):
+            guard (2...6).contains(conditions.count) else {
+                throw ValidationError.invalidNodeParameter("when.condition allOf/anyOf require 2...6 conditions")
+            }
+            for condition in conditions {
+                try validateExpression(condition, depth: depth + 1, budget: &budget)
+            }
+        case .not(let condition):
+            try validateExpression(condition, depth: depth + 1, budget: &budget)
+        }
+    }
+
+    private static func expandComponents(
+        _ node: WidgetNode,
+        definitions: [String: WidgetNode],
+        stack: [String],
+        budget: inout Int
+    ) throws -> WidgetNode {
+        guard budget > 0 else {
+            throw ValidationError.invalidNodeParameter("expanded widget layout exceeds max \(maxNodes) nodes")
+        }
+        budget -= 1
+        if case .component(let name) = node {
+            guard isValidComponentName(name), let definition = definitions[name] else {
+                throw ValidationError.invalidNodeParameter("unknown component '\(name)'")
+            }
+            guard !stack.contains(name) else {
+                throw ValidationError.invalidNodeParameter("component cycle: \((stack + [name]).joined(separator: " -> "))")
+            }
+            guard stack.count < maxDepth else {
+                throw ValidationError.invalidNodeParameter("component reference depth exceeds max \(maxDepth)")
+            }
+            return try expandComponents(definition, definitions: definitions, stack: stack + [name], budget: &budget)
+        }
+        return try node.mapChildren {
+            try expandComponents($0, definitions: definitions, stack: stack, budget: &budget)
+        }
+    }
+
+    private static func isValidComponentName(_ name: String) -> Bool {
+        guard let first = name.unicodeScalars.first,
+              ((65...90).contains(first.value) || (97...122).contains(first.value)),
+              name.count <= 40 else { return false }
+        return name.unicodeScalars.dropFirst().allSatisfy {
+            (65...90).contains($0.value) || (97...122).contains($0.value) ||
+                (48...57).contains($0.value) || $0 == "_" || $0 == "-"
+        }
+    }
+
+    private static func isValidBindingKey(_ key: String) -> Bool {
+        guard (1...80).contains(key.count) else { return false }
+        return key.unicodeScalars.allSatisfy {
+            (48...57).contains($0.value) || (65...90).contains($0.value) ||
+                (97...122).contains($0.value) || $0 == "_" || $0 == "." || $0 == "-"
         }
     }
 

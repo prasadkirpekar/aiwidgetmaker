@@ -155,7 +155,7 @@ extension AppCoordinator {
         let imported = StudioWidget(spec: spec, snapshot: snap, detectedOnHomeScreen: false)
         widgets.insert(imported, at: 0)
         persistWidget(imported, reload: true)
-        if spec.dataSourceBindings.contains(where: { $0.sourceType != .local }) || WidgetDataRefresher.hasMediaNodes(spec.rootNode) {
+        if spec.dataSourceBindings.contains(where: { $0.sourceType != .local }) || WidgetDataRefresher.hasMediaNodes(in: spec) {
             Task { await self.refreshWidgetLiveData(imported.id) }
         }
         toast = "Imported \"\(spec.title)\""

@@ -123,6 +123,8 @@ public enum AISystemPrompt {
             nodes.append("mapSnapshot(latBindKey?,lonBindKey?,latitude?,longitude?,label?,width?,height?,cornerRadius?)")
         }
         nodes.append(contentsOf: [
+            "component(name)",
+            "when(condition:WidgetExpression,show,otherwise?)",
             "text(content,style:\"caption\"|\"kicker\"|\"body\"|\"headline\"|\"metric\",maxLines?,bindKey?,color?)",
             "badge(label,color,bindKey?)",
             "deltaBadge(valueBindKey,suffix?,positiveColor?,negativeColor?)",
@@ -178,8 +180,9 @@ public enum AISystemPrompt {
             "AIWidgetMaker WidgetKit AST compiler.",
             outputRules,
             """
-            WidgetSpec: id(keep on edit), title(<=32c), kind(meeting|launch|pickleball|water|github|custom), surfaceTheme(adaptive|obsidian|slate|cream|cobalt|berry|lime|teal|sky|amber|plum|emerald), backgroundGradientTo?(theme), accentColor?(ColorToken), typographyScale?(normal|large), fontDesign?(system|rounded|serif|monospaced|avenirNext|futura|georgia|helveticaNeue|americanTypewriter|menlo|copperplate|optima), customBgHex?(#RRGGBB), customBgEndHex?(#RRGGBB), customInkHex?(#RRGGBB), gradientDirection?(vertical|diagonal|horizontal|radial), borderStyle?(none|thin|bold|inset|glow), backgroundPattern?(none|dots|grid|stripes), preferredFamily?(small|medium|large), showProgress?(bool), refreshPolicy?({mode:"local"|"aiSummary",cadence:"autoIOS"|"hourly"|"manualTap"|"whenUnlocked"}), dataSourceBindings?([{sourceType:\(sourceTypes.joined(separator: "|")),sourceId?,fieldMap?,readOnly?}]), allowedDomains?([host] for openURL), accessorySummary?({title,titleBindKey?,subtitle?,subtitleBindKey?,sfSymbol?}), rootNode(depth<=6,nodes<=40).
+            WidgetSpec: schemaVersion(2, required), id(keep on edit), title(<=32c), kind(meeting|launch|pickleball|water|github|custom), surfaceTheme(adaptive|obsidian|slate|cream|cobalt|berry|lime|teal|sky|amber|plum|emerald), backgroundGradientTo?(theme), accentColor?(ColorToken), typographyScale?(normal|large), fontDesign?(system|rounded|serif|monospaced|avenirNext|futura|georgia|helveticaNeue|americanTypewriter|menlo|copperplate|optima), customBgHex?(#RRGGBB), customBgEndHex?(#RRGGBB), customInkHex?(#RRGGBB), gradientDirection?(vertical|diagonal|horizontal|radial), borderStyle?(none|thin|bold|inset|glow), backgroundPattern?(none|dots|grid|stripes), preferredFamily?(small|medium|large), showProgress?(bool), refreshPolicy?({mode:"local"|"aiSummary",cadence:"autoIOS"|"hourly"|"manualTap"|"whenUnlocked"}), dataSourceBindings?([{sourceType:\(sourceTypes.joined(separator: "|")),sourceId?,fieldMap?,readOnly?}]), allowedDomains?([host] for openURL), accessorySummary?({title,titleBindKey?,subtitle?,subtitleBindKey?,sfSymbol?}), components?({name:WidgetNode}, max16), rootNode(depth<=6,nodes<=40 after component expansion).
             ColorToken: ink|muted|accent|blue|indigo|purple|pink|coral|red|orange|amber|yellow|lime|green|mint|teal|cyan.
+            Composition: component(name) reuses spec.components trees; missing names and cycles are invalid. when(condition,show,otherwise?) uses only exists, stringEquals, numberAtLeast, numberAtMost, allOf, anyOf, and not expression ops. Conditions read WidgetSnapshot and do not execute code.
             Nodes (JSON {"type":"<name>",...}, ?=optional): \(nodes.joined(separator: "; ")).
             Actions (JSON {"type":"<name>",...}): \(actions.joined(separator: "; ")).
             WidgetSnapshot: {strings:{},numbers:{},stringArrays:{},numberArrays:{},timestamps:{ISO8601},checklists:{key:[{label,done}]}}. Populate all used bindKeys.
@@ -194,7 +197,7 @@ public enum AISystemPrompt {
         if !isEdit {
             parts.append("""
             Example:
-            {"spec":{"id":"w-custom-read","title":"Reading Goal","surfaceTheme":"obsidian","accentColor":"purple","accessorySummary":{"title":"{pages}/{goal} pages","sfSymbol":"book.fill"},"rootNode":{"type":"vStack","spacing":8,"alignment":"leading","children":[{"type":"hStack","spacing":6,"children":[{"type":"icon","sfSymbol":"book.fill","size":13,"color":"purple","chip":true},{"type":"text","content":"READING","style":"kicker","color":"purple"},{"type":"spacer"},{"type":"actionButton","label":"+10p","style":"primary","color":"cyan","action":{"type":"incrementCounter","counterKey":"pages","step":10,"maxValue":500}}]},{"type":"text","content":"{pages} of {goal} pages","style":"headline","maxLines":1},{"type":"progressBar","valueBindKey":"pages","goalBindKey":"goal","label":"Monthly target","color":"mint"}]}},"initialSnapshot":{"numbers":{"pages":120,"goal":300}}}
+            {"spec":{"schemaVersion":2,"id":"w-custom-read","title":"Reading Goal","surfaceTheme":"obsidian","accentColor":"purple","accessorySummary":{"title":"{pages}/{goal} pages","sfSymbol":"book.fill"},"rootNode":{"type":"vStack","spacing":8,"alignment":"leading","children":[{"type":"hStack","spacing":6,"children":[{"type":"icon","sfSymbol":"book.fill","size":13,"color":"purple","chip":true},{"type":"text","content":"READING","style":"kicker","color":"purple"},{"type":"spacer"},{"type":"actionButton","label":"+10p","style":"primary","color":"cyan","action":{"type":"incrementCounter","counterKey":"pages","step":10,"maxValue":500}}]},{"type":"text","content":"{pages} of {goal} pages","style":"headline","maxLines":1},{"type":"progressBar","valueBindKey":"pages","goalBindKey":"goal","label":"Monthly target","color":"mint"}]}},"initialSnapshot":{"numbers":{"pages":120,"goal":300}}}
             """)
         }
 
@@ -203,13 +206,14 @@ public enum AISystemPrompt {
 
     public static let repairContract = """
     Fix the invalid WidgetSpec JSON from the error. Output ONLY raw JSON (no markdown/prose): {"spec":<WidgetSpec>,"initialSnapshot":<WidgetSnapshot>} (or edits: {"specPatch":{...},"snapshotPatch":{...}}).
+    The required schemaVersion is 2. Preserve reusable components and use only the bounded WidgetExpression operations listed in the main contract.
     surfaceTheme: adaptive|obsidian|slate|cream|cobalt|berry|lime|teal|sky|amber|plum|emerald.
     ColorToken: ink|muted|accent|blue|indigo|purple|pink|coral|red|orange|amber|yellow|lime|green|mint|teal|cyan.
     fontDesign: system|rounded|serif|monospaced|avenirNext|futura|georgia|helveticaNeue|americanTypewriter|menlo|copperplate|optima.
     borderStyle: none|thin|bold|inset|glow. backgroundPattern: none|dots|grid|stripes. gradientDirection: vertical|diagonal|horizontal|radial.
     """
 
-    /// Strips nil/null values and keys matching WidgetSpec/WidgetNode/WidgetAction decode defaults
+    /// Strips nil/null values and optional fields with decode defaults. schemaVersion remains required.
     /// so `currentSpec` uses far fewer input tokens while remaining 100% lossless on round-trip.
     public static func compactSpecJSON(_ spec: WidgetSpec) -> String {
         guard let rawData = try? JSONEncoder().encode(spec) else { return "{}" }
@@ -219,9 +223,6 @@ public enum AISystemPrompt {
         var dict = pruneJSONObject(rawDict) as? [String: Any] ?? rawDict
 
         // Strip top-level keys matching WidgetSpec.init(from:) defaults.
-        if let v = dict["schemaVersion"] as? NSNumber, !isCFBool(v), v.intValue == 1 {
-            dict.removeValue(forKey: "schemaVersion")
-        }
         if (dict["typographyScale"] as? String) == "normal" { dict.removeValue(forKey: "typographyScale") }
         if isJSONBool(dict["showProgress"], equalTo: true) { dict.removeValue(forKey: "showProgress") }
         if isJSONBool(dict["confirmWriteActions"], equalTo: true) { dict.removeValue(forKey: "confirmWriteActions") }

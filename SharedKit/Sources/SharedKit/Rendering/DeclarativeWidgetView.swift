@@ -246,24 +246,24 @@ public struct DeclarativeWidgetView: View {
         }
     }
 
-    private func render(_ node: WidgetNode) -> AnyView {
+    private func render(_ node: WidgetNode, componentStack: Set<String> = []) -> AnyView {
         switch node {
         case .vStack(let spacing, let alignment, let surfaceColor, let children):
             let baseSpacing = CGFloat(spacing ?? 8)
             let resolvedSpacing = (spec.typographyScale == .large && family != .large) ? baseSpacing * 0.82 : baseSpacing
             let stack = VStack(alignment: alignment == "center" ? .center : .leading, spacing: resolvedSpacing) {
-                ForEach(Array(children.enumerated()), id: \.offset) { _, child in render(child) }
+                ForEach(Array(children.enumerated()), id: \.offset) { _, child in render(child, componentStack: componentStack) }
             }
             return AnyView(applyContainerSurface(stack, surfaceColor: surfaceColor))
         case .hStack(let spacing, let surfaceColor, let children):
             let resolvedSpacing = family == .small ? min(CGFloat(spacing ?? 8), 5) : CGFloat(spacing ?? 8)
             let stack = HStack(spacing: resolvedSpacing) {
-                ForEach(Array(children.enumerated()), id: \.offset) { _, child in render(child) }
+                ForEach(Array(children.enumerated()), id: \.offset) { _, child in render(child, componentStack: componentStack) }
             }
             return AnyView(applyContainerSurface(stack, surfaceColor: surfaceColor))
         case .zStack(let alignment, let surfaceColor, let children):
             let stack = ZStack(alignment: zAlignment(alignment)) {
-                ForEach(Array(children.enumerated()), id: \.offset) { _, child in render(child) }
+                ForEach(Array(children.enumerated()), id: \.offset) { _, child in render(child, componentStack: componentStack) }
             }
             return AnyView(applyContainerSurface(stack, surfaceColor: surfaceColor))
         case .spacer:
@@ -450,13 +450,21 @@ public struct DeclarativeWidgetView: View {
             return AnyView(textView(fallback, style: .headline, maxLines: 1, color: color))
         case .familyFilter(let families, let child):
             if families.contains(family) {
-                return render(child)
+                return render(child, componentStack: componentStack)
             }
+            return AnyView(EmptyView())
+        case .component(let name):
+            guard !componentStack.contains(name), componentStack.count < 6,
+                  let component = spec.components[name] else { return AnyView(EmptyView()) }
+            return render(component, componentStack: componentStack.union([name]))
+        case .when(let condition, let show, let otherwise):
+            if condition.evaluate(in: snapshot) { return render(show, componentStack: componentStack) }
+            if let otherwise { return render(otherwise, componentStack: componentStack) }
             return AnyView(EmptyView())
         case .grid(let columns, let spacing, let children):
             let cols = Array(repeating: GridItem(.flexible(), spacing: CGFloat(spacing ?? 8), alignment: .leading), count: max(1, min(4, columns)))
             return AnyView(LazyVGrid(columns: cols, alignment: .leading, spacing: CGFloat(spacing ?? 8)) {
-                ForEach(Array(children.enumerated()), id: \.offset) { _, child in render(child) }
+                ForEach(Array(children.enumerated()), id: \.offset) { _, child in render(child, componentStack: componentStack) }
             })
         case .image(let urlBindKey, let url, let width, let height, let cornerRadius, let contentMode, let circular, let fallbackSymbol):
             return AnyView(imageNodeView(

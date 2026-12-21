@@ -8,7 +8,7 @@ extension WidgetNode: Codable {
         case vStack, hStack, zStack, spacer, text, badge, bulletList, dotMatrix, progressRing, scoreGrid, checklist, actionButton
         case icon, divider, progressBar, barChart, relativeDate, familyFilter, grid
         case image, qrCode, mapSnapshot, sparkline, gauge, activityRings, heatmap, stackedBar, deltaBadge, weekStrip, miniCalendar
-        case toggleButton, stepper, quickAddRow, statePicker, refreshButton
+        case component, when, toggleButton, stepper, quickAddRow, statePicker, refreshButton
     }
     private struct VStackPayload: Codable { var type: String?; var spacing: Double?; var alignment: String?; var surfaceColor: ColorToken?; var children: [WidgetNode]? }
     private struct HStackPayload: Codable { var type: String?; var spacing: Double?; var surfaceColor: ColorToken?; var children: [WidgetNode]? }
@@ -37,6 +37,8 @@ extension WidgetNode: Codable {
     private struct StackedBarPayload: Codable { var type: String?; var segments: [StackedBarSegmentSpec]; var height: Double?; var showLegend: Bool? }
     private struct DeltaBadgePayload: Codable { var type: String?; var valueBindKey: String; var suffix: String?; var positiveColor: ColorToken?; var negativeColor: ColorToken? }
     private struct CalendarStripPayload: Codable { var type: String?; var highlightedDaysBindKey: String?; var color: ColorToken? }
+    private struct ComponentPayload: Codable { var type: String?; var name: String }
+    private struct WhenPayload: Codable { var type: String?; var condition: WidgetExpression; var show: WidgetNode; var otherwise: WidgetNode? }
     private struct ToggleButtonPayload: Codable { var type: String?; var label: String; var stateKey: String; var onLabel: String?; var offLabel: String?; var onColor: ColorToken?; var offColor: ColorToken?; var icon: String? }
     private struct StepperPayload: Codable { var type: String?; var counterKey: String; var label: String?; var step: Double?; var minValue: Double?; var maxValue: Double?; var unitLabel: String?; var color: ColorToken? }
     private struct QuickAddRowPayload: Codable { var type: String?; var counterKey: String; var amounts: [Double]; var unitLabel: String?; var maxValue: Double?; var color: ColorToken? }
@@ -139,6 +141,12 @@ extension WidgetNode: Codable {
         case .miniCalendar:
             let p = try s.decode(CalendarStripPayload.self)
             self = .miniCalendar(highlightedDaysBindKey: p.highlightedDaysBindKey, color: p.color)
+        case .component:
+            let p = try s.decode(ComponentPayload.self)
+            self = .component(name: p.name)
+        case .when:
+            let p = try s.decode(WhenPayload.self)
+            self = .when(condition: p.condition, show: p.show, otherwise: p.otherwise)
         case .toggleButton:
             let p = try s.decode(ToggleButtonPayload.self)
             self = .toggleButton(label: p.label, stateKey: p.stateKey, onLabel: p.onLabel, offLabel: p.offLabel, onColor: p.onColor, offColor: p.offColor, icon: p.icon)
@@ -224,6 +232,10 @@ extension WidgetNode: Codable {
             try s.encode(CalendarStripPayload(type: "weekStrip", highlightedDaysBindKey: hk, color: cl))
         case .miniCalendar(let hk, let cl):
             try s.encode(CalendarStripPayload(type: "miniCalendar", highlightedDaysBindKey: hk, color: cl))
+        case .component(let name):
+            try s.encode(ComponentPayload(type: "component", name: name))
+        case .when(let condition, let show, let otherwise):
+            try s.encode(WhenPayload(type: "when", condition: condition, show: show, otherwise: otherwise))
         case .toggleButton(let lbl, let sk, let onL, let offL, let onC, let offC, let ic):
             try s.encode(ToggleButtonPayload(type: "toggleButton", label: lbl, stateKey: sk, onLabel: onL, offLabel: offL, onColor: onC, offColor: offC, icon: ic))
         case .stepper(let ck, let lbl, let st, let mn, let mx, let un, let cl):

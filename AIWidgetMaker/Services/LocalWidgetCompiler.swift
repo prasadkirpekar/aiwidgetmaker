@@ -175,14 +175,19 @@ public enum LocalWidgetCompiler {
     /// Appends `node` to the root vStack (wrapping the root if needed) unless a
     /// node matching `exists` is already present anywhere in the tree.
     private static func appendNode(_ node: WidgetNode, to spec: inout WidgetSpec, ifMissing exists: (WidgetNode) -> Bool) {
-        func contains(_ nodes: [WidgetNode]) -> Bool {
+        func contains(_ nodes: [WidgetNode], componentStack: Set<String> = []) -> Bool {
             for n in nodes {
                 if exists(n) { return true }
                 switch n {
                 case .vStack(_, _, _, let c), .hStack(_, _, let c), .zStack(_, _, let c), .grid(_, _, let c):
-                    if contains(c) { return true }
+                    if contains(c, componentStack: componentStack) { return true }
                 case .familyFilter(_, let child):
-                    if contains([child]) { return true }
+                    if contains([child], componentStack: componentStack) { return true }
+                case .when(_, let show, let otherwise):
+                    if contains([show] + (otherwise.map { [$0] } ?? []), componentStack: componentStack) { return true }
+                case .component(let name):
+                    if !componentStack.contains(name), let component = spec.components[name],
+                       contains([component], componentStack: componentStack.union([name])) { return true }
                 default:
                     break
                 }
@@ -204,7 +209,7 @@ public enum LocalWidgetCompiler {
     /// quick-add rows, progress rings) so quick-add tweaks increment the same
     /// value the widget already displays instead of a disconnected counter.
     private static func existingCounterKey(in spec: WidgetSpec) -> String? {
-        func search(_ node: WidgetNode) -> String? {
+        func search(_ node: WidgetNode, componentStack: Set<String>) -> String? {
             switch node {
             case .actionButton(_, _, _, let action):
                 if case .incrementCounter(let key, _, _, _, _) = action { return key }
@@ -214,10 +219,16 @@ public enum LocalWidgetCompiler {
             case .progressRing(let valueKey, _, _, _):
                 return valueKey
             case .vStack(_, _, _, let c), .hStack(_, _, let c), .zStack(_, _, let c), .grid(_, _, let c):
-                for child in c { if let found = search(child) { return found } }
+                for child in c { if let found = search(child, componentStack: componentStack) { return found } }
                 return nil
             case .familyFilter(_, let child):
-                return search(child)
+                return search(child, componentStack: componentStack)
+            case .when(_, let show, let otherwise):
+                if let found = search(show, componentStack: componentStack) { return found }
+                return otherwise.flatMap { search($0, componentStack: componentStack) }
+            case .component(let name):
+                guard !componentStack.contains(name), let component = spec.components[name] else { return nil }
+                return search(component, componentStack: componentStack.union([name]))
             case .scoreGrid(let left, let right):
                 if case .incrementCounter(let key, _, _, _, _) = left.action { return key }
                 if case .incrementCounter(let key, _, _, _, _) = right.action { return key }
@@ -226,7 +237,7 @@ public enum LocalWidgetCompiler {
                 return nil
             }
         }
-        return search(spec.rootNode)
+        return search(spec.rootNode, componentStack: [])
     }
 
     private static func matchedGalleryTemplate(for lower: String) -> SeedTemplates.GalleryTemplate? {

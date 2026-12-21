@@ -58,7 +58,43 @@ function childNodes(node: Record<string, unknown>): Record<string, unknown>[] {
   if (node.child && typeof node.child === "object" && !Array.isArray(node.child)) {
     out.push(node.child as Record<string, unknown>);
   }
+  if (node.show && typeof node.show === "object" && !Array.isArray(node.show)) {
+    out.push(node.show as Record<string, unknown>);
+  }
+  if (node.otherwise && typeof node.otherwise === "object" && !Array.isArray(node.otherwise)) {
+    out.push(node.otherwise as Record<string, unknown>);
+  }
   return out;
+}
+
+function expandComponents(
+  node: Record<string, unknown>,
+  components: Record<string, unknown>,
+  stack: string[] = [],
+  budget = { remaining: 160 }
+): Record<string, unknown> {
+  if (budget.remaining-- <= 0) return {};
+  if (node.type === "component") {
+    const name = typeof node.name === "string" ? node.name : "";
+    const definition = components[name];
+    if (!definition || typeof definition !== "object" || Array.isArray(definition) || stack.includes(name)) return {};
+    return expandComponents(definition as Record<string, unknown>, components, [...stack, name], budget);
+  }
+  const expanded: Record<string, unknown> = { ...node };
+  if (Array.isArray(node.children)) {
+    expanded.children = node.children.map((child) =>
+      child && typeof child === "object" && !Array.isArray(child)
+        ? expandComponents(child as Record<string, unknown>, components, stack, budget)
+        : child
+    );
+  }
+  for (const field of ["child", "show", "otherwise"]) {
+    const child = node[field];
+    if (child && typeof child === "object" && !Array.isArray(child)) {
+      expanded[field] = expandComponents(child as Record<string, unknown>, components, stack, budget);
+    }
+  }
+  return expanded;
 }
 
 function walk(node: Record<string, unknown>, fn: (n: Record<string, unknown>) => void): void {
@@ -102,8 +138,12 @@ export function checkDesignWarnings(
   spec: Record<string, unknown>,
   snapshot: Record<string, unknown>
 ): string[] {
-  const root = spec.rootNode as Record<string, unknown> | undefined;
-  if (!root || typeof root !== "object") return [];
+  const rawRoot = spec.rootNode as Record<string, unknown> | undefined;
+  if (!rawRoot || typeof rawRoot !== "object") return [];
+  const components = spec.components && typeof spec.components === "object" && !Array.isArray(spec.components)
+    ? spec.components as Record<string, unknown>
+    : {};
+  const root = expandComponents(rawRoot, components);
 
   const warnings: string[] = [];
   const family = String(spec.preferredFamily || "medium");

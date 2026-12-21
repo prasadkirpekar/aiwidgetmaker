@@ -152,15 +152,52 @@
     }
   }
 
-  function renderNode(node, depth){
+  function evaluateCondition(condition, depth, budget){
+    if (!condition || typeof condition !== "object" || Array.isArray(condition) || depth > 8 || budget.remaining <= 0) return false;
+    budget.remaining -= 1;
+    var snap = state.snap || {};
+    var op = condition.op;
+    var key = typeof condition.key === "string" ? condition.key : "";
+    if (op === "exists") {
+      return ["strings", "numbers", "stringArrays", "numberArrays", "timestamps", "checklists"].some(function(field){
+        return snap[field] && Object.prototype.hasOwnProperty.call(snap[field], key);
+      });
+    }
+    if (op === "stringEquals") return !!snap.strings && snap.strings[key] === condition.value;
+    if (op === "numberAtLeast") return !!snap.numbers && Number.isFinite(Number(snap.numbers[key])) && Number(snap.numbers[key]) >= condition.value;
+    if (op === "numberAtMost") return !!snap.numbers && Number.isFinite(Number(snap.numbers[key])) && Number(snap.numbers[key]) <= condition.value;
+    if (op === "allOf" || op === "anyOf") {
+      if (!Array.isArray(condition.conditions) || condition.conditions.length < 2 || condition.conditions.length > 6) return false;
+      var results = condition.conditions.map(function(child){ return evaluateCondition(child, depth + 1, budget); });
+      return op === "allOf" ? results.every(Boolean) : results.some(Boolean);
+    }
+    if (op === "not") return !evaluateCondition(condition.condition, depth + 1, budget);
+    return false;
+  }
+
+  function renderNode(node, depth, components, componentStack){
     if (!node || typeof node !== "object" || depth > 8) return document.createDocumentFragment();
     var t = node.type;
+
+    if (t === "component") {
+      var name = typeof node.name === "string" ? node.name : "";
+      var definition = components && components[name];
+      componentStack = componentStack || [];
+      if (!definition || componentStack.indexOf(name) !== -1 || componentStack.length >= 6) return document.createDocumentFragment();
+      return renderNode(definition, depth + 1, components, componentStack.concat(name));
+    }
+
+    if (t === "when") {
+      var expressionBudget = { remaining: 32 };
+      var branch = evaluateCondition(node.condition, 1, expressionBudget) ? node.show : node.otherwise;
+      return branch ? renderNode(branch, depth + 1, components, componentStack) : document.createDocumentFragment();
+    }
 
     if (t === "familyFilter") {
       if (Array.isArray(node.families) && node.families.length && node.families.indexOf(state.family) === -1) {
         return document.createDocumentFragment();
       }
-      return renderNode(node.child, depth + 1);
+      return renderNode(node.child, depth + 1, components, componentStack);
     }
 
     if (t === "vStack" || t === "hStack" || t === "zStack" || t === "grid") {
@@ -183,7 +220,7 @@
         box.style.padding = "7px 8px";
       }
       var kids = Array.isArray(node.children) ? node.children : (node.child ? [node.child] : []);
-      for (var i = 0; i < kids.length; i++) box.appendChild(renderNode(kids[i], depth + 1));
+      for (var i = 0; i < kids.length; i++) box.appendChild(renderNode(kids[i], depth + 1, components, componentStack));
       return box;
     }
 
@@ -624,7 +661,7 @@
     card.style.color = th.fg;
 
     if (spec.rootNode) {
-      card.appendChild(renderNode(spec.rootNode, 0));
+      card.appendChild(renderNode(spec.rootNode, 0, spec.components || {}, []));
     } else {
       card.appendChild(el("div", "wn-text wn-t-headline", state.payload.title || "Custom Widget"));
     }

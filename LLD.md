@@ -143,345 +143,49 @@ Current app navigation is in `AIWidgetMaker/Views/MainShellView.swift`. Screen f
 
 ## 4. Declarative `WidgetSpec` JSON Schema & Swift `Codable` AST
 
-Because of App Store Guideline 2.5.2, every widget created or edited by an LLM MUST conform to the `WidgetSpec` AST below. Both the Studio live preview and the WidgetKit extension render `WidgetSpec` + runtime `WidgetSnapshot` using `DeclarativeWidgetView`.
+Schema v2 is the only accepted widget format. The Studio preview and WidgetKit extension render the same typed `WidgetNode` tree using precompiled SwiftUI. Server generated and imported specs are checked against the matching TypeScript validator.
 
-### 4.1 Swift `Codable` Definitions (`SharedKit/Models/WidgetSpec.swift`)
+### 4.1 Composition and conditional layout
 
-```swift
-import Foundation
+`WidgetSpec` keeps the current appearance, data source, and action fields, and adds `components`: a map of reusable named `WidgetNode` fragments. A `component` node references a fragment by name. Components share the widget's `WidgetSnapshot`, so data bindings remain explicit and consistent throughout the tree.
 
-public struct WidgetSpec: Codable, Equatable, Sendable {
-    public var schemaVersion: Int                 // Always 1
-    public var id: String                         // UUID string
-    public var title: String                      // Max 32 chars
-    public var kind: WidgetKind                   // .meeting, .launch, .pickleball, .water, .github, .custom
-    public var surfaceTheme: WidgetSurfaceTheme   // .cobalt, .berry, .lime, .adaptive
-    public var typographyScale: TypographyScale   // .normal, .large
-    public var showProgress: Bool
-    public var refreshPolicy: WidgetRefreshPolicy
-    public var dataSourceBindings: [WidgetDataBinding]
-    public var allowedDomains: [String]           // Hostnames only, e.g. ["meet.google.com"]
-    public var confirmWriteActions: Bool          // Tap-again safeguard
-    public var allowRoundedLocation: Bool
-    public var pauseAfter7DaysInactive: Bool
-    public var rootNode: WidgetNode
-}
-
-public enum WidgetKind: String, Codable, Sendable {
-    case meeting, launch, pickleball, water, github, custom
-}
-
-public enum WidgetSurfaceTheme: String, Codable, Sendable {
-    case cobalt    // Background #1D4ED8 (Dark Surface #172554), Ink #FFFFFF
-    case berry     // Background #9F1239 (Dark Surface #4C0519), Ink #FFFFFF
-    case lime      // Background #D9F99D (Dark Surface #1A2E05 / #D9F99D), Ink #1A2E05
-    case adaptive  // System Surface (#FFFFFF / #1C1F26), Ink (#0F172A / #F8FAFC)
-}
-
-public enum TypographyScale: String, Codable, Sendable {
-    case normal, large
-}
-
-public enum RefreshMode: String, Codable, Sendable {
-    case local     // 0 credits, on-device / deterministic API only
-    case aiSummary // 1 credit in Credits mode (0 app fee in BYOK)
-}
-
-public enum RefreshCadence: String, Codable, Sendable {
-    case autoIOS   // "Auto (iOS)" -> OS-managed ~30-60 min
-    case hourly    // "Hourly"     -> 60 min policy
-    case manualTap // "Manual / Tap" -> .never unless tapped
-    case whenUnlocked // For HealthKit widgets
-}
-
-public struct WidgetRefreshPolicy: Codable, Equatable, Sendable {
-    public var mode: RefreshMode
-    public var cadence: RefreshCadence
-}
-
-public struct WidgetDataBinding: Codable, Equatable, Sendable {
-    public var sourceType: BindingSourceType      // .local, .eventKit, .healthKit, .openMeteo, .restToken, .remoteMCP
-    public var sourceId: String?                  // References DataSourceRecord.id or MCPRecord.id
-    public var mcpToolName: String?               // Only used when sourceType == .remoteMCP
-    public var readOnly: Bool                     // Must default true
-}
-
-public enum BindingSourceType: String, Codable, Sendable {
-    case local, eventKit, healthKit, openMeteo, restToken, remoteMCP
-}
-
-public indirect enum WidgetNode: Codable, Equatable, Sendable {
-    case vStack(spacing: Double?, alignment: String?, children: [WidgetNode])
-    case hStack(spacing: Double?, children: [WidgetNode])
-    case spacer
-    case text(content: String, style: TextStyleToken, maxLines: Int?, bindKey: String?)
-    case badge(label: String, tone: ToneToken, bindKey: String?)
-    case bulletList(bindKey: String, fallbackItems: [String])
-    case dotMatrix(totalDots: Int, completedBindKey: String, totalBindKey: String)
-    case progressRing(valueBindKey: String, goalBindKey: String, unitLabel: String)
-    case scoreGrid(left: ScoreTileSpec, right: ScoreTileSpec)
-    case checklist(itemsBindKey: String)
-    case actionButton(label: String, style: ButtonTone, action: WidgetAction)
-}
-
-public enum TextStyleToken: String, Codable, Sendable {
-    case caption       // 11pt (strict floor >= 11pt)
-    case kicker        // 12pt semibold
-    case body          // 13pt regular
-    case headline      // 20pt bold
-    case metric        // 30pt heavy tabularNums
-}
-
-public enum ToneToken: String, Codable, Sendable {
-    case neutral, accent, green, amber, red, whitePill
-}
-
-public enum ButtonTone: String, Codable, Sendable {
-    case whitePill, primary, subtle, undoPill
-}
-
-public struct ScoreTileSpec: Codable, Equatable, Sendable {
-    public var label: String
-    public var bindKey: String
-    public var action: WidgetAction
-}
-
-public enum WidgetAction: Codable, Equatable, Sendable {
-    case incrementCounter(counterKey: String, step: Int, maxValue: Int?, wrapToZero: Bool)
-    case undoCounter(historyKey: String)
-    case toggleChecklistItem(itemsKey: String, itemIndex: Int)
-    case openURL(urlTemplate: String, domainHost: String) // Opens via app 1-hop bounce
-    case openAskAI(widgetId: String)
-    case confirmableWrite(actionId: String, mcpToolName: String, requiresTapAgain: Bool)
-}
-```
-
-External and stored widget JSON is normalized through `WidgetSpecMigrator` before decoding. Legacy specs that omit `schemaVersion` are promoted to version 1; an explicit unsupported version is rejected until a migration for it exists.
-
-### 4.2 Strict `WidgetSpecValidator` Rules
-
-Run `WidgetSpecValidator.validate(_ spec: WidgetSpec) throws -> WidgetSpec` on **every** LLM response and **every** imported template before saving:
-1. **Schema Version:** `schemaVersion == 1` (else throw `ValidationError.unsupportedSchema`).
-2. **Depth & Size Caps:** Max AST tree depth = `6`; max total nodes = `40`.
-3. **Typography Floor:** No text element may use a font size `< 11pt`. Enforce `.caption >= 11pt`.
-4. **Domain Allowlist:** Any `openURL(urlTemplate, domainHost)` must have `https://` scheme (no `javascript:`, `file:`, or raw IP HTTP links unless local LAN explicitly allowed) and `domainHost` MUST be listed in `spec.allowedDomains`.
-5. **Write Safeguard:** If `spec.confirmWriteActions == true`, any `.confirmableWrite` must have `requiresTapAgain == true`. Mutating MCP tools are blocked if the bound `MCPRecord.readOnly == true`.
-6. **HealthKit Cadence Enforcement:** If any `dataSourceBindings` uses `.healthKit`, force `refreshPolicy.cadence = .whenUnlocked` and `refreshPolicy.mode = .local`.
-7. **Deterministic Repair:** If the LLM returns malformed JSON or violates a constraint, run **1 automatic LLM repair prompt** passing the exact error message before surfacing an inline error to the user.
-
-### 4.3 Complete Verbatim JSON Fixtures (4 Canonical Widgets)
-
-#### Fixture A — `Meeting Prep` (`#1D4ED8` Cobalt)
+A `when` node selects a `show` or optional `otherwise` subtree using a bounded `WidgetExpression` AST. Expressions can check snapshot key presence, compare strings, compare numbers to a threshold, and combine conditions with `allOf`, `anyOf`, or `not`. They cannot execute code or access services.
 
 ```json
 {
-  "schemaVersion": 1,
-  "id": "w-meeting",
-  "title": "Meeting Prep",
-  "kind": "meeting",
-  "surfaceTheme": "cobalt",
-  "typographyScale": "normal",
-  "showProgress": true,
-  "refreshPolicy": { "mode": "aiSummary", "cadence": "autoIOS" },
-  "dataSourceBindings": [{ "sourceType": "eventKit", "sourceId": "ns-cal", "readOnly": true }],
-  "allowedDomains": ["meet.google.com"],
-  "confirmWriteActions": true,
-  "allowRoundedLocation": false,
-  "pauseAfter7DaysInactive": true,
-  "rootNode": {
-    "vStack": {
-      "spacing": 6,
-      "alignment": "leading",
-      "children": [
-        {
-          "hStack": {
-            "spacing": 8,
-            "children": [
-              { "text": { "content": "In 24m", "style": "kicker", "bindKey": "inMinutes" } },
-              { "spacer": {} },
-              {
-                "actionButton": {
-                  "label": "Join",
-                  "style": "whitePill",
-                  "action": { "openURL": { "urlTemplate": "https://meet.google.com/cedar-room", "domainHost": "meet.google.com" } }
-                }
-              }
-            ]
-          }
-        },
-        { "text": { "content": "Budget review", "style": "headline", "maxLines": 1, "bindKey": "meetingTitle" } },
-        { "bulletList": { "bindKey": "bullets", "fallbackItems": ["Bring Q1 numbers", "Decide team offsite", "Cedar + video"] } },
-        { "text": { "content": "EventKit + AI · 1 cr/refresh", "style": "caption", "bindKey": "footerMeta" } }
-      ]
-    }
-  }
-}
-```
-
-#### Fixture B — `Launch Countdown` (`#9F1239` Berry)
-
-```json
-{
-  "schemaVersion": 1,
-  "id": "w-launch",
-  "title": "Launch Countdown",
-  "kind": "launch",
-  "surfaceTheme": "berry",
-  "typographyScale": "normal",
-  "showProgress": true,
-  "refreshPolicy": { "mode": "local", "cadence": "manualTap" },
-  "dataSourceBindings": [{ "sourceType": "local", "readOnly": true }],
-  "allowedDomains": [],
-  "confirmWriteActions": true,
-  "allowRoundedLocation": false,
-  "pauseAfter7DaysInactive": false,
-  "rootNode": {
-    "vStack": {
-      "spacing": 8,
-      "alignment": "leading",
-      "children": [
-        {
-          "hStack": {
-            "spacing": 8,
-            "children": [
-              { "text": { "content": "Thu, Jan 14", "style": "kicker", "bindKey": "dateLabel" } },
-              { "spacer": {} },
-              { "text": { "content": "2 tasks left", "style": "kicker", "bindKey": "tasksRemainingLabel" } }
-            ]
-          }
-        },
-        { "text": { "content": "Launch in 31 days", "style": "headline", "maxLines": 1, "bindKey": "headline" } },
-        { "dotMatrix": { "totalDots": 10, "completedBindKey": "completedCount", "totalBindKey": "totalCount" } },
-        { "checklist": { "itemsBindKey": "tasks" } }
-      ]
-    }
-  }
-}
-```
-
-#### Fixture C — `Pickleball Scoreboard` (`#D9F99D` Lime + `#1A2E05` Ink)
-
-```json
-{
-  "schemaVersion": 1,
-  "id": "w-pickleball",
-  "title": "Pickleball Scoreboard",
-  "kind": "pickleball",
-  "surfaceTheme": "lime",
-  "typographyScale": "normal",
-  "showProgress": true,
-  "refreshPolicy": { "mode": "local", "cadence": "manualTap" },
-  "dataSourceBindings": [{ "sourceType": "local", "readOnly": true }],
-  "allowedDomains": [],
-  "confirmWriteActions": true,
-  "allowRoundedLocation": false,
-  "pauseAfter7DaysInactive": false,
-  "rootNode": {
-    "vStack": {
-      "spacing": 8,
-      "alignment": "leading",
-      "children": [
-        {
-          "hStack": {
-            "spacing": 8,
-            "children": [
-              { "text": { "content": "Pickleball · 67% won", "style": "kicker", "bindKey": "winPctLabel" } },
-              { "spacer": {} },
-              {
-                "actionButton": {
-                  "label": "Undo",
-                  "style": "undoPill",
-                  "action": { "undoCounter": { "historyKey": "scoreHistory" } }
-                }
-              }
-            ]
-          }
-        },
-        {
-          "scoreGrid": {
-            "left": {
-              "label": "Wins",
-              "bindKey": "wins",
-              "action": { "incrementCounter": { "counterKey": "wins", "step": 1, "maxValue": 99, "wrapToZero": false } }
-            },
-            "right": {
-              "label": "Losses",
-              "bindKey": "losses",
-              "action": { "incrementCounter": { "counterKey": "losses", "step": 1, "maxValue": 99, "wrapToZero": false } }
-            }
-          }
-        }
-      ]
-    }
-  }
-}
-```
-
-#### Fixture D — `Water Tracker` (Adaptive Surface)
-
-```json
-{
-  "schemaVersion": 1,
-  "id": "w-water",
-  "title": "Water Tracker",
+  "schemaVersion": 2,
+  "id": "w-water-status",
+  "title": "Water Status",
   "kind": "water",
-  "surfaceTheme": "adaptive",
-  "typographyScale": "normal",
-  "showProgress": true,
-  "refreshPolicy": { "mode": "local", "cadence": "manualTap" },
-  "dataSourceBindings": [{ "sourceType": "local", "readOnly": true }],
-  "allowedDomains": [],
-  "confirmWriteActions": true,
-  "allowRoundedLocation": false,
-  "pauseAfter7DaysInactive": false,
-  "rootNode": {
-    "vStack": {
-      "spacing": 8,
-      "alignment": "leading",
-      "children": [
-        {
-          "hStack": {
-            "spacing": 8,
-            "children": [
-              { "text": { "content": "Water Tracker", "style": "kicker" } },
-              { "spacer": {} },
-              { "badge": { "label": "Local · 0 cr", "tone": "green" } }
-            ]
-          }
-        },
-        {
-          "hStack": {
-            "spacing": 12,
-            "children": [
-              { "progressRing": { "valueBindKey": "cups", "goalBindKey": "goal", "unitLabel": "cups" } },
-              {
-                "vStack": {
-                  "spacing": 2,
-                  "alignment": "leading",
-                  "children": [
-                    { "text": { "content": "6 of 8 cups", "style": "headline", "bindKey": "cupsLabel" } },
-                    { "text": { "content": "2 cups to goal", "style": "body", "bindKey": "goalSubtitle" } }
-                  ]
-                }
-              },
-              { "spacer": {} },
-              {
-                "actionButton": {
-                  "label": "+1",
-                  "style": "primary",
-                  "action": { "incrementCounter": { "counterKey": "cups", "step": 1, "maxValue": 12, "wrapToZero": true } }
-                }
-              }
-            ]
-          }
-        }
-      ]
+  "surfaceTheme": "cobalt",
+  "components": {
+    "goalStatus": {
+      "type": "when",
+      "condition": { "op": "numberAtLeast", "key": "cups", "value": 8 },
+      "show": { "type": "badge", "label": "Goal reached", "color": "mint" },
+      "otherwise": { "type": "badge", "label": "In progress", "color": "amber" }
     }
+  },
+  "rootNode": {
+    "type": "vStack",
+    "children": [
+      { "type": "component", "name": "goalStatus" },
+      { "type": "text", "content": "{cups} cups", "style": "metric" }
+    ]
   }
 }
 ```
 
----
+### 4.2 Validation limits
+
+`WidgetSpecMigrator` requires `schemaVersion: 2`; v1 and versionless specs fail closed. `WidgetSpecValidator` resolves component references for validation and enforces:
+
+1. At most 16 components, names matching `[A-Za-z][A-Za-z0-9_-]{0,39}`, and no missing references or cycles.
+2. Expanded layout depth at most 6 and at most 40 nodes. Each stored component is also checked, including unused definitions.
+3. Conditions have at most 32 expression nodes and depth 8. `allOf` and `anyOf` accept 2–6 children; keys and literal values have fixed length limits.
+4. Existing text, image, URL allowlist, App Intent action, data-source, and refresh-policy checks still apply to nodes inside components and either conditional branch.
+
+The source of truth is `SharedKit/Sources/SharedKit/Models/WidgetSpec.swift`, `WidgetNode+Codable.swift`, `WidgetExpression.swift`, and `Validation/WidgetSpecValidator.swift`. `BackendProxy/src/validate.ts` mirrors the safety limits; `BackendProxy/src/prompts.ts` and `AIWidgetMaker/Services/AIServiceProtocol.swift` describe the schema to generators. Canonical app fixtures are in `SharedKit/Sources/SharedKit/Models/SeedTemplates.swift`.
 
 ## 5. Data Layer — SwiftData, App Group JSON Snapshots & Keychain
 

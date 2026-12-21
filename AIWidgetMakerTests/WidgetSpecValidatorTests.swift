@@ -97,6 +97,7 @@ final class WidgetSpecValidatorTests: XCTestCase {
         let json = """
         {
           "spec": {
+            "schemaVersion": 2,
             "title": "Coffee Log",
             "surfaceTheme": "amber",
             "accessorySummary": { "title": "{cups}/{goal} cups", "sfSymbol": "cup.and.saucer.fill" },
@@ -130,13 +131,13 @@ final class WidgetSpecValidatorTests: XCTestCase {
     }
 
     func testSchemaNodesValidateAndRoundTrip() throws {
-        var nonV1 = SeedTemplates.canonical[0]
-        nonV1.schemaVersion = 2
-        XCTAssertThrowsError(try WidgetSpecValidator.validate(nonV1))
+        var unsupportedVersion = SeedTemplates.canonical[0]
+        unsupportedVersion.schemaVersion = 3
+        XCTAssertThrowsError(try WidgetSpecValidator.validate(unsupportedVersion))
 
         let spec = WidgetSpec(
-            schemaVersion: 1,
-            id: "w-v1-test",
+            schemaVersion: 2,
+            id: "w-v2-test",
             title: "Multi-Color Dashboard",
             kind: .custom,
             surfaceTheme: .obsidian,
@@ -171,7 +172,7 @@ final class WidgetSpecValidatorTests: XCTestCase {
         let json = """
         {
           "spec": {
-            "schemaVersion": 1,
+            "schemaVersion": 2,
             "id": "w-all-new-nodes",
             "title": "All Compliant Nodes",
             "kind": "custom",

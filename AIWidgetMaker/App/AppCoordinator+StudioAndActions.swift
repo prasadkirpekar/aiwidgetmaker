@@ -147,7 +147,7 @@ extension AppCoordinator {
         let refreshed = await WidgetDataRefresher().refresh(spec: w.spec, snapshot: w.snapshot, isWidgetExtension: false, sources: sourcesSnapshot)
         if refreshed.snapshot != w.snapshot {
             applySnapshot(refreshed.snapshot, toWidgetId: w.id)
-        } else if WidgetDataRefresher.hasMediaNodes(w.spec.rootNode) {
+        } else if WidgetDataRefresher.hasMediaNodes(in: w.spec) {
             reloadWidgets()
         }
     }
@@ -155,7 +155,7 @@ extension AppCoordinator {
     @MainActor
     public func refreshAllBoundWidgets() async {
         let targets = widgets.filter { w in
-            w.spec.dataSourceBindings.contains { $0.sourceType != .local } || WidgetDataRefresher.hasMediaNodes(w.spec.rootNode)
+            w.spec.dataSourceBindings.contains { $0.sourceType != .local } || WidgetDataRefresher.hasMediaNodes(in: w.spec)
         }
         for w in targets {
             await refreshWidgetLiveData(w.id)
@@ -250,7 +250,7 @@ extension AppCoordinator {
                 studioMessages = []
                 persistWidget(w); persistChats(widgetId: spec.id)
             }
-            if spec.dataSourceBindings.contains(where: { $0.sourceType != .local }) || WidgetDataRefresher.hasMediaNodes(spec.rootNode) {
+            if spec.dataSourceBindings.contains(where: { $0.sourceType != .local }) || WidgetDataRefresher.hasMediaNodes(in: spec) {
                 generatingDetail = "Loading live data…"
                 await refreshWidgetLiveData(targetWidgetId)
             }

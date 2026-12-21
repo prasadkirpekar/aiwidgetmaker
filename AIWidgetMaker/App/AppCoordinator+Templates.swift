@@ -36,7 +36,7 @@ extension AppCoordinator {
             let w = StudioWidget(spec: spec, snapshot: snap, detectedOnHomeScreen: false)
             widgets.insert(w, at: 0)
             persistWidget(w)
-            if WidgetDataRefresher.hasMediaNodes(spec.rootNode) {
+            if WidgetDataRefresher.hasMediaNodes(in: spec) {
                 Task { await self.refreshWidgetLiveData(newId) }
             }
             if customize {
