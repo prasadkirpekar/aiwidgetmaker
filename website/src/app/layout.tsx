@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Script from "next/script";
 import { Geist, Geist_Mono } from "next/font/google";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
@@ -17,33 +18,43 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   metadataBase: new URL("https://aiwidgetmaker.app"),
   title: {
-    default: "AI Widget Maker — Describe it. Tap it on your Home Screen.",
+    default: "AI Widget Maker — Create Custom Interactive Widgets with AI",
     template: "%s | AI Widget Maker",
   },
   description:
-    "Describe any iOS Home Screen or Lock Screen widget in plain English. Native SwiftUI & WidgetKit rendering, interactive AppIntents, offline Template Gallery, and BYOK (Anthropic, Gemini, OpenAI) — free forever, zero subscriptions.",
+    "Describe a widget in a sentence to create custom interactive iPhone widgets with AI. 142 live templates, ChatGPT & Claude import, zero subscriptions.",
   alternates: {
     canonical: "/",
   },
   openGraph: {
-    title: "AI Widget Maker — Describe it. Tap it on your Home Screen.",
+    title: "AI Widget Maker — Create Custom Interactive Widgets with AI",
     description:
-      "Native iOS 17+ widget studio. Design interactive Home Screen and Lock Screen widgets on-device or with your own Anthropic, Gemini, or OpenAI key. Free forever, zero subscriptions.",
-    url: "https://aiwidgetmaker.app",
+      "Describe a widget in a sentence to create custom interactive iPhone widgets with AI — in any language. 142 live templates, zero subscriptions.",
+    url: "https://aiwidgetmaker.app/",
     siteName: "AI Widget Maker",
     type: "website",
     images: [
       {
-        url: "/images/app-icon.png",
-        width: 1024,
-        height: 1024,
-        alt: "AI Widget Maker app icon",
+        url: "/images/og-cover.png",
+        width: 1200,
+        height: 630,
+        alt: "AI Widget Maker — Create custom interactive iPhone widgets with AI",
       },
     ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "AI Widget Maker — Create Custom Interactive Widgets with AI",
+    description:
+      "Describe a widget in a sentence to create custom interactive iPhone widgets with AI — in any language. 142 live templates, zero subscriptions.",
+    images: ["/images/og-cover.png"],
   },
   icons: {
     icon: "/favicon.ico",
     apple: "/images/icon-180.png",
+  },
+  itunes: {
+    appId: "6847517404",
   },
 };
 
@@ -63,6 +74,9 @@ export default function RootLayout({
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+        <Script id="ms-clarity" strategy="afterInteractive">
+          {`(function(c,l,a,r,i,t,y){c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);})(window, document, "clarity", "script", "zwxhkdhr9n");`}
+        </Script>
       </head>
       <body className="flex min-h-full flex-col bg-background text-foreground">
         <Navbar />

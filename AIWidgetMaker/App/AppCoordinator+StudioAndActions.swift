@@ -334,22 +334,27 @@ extension AppCoordinator {
         path = []
     }
 
-    public func finishOnboarding(vibePrompt: String?) {
+    public func finishOnboarding(vibePrompt: String?, openTemplates: Bool = false) {
         // Starter credits are granted exactly once in init via
         // CreditLedgerLogic.ensureStarterGrant (persisted flag). Replaying
         // onboarding must not re-grant credits or reset the AI mode — doing
         // so let users farm a free balance back to 50cr at will.
         onboarded = true
-        activeView = .studio
         path = []
         if let pendingId = pendingImportId {
             pendingImportId = nil
+            activeView = .studio
             newBlankStudio(prefill: "")
             Task { @MainActor in
                 await self.importSharedWidget(id: pendingId)
             }
             return
         }
+        if openTemplates {
+            activeView = .gallery
+            return
+        }
+        activeView = .studio
         newBlankStudio(prefill: vibePrompt ?? "")
     }
 

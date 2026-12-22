@@ -143,7 +143,7 @@ Current app navigation is in `AIWidgetMaker/Views/MainShellView.swift`. Screen f
 
 ## 4. Declarative `WidgetSpec` JSON Schema & Swift `Codable` AST
 
-Schema v2 is the only accepted widget format. The Studio preview and WidgetKit extension render the same typed `WidgetNode` tree using precompiled SwiftUI. Server generated and imported specs are checked against the matching TypeScript validator.
+Schema v1 is the only accepted widget format. The Studio preview and WidgetKit extension render the same typed `WidgetNode` tree using precompiled SwiftUI. Server generated and imported specs are checked against the matching TypeScript validator.
 
 ### 4.1 Composition and conditional layout
 
@@ -153,7 +153,7 @@ A `when` node selects a `show` or optional `otherwise` subtree using a bounded `
 
 ```json
 {
-  "schemaVersion": 2,
+  "schemaVersion": 1,
   "id": "w-water-status",
   "title": "Water Status",
   "kind": "water",
@@ -178,7 +178,7 @@ A `when` node selects a `show` or optional `otherwise` subtree using a bounded `
 
 ### 4.2 Validation limits
 
-`WidgetSpecMigrator` requires `schemaVersion: 2`; v1 and versionless specs fail closed. `WidgetSpecValidator` resolves component references for validation and enforces:
+`WidgetSpecMigrator` requires `schemaVersion: 1`; other or versionless specs fail closed. `WidgetSpecValidator` resolves component references for validation and enforces:
 
 1. At most 16 components, names matching `[A-Za-z][A-Za-z0-9_-]{0,39}`, and no missing references or cycles.
 2. Expanded layout depth at most 6 and at most 40 nodes. Each stored component is also checked, including unused definitions.

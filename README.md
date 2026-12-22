@@ -21,7 +21,7 @@ open AIWidgetMaker.xcodeproj # run scheme "AIWidgetMaker" on an iOS 17+ simulato
 
 | Area | Implementation |
 |---|---|
-| Widget definition and validation | Schema v2 in `SharedKit/Sources/SharedKit/Models/WidgetSpec.swift`, `WidgetNode+Codable.swift`, and `Validation/WidgetSpecValidator.swift` defines a typed widget tree, reusable named components, and bounded snapshot conditions. Unknown versions, component cycles, unsafe expressions, and oversized expanded layouts are rejected. |
+| Widget definition and validation | Schema v1 in `SharedKit/Sources/SharedKit/Models/WidgetSpec.swift`, `WidgetNode+Codable.swift`, and `Validation/WidgetSpecValidator.swift` defines a typed widget tree, reusable named components, and bounded snapshot conditions. Unknown versions, component cycles, unsafe expressions, and oversized expanded layouts are rejected. |
 | Shared widget rendering | `SharedKit/Sources/SharedKit/Rendering/` renders the same `WidgetSpec` in the app and WidgetKit extension. |
 | App state and persistence | SwiftData stores app records; `SharedKit/Sources/SharedKit/Storage/AppGroupStore.swift` shares widget specs, snapshots, and picker index with the extension. Secrets are stored in Keychain. |
 | App navigation and flows | `AIWidgetMaker/Views/` contains the four tab roots, onboarding, studio, widget board, gallery, settings, and sheets. `AIWidgetMaker/App/AppCoordinator*.swift` coordinates app state and actions. |

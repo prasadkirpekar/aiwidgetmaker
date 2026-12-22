@@ -13,11 +13,19 @@ export function PrimaryPill({
   children: ReactNode;
   className?: string;
 }) {
+  const hasCustomBg = /\bbg-/.test(className);
+  const hasCustomText = /\btext-(?!xs|sm|base|lg|xl|2xl|left|center|right)/.test(className);
+  const defaults = `${hasCustomBg ? "" : "bg-accent hover:bg-accent-hover"} ${hasCustomText ? "" : "text-white"}`;
+  const cls = `inline-flex min-h-[52px] items-center justify-center gap-2 rounded-full px-7 text-base font-semibold shadow-md transition ${defaults} ${className}`;
+  if (href.startsWith("https://") || href.startsWith("http://")) {
+    return (
+      <a href={href} target="_blank" rel="noopener noreferrer" className={cls}>
+        {children}
+      </a>
+    );
+  }
   return (
-    <Link
-      href={href}
-      className={`inline-flex min-h-[52px] items-center justify-center gap-2 rounded-full bg-accent px-7 text-base font-semibold text-white shadow-md transition hover:bg-accent-hover ${className}`}
-    >
+    <Link href={href} className={cls}>
       {children}
     </Link>
   );
@@ -140,5 +148,41 @@ export function PageTitle({
       </h1>
       {sub && <p className="mt-5 max-w-xl text-base leading-relaxed text-muted sm:text-lg">{sub}</p>}
     </>
+  );
+}
+
+/** Unified closing call-to-action band used consistently across pages. */
+export function ClosingCTA({
+  title = "Ready to build your widget?",
+  sub = "Free to download · iPhone & iPad · Zero subscriptions.",
+  primaryHref = "https://apps.apple.com/app/ai-widget-maker/id6847517404",
+  primaryLabel = "Download on the App Store",
+  secondaryHref,
+  secondaryLabel,
+}: {
+  title?: string;
+  sub?: string;
+  primaryHref?: string;
+  primaryLabel?: string;
+  secondaryHref?: string;
+  secondaryLabel?: string;
+}) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-6 rounded-[28px] bg-brandlime p-8 text-limeink sm:p-10">
+      <div>
+        <h2 className="text-2xl font-black tracking-[-0.02em] sm:text-3xl">{title}</h2>
+        <p className="mt-1 text-sm text-limeink/80 sm:text-[15px]">{sub}</p>
+      </div>
+      <div className="flex flex-wrap gap-3">
+        <PrimaryPill href={primaryHref} className="bg-ink hover:bg-black">
+          {primaryLabel}
+        </PrimaryPill>
+        {secondaryHref && secondaryLabel && (
+          <PrimaryPill href={secondaryHref} className="bg-white text-limeink hover:bg-white/90">
+            {secondaryLabel}
+          </PrimaryPill>
+        )}
+      </div>
+    </div>
   );
 }

@@ -2,12 +2,51 @@ import SwiftUI
 import SharedKit
 import UIKit
 
-// LLD §9.2D — My Widgets board (card grid, filters, Ask | Edit).
+// My Widgets board — matches Template Gallery's label-free fluid Home Screen Bento scrolling.
 struct MyWidgetsBoardView: View {
     @Environment(AppCoordinator.self) private var coordinator
+    @Environment(\.colorScheme) private var colorScheme
     @State private var showImportSheet = false
     @State private var importText = ""
     @State private var importError: String?
+    @State private var renamingWidget: StudioWidget?
+    @State private var renameDraft = ""
+
+    private enum BentoRow: Identifiable {
+        case pair(StudioWidget, StudioWidget)
+        case full(StudioWidget, WidgetFamilySize)
+
+        var id: String {
+            switch self {
+            case .pair(let a, let b): return "pair-\(a.id)-\(b.id)"
+            case .full(let a, let fam): return "full-\(a.id)-\(fam.rawValue)"
+            }
+        }
+    }
+
+    /// Alternating iOS Home Screen rhythm: 1 full-width (M/L) -> 1 small pair (S+S) -> repeat.
+    private func bentoRows(from items: [StudioWidget]) -> [BentoRow] {
+        var smalls = items.filter { ($0.spec.preferredFamily ?? .medium) == .small }
+        var wides = items.filter { ($0.spec.preferredFamily ?? .medium) != .small }
+        var rows: [BentoRow] = []
+
+        while !wides.isEmpty || !smalls.isEmpty {
+            if !wides.isEmpty {
+                let wide = wides.removeFirst()
+                let fam: WidgetFamilySize = (wide.spec.preferredFamily ?? .medium) == .large ? .large : .medium
+                rows.append(.full(wide, fam))
+            }
+            if smalls.count >= 2 {
+                let left = smalls.removeFirst()
+                let right = smalls.removeFirst()
+                rows.append(.pair(left, right))
+            } else if wides.isEmpty, let lone = smalls.first {
+                smalls.removeFirst()
+                rows.append(.full(lone, .medium))
+            }
+        }
+        return rows
+    }
 
     private var filters: [(String, String)] {
         [("all", "All (\(coordinator.widgets.count))"),
@@ -47,14 +86,20 @@ struct MyWidgetsBoardView: View {
                             Button("Show All Widgets") { coordinator.widgetsFilter = "all" }.buttonStyle(SecondaryButtonStyle())
                         }.frame(maxWidth: .infinity).padding(24).groupedCard()
                     } else {
-                        LazyVStack(spacing: 16) {
-                            ForEach(filtered) { w in
-                                let family = w.spec.preferredFamily ?? .medium
-                                WidgetCardView(widget: w, size: family, constrainToWidgetFrame: true) {
-                                    coordinator.openWidgetInStudio(w.id)
+                        LazyVStack(spacing: 14) {
+                            ForEach(bentoRows(from: filtered)) { row in
+                                switch row {
+                                case .pair(let left, let right):
+                                    HStack(spacing: 12) {
+                                        bentoTile(left, family: .small)
+                                        bentoTile(right, family: .small)
+                                    }
+                                case .full(let w, let family):
+                                    bentoTile(w, family: family)
                                 }
                             }
                         }
+                        .padding(.top, 2)
                     }
                     Color.clear.frame(height: 1).id("scroll-bottom")
                 }
@@ -95,6 +140,27 @@ struct MyWidgetsBoardView: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Create New Widget")
+            }
+        }
+        .alert("Rename Widget", isPresented: Binding(
+            get: { renamingWidget != nil },
+            set: { if !$0 { renamingWidget = nil } }
+        )) {
+            TextField("Widget name", text: $renameDraft)
+            Button("Save") {
+                if let w = renamingWidget {
+                    let trimmed = renameDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+                    if !trimmed.isEmpty {
+                        var s = w.spec
+                        s.title = String(trimmed.prefix(32))
+                        coordinator.updateSpec(s, widgetId: w.id)
+                        coordinator.toastMessage("Widget renamed")
+                    }
+                }
+                renamingWidget = nil
+            }
+            Button("Cancel", role: .cancel) {
+                renamingWidget = nil
             }
         }
         .sheet(isPresented: $showImportSheet) {
@@ -146,6 +212,48 @@ struct MyWidgetsBoardView: View {
         }
     }
 
+    @ViewBuilder
+    private func bentoTile(_ w: StudioWidget, family: WidgetFamilySize) -> some View {
+        Button {
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            coordinator.openWidgetInStudio(w.id)
+        } label: {
+            ScaledWidgetPreview(
+                spec: w.spec,
+                snapshot: w.snapshot,
+                family: family,
+                cornerRadius: 22
+            )
+            .allowsHitTesting(false)
+            .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.35 : 0.08), radius: 10, x: 0, y: 4)
+            .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        }
+        .buttonStyle(MyWidgetsBentoPressStyle())
+        .contextMenu {
+            Button {
+                renameDraft = w.title
+                renamingWidget = w
+            } label: {
+                Label("Rename", systemImage: "pencil")
+            }
+            Button { coordinator.activeSheet = .addToHome(widgetId: w.id) } label: {
+                Label("Add to Home Screen", systemImage: "plus.square.on.square")
+            }
+            Button { coordinator.duplicateWidget(w.id) } label: {
+                Label("Duplicate", systemImage: "doc.on.doc")
+            }
+            Button { coordinator.copyWidgetForExternalAI(w.id) } label: {
+                Label("Edit with ChatGPT / Claude", systemImage: "sparkles")
+            }
+            Divider()
+            Button(role: .destructive) { coordinator.deleteWidget(w.id) } label: {
+                Label("Delete Widget", systemImage: "trash")
+            }
+        }
+        .accessibilityLabel(w.title)
+        .accessibilityHint("Open in Studio to edit")
+    }
+
     private var emptyState: some View {
         VStack(spacing: 12) {
             Text("No Widgets Yet").font(.system(size: 19, weight: .bold))
@@ -178,6 +286,14 @@ struct MyWidgetsBoardView: View {
             .padding(.horizontal, 14).frame(minHeight: 56)
         }
         .buttonStyle(.plain)
+    }
+}
+
+private struct MyWidgetsBentoPressStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.975 : 1.0)
+            .animation(.spring(response: 0.22, dampingFraction: 0.72), value: configuration.isPressed)
     }
 }
 

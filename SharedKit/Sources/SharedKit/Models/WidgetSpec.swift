@@ -101,6 +101,12 @@ public struct WidgetSpec: Codable, Equatable, Sendable {
     public var backgroundPattern: BackgroundPatternToken?
     public var preferredFamily: WidgetFamilySize?
     public var accessorySummary: AccessorySummarySpec?
+    /// Safe derived snapshot expressions evaluated at render time (never persisted over raw state).
+    public var computed: [String: WidgetComputedExpression]?
+    /// Optional designer-tuned layout shell; omit or use `.custom` to render `rootNode` directly.
+    public var layout: WidgetLayoutShell?
+    /// Named content slots used when `layout` is one of the designer shells.
+    public var slots: WidgetLayoutSlots?
     /// Reusable, named layout fragments. Component bodies share the widget snapshot.
     public var components: [String: WidgetNode]
     public var rootNode: WidgetNode
@@ -112,7 +118,7 @@ public struct WidgetSpec: Codable, Equatable, Sendable {
         case backgroundGradientTo, accentColor, fontDesign
         case customBgHex, customBgEndHex, customInkHex
         case gradientDirection, borderStyle, backgroundPattern, preferredFamily
-        case accessorySummary, components, rootNode
+        case accessorySummary, computed, layout, slots, components, rootNode
     }
 
     public init(schemaVersion: Int = WidgetSpecMigrator.currentVersion, id: String, title: String, kind: WidgetKind,
@@ -132,6 +138,9 @@ public struct WidgetSpec: Codable, Equatable, Sendable {
                 backgroundPattern: BackgroundPatternToken? = nil,
                 preferredFamily: WidgetFamilySize? = nil,
                 accessorySummary: AccessorySummarySpec? = nil,
+                computed: [String: WidgetComputedExpression]? = nil,
+                layout: WidgetLayoutShell? = nil,
+                slots: WidgetLayoutSlots? = nil,
                 components: [String: WidgetNode] = [:],
                 rootNode: WidgetNode) {
         self.schemaVersion = schemaVersion
@@ -158,6 +167,9 @@ public struct WidgetSpec: Codable, Equatable, Sendable {
         self.backgroundPattern = backgroundPattern
         self.preferredFamily = preferredFamily
         self.accessorySummary = accessorySummary
+        self.computed = computed
+        self.layout = layout
+        self.slots = slots
         self.components = components
         self.rootNode = rootNode
     }
@@ -190,8 +202,21 @@ public struct WidgetSpec: Codable, Equatable, Sendable {
         backgroundPattern = try c.decodeIfPresent(BackgroundPatternToken.self, forKey: .backgroundPattern)
         preferredFamily = try c.decodeIfPresent(WidgetFamilySize.self, forKey: .preferredFamily)
         accessorySummary = try c.decodeIfPresent(AccessorySummarySpec.self, forKey: .accessorySummary)
+        computed = try c.decodeIfPresent([String: WidgetComputedExpression].self, forKey: .computed)
+        layout = try c.decodeIfPresent(WidgetLayoutShell.self, forKey: .layout)
+        slots = try c.decodeIfPresent(WidgetLayoutSlots.self, forKey: .slots)
         components = try c.decodeIfPresent([String: WidgetNode].self, forKey: .components) ?? [:]
-        rootNode = try c.decode(WidgetNode.self, forKey: .rootNode)
+        if let decodedRoot = try c.decodeIfPresent(WidgetNode.self, forKey: .rootNode) {
+            rootNode = decodedRoot
+        } else if let slots, !slots.isEmpty, let layout, layout != .custom {
+            // Allow compact shell-only specs to omit rootNode; synthesize a clean fallback tree.
+            rootNode = .vStack(spacing: 8, alignment: "leading", surfaceColor: nil, children: slots.allNodes.map(\.node))
+        } else {
+            throw DecodingError.keyNotFound(
+                CodingKeys.rootNode,
+                DecodingError.Context(codingPath: c.codingPath, debugDescription: "rootNode is required unless layout (non-custom) and non-empty slots are provided.")
+            )
+        }
     }
 }
 

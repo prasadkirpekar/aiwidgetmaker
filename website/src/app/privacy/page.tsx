@@ -2,13 +2,15 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { SUPPORT_EMAIL } from "@/data/content";
 import { Breadcrumb, MosaicStrip, Sticker } from "@/components/mosaic";
-import { MeetingWidget } from "@/components/widgets";
 
-export const metadata: Metadata = {
+import { pageMeta } from "@/lib/seo";
+
+export const metadata: Metadata = pageMeta({
   title: "Privacy Policy",
   description:
-    "How AI Widget Maker handles Widget AI prompts, Sign in with Apple, account deletion, Keychain keys, local storage, and Apple Calendar & Reminders.",
-};
+    "How AI Widget Maker handles prompts, 24-hour MCP widget imports, Sign in with Apple, Keychain BYOK keys, and on-device Calendar data.",
+  path: "/privacy/",
+});
 
 const SECTIONS = [
   {
@@ -36,14 +38,20 @@ const SECTIONS = [
     body: "If you enable Apple Calendar & Reminders in Data Sources, access is read-only (EventKit) and stays private on your iPhone. Unlinked Calendar or Reminders data is never transmitted to external servers.",
   },
   {
-    id: "analytics",
+    id: "imports-mcp",
     n: "05",
+    title: "Temporary Widget Imports & Remote MCP",
+    body: "When you create or edit a widget using our ChatGPT Plugin, Claude Connector, Google Gemini custom MCP endpoint (https://aiwidgetmaker.app/mcp), or the in-app \"Edit with ChatGPT / Claude\" action, the declarative widget layout and optional sample preview values are stored anonymously on Cloudflare D1 under a short-lived random ID and hashed edit token. Temporary records expire and are deleted automatically after 24 hours; once imported, your widget lives permanently on your iPhone. No personal Apple Calendar, Reminders, Health, location, or API key data is transmitted to the MCP/import server, and no executable code is ever downloaded or run.",
+  },
+  {
+    id: "analytics",
+    n: "06",
     title: "Analytics & Tracking",
-    body: "AI Widget Maker does not include third-party ad SDKs, cross-app tracking, data brokers, or behavioural analytics. This website sets no tracking cookies; the only browser storage used is your theme preference (System/Light/Dark) on this site.",
+    body: "The AI Widget Maker iOS app does not include third-party ad SDKs, cross-app tracking, data brokers, or behavioural analytics. This website uses Microsoft Clarity (first- and third-party cookies and similar technologies) to understand page usage, clicks, and scroll behavior through heatmaps and session metrics so we can improve the site; form submission emails are sent directly from your mail app. Browser storage is also used for your theme preference (System/Light/Dark). See Microsoft's Privacy Statement for details on how Clarity collects and processes data.",
   },
   {
     id: "contact",
-    n: "06",
+    n: "07",
     title: "Contact",
     body: "Questions about privacy? Email us — a human on the app team replies. If you fork or self-host derived components, their handling follows your own deployment, not this policy.",
   },
@@ -67,18 +75,16 @@ export default function PrivacyPage() {
               <span className="rounded-[14px] bg-cobalt px-3 text-white">architecture.</span>
             </h1>
             <div className="mt-5 flex flex-wrap gap-2">
-              <Sticker>LAST UPDATED · DECEMBER 21, 2026</Sticker>
+              <Sticker>LAST UPDATED · DECEMBER 22, 2026</Sticker>
               <Sticker tone="lime">NO TRACKING</Sticker>
               <Sticker tone="blue">KEYS NEVER LEAVE KEYCHAIN</Sticker>
             </div>
           </div>
-          <div className="hidden rotate-2 lg:col-span-5 lg:block">
-            <MeetingWidget interactive={false} />
-          </div>
+          <div className="hidden lg:col-span-5 lg:block" aria-hidden="true" />
         </div>
       </MosaicStrip>
 
-      <section className="mx-auto w-full max-w-7xl px-4 py-16 sm:px-6">
+      <section className="mx-auto w-full max-w-6xl px-4 py-16 sm:px-6">
         <div className="grid gap-12 lg:grid-cols-[260px_1fr]">
           <aside className="lg:sticky lg:top-36 lg:self-start">
             <p className="font-mono text-[11px] font-bold tracking-[0.18em] text-accent-text">INDEX</p>

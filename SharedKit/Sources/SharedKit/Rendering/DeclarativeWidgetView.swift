@@ -5,12 +5,23 @@ import UIKit
 // LLD §4/§7.4 — Pure SwiftUI WidgetNode interpreter shared by App preview & WidgetKit.
 // Interactive in the app via onAction closures; interactive in WidgetKit via real
 // AppIntents (Increment / Undo / Toggle / ConfirmWrite) or deep Links.
+public enum WidgetHeightTier: Sendable, Equatable {
+    case short // systemSmall & systemMedium (~158pt tall on standard iPhones)
+    case tall  // systemLarge (~345pt tall on standard iPhones)
+}
+
 public extension WidgetFamilySize {
+    var heightTier: WidgetHeightTier {
+        self == .large ? .tall : .short
+    }
+
+    /// Standard iPhone (390–393pt wide) WidgetKit point bounds so layouts that fit
+    /// in preview also fit on non-Max iPhones (Pro Max gains extra breathing room).
     var referenceSize: CGSize {
         switch self {
-        case .small:  return CGSize(width: 170, height: 170)
-        case .medium: return CGSize(width: 360, height: 170)
-        case .large:  return CGSize(width: 360, height: 360)
+        case .small:  return CGSize(width: 158, height: 158)
+        case .medium: return CGSize(width: 338, height: 158)
+        case .large:  return CGSize(width: 338, height: 345)
         }
     }
 }
@@ -31,11 +42,14 @@ public struct DeclarativeWidgetView: View {
     public init(spec: WidgetSpec, snapshot: WidgetSnapshot, surfaceMode: WidgetSurfaceMode = .default,
                 family: WidgetFamilySize = .medium, widgetKitMode: Bool = false, fillHeight: Bool = false,
                 cornerRadius: Double = 22, onAction: @escaping (WidgetAction) -> Void = { _ in }) {
-        self.spec = spec; self.snapshot = snapshot; self.surfaceMode = surfaceMode
+        self.spec = spec
+        self.snapshot = spec.resolvedSnapshot(from: snapshot)
+        self.surfaceMode = surfaceMode
         self.family = family; self.widgetKitMode = widgetKitMode; self.fillHeight = fillHeight
         self.cornerRadius = cornerRadius; self.onAction = onAction
     }
 
+    var isShortHeight: Bool { family.heightTier == .short }
     var isTinted: Bool { surfaceMode == .tinted || renderingMode == .accented }
     var isDark: Bool { surfaceMode.resolvesDark(for: colorScheme) }
     var colors: (background: Color, ink: Color) {
@@ -214,9 +228,14 @@ public struct DeclarativeWidgetView: View {
     }
 
     public var body: some View {
-        let pad: CGFloat = (spec.typographyScale == .large && family != .large) ? 13 : 16
+        let pad: CGFloat = isShortHeight ? 13 : 16
+        let usesShell = spec.layout != nil && spec.layout != .custom && (spec.slots?.isEmpty == false)
         let styledContent = VStack(alignment: .leading, spacing: 0) {
-            render(spec.rootNode)
+            if usesShell, let layout = spec.layout, let slots = spec.slots {
+                renderShell(layout, slots: slots)
+            } else {
+                render(spec.rootNode)
+            }
             if let err = snapshot.lastError, err.contains("Paused") || err.contains("cached") || err.contains("Daily cap") {
                 Text(err).font(widgetFont(size: 11 * fontScale, weight: .regular)).opacity(0.85).padding(.top, 6)
             }
@@ -227,7 +246,7 @@ public struct DeclarativeWidgetView: View {
             Color.clear
                 .overlay(alignment: .topLeading) {
                     styledContent
-                        .frame(maxWidth: .infinity, alignment: .topLeading)
+                        .frame(maxWidth: .infinity, maxHeight: usesShell ? .infinity : nil, alignment: .topLeading)
                 }
                 .background(resolvedBackgroundView)
                 .overlay(patternOverlay)
@@ -246,6 +265,120 @@ public struct DeclarativeWidgetView: View {
         }
     }
 
+    // MARK: - Designer Layout Shells (Automatic S / M / L reflow)
+
+    @ViewBuilder
+    private func renderShell(_ layout: WidgetLayoutShell, slots: WidgetLayoutSlots) -> some View {
+        let gap: CGFloat = family == .large ? 14 : (family == .small ? 6 : 8)
+        let expands = fillHeight || widgetKitMode
+        switch layout {
+        case .heroMetric:
+            VStack(alignment: .leading, spacing: gap) {
+                if let header = slots.header { render(header) }
+                if expands { Spacer(minLength: 0) }
+                if family == .medium, let primary = slots.primary, let secondary = slots.secondary {
+                    HStack(alignment: .center, spacing: 12) {
+                        render(primary)
+                        Spacer(minLength: 0)
+                        render(secondary)
+                    }
+                } else {
+                    if let primary = slots.primary { render(primary) }
+                    if family != .small, let secondary = slots.secondary { render(secondary) }
+                }
+                if expands { Spacer(minLength: 0) }
+                if let actions = slots.actions { render(actions) }
+                if family != .small, let footer = slots.footer { render(footer) }
+            }
+            .frame(maxWidth: .infinity, maxHeight: expands ? .infinity : nil, alignment: .leading)
+
+        case .splitRing:
+            VStack(alignment: .leading, spacing: gap) {
+                if let header = slots.header { render(header) }
+                if expands { Spacer(minLength: 0) }
+                if let primary = slots.primary, let secondary = slots.secondary {
+                    HStack(alignment: .center, spacing: family == .small ? 8 : 14) {
+                        render(primary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        render(secondary)
+                    }
+                } else if let primary = slots.primary {
+                    render(primary)
+                } else if let secondary = slots.secondary {
+                    render(secondary)
+                }
+                if expands { Spacer(minLength: 0) }
+                if family == .large {
+                    Rectangle().fill(colors.ink.opacity(0.12)).frame(height: 1)
+                }
+                if let actions = slots.actions { render(actions) }
+                if family != .small, let footer = slots.footer { render(footer) }
+            }
+            .frame(maxWidth: .infinity, maxHeight: expands ? .infinity : nil, alignment: .leading)
+
+        case .chartCard:
+            VStack(alignment: .leading, spacing: gap) {
+                if let header = slots.header { render(header) }
+                if family == .medium, let primary = slots.primary, let footer = slots.footer {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        render(primary)
+                        Spacer(minLength: 0)
+                        render(footer)
+                    }
+                } else if let primary = slots.primary {
+                    render(primary)
+                }
+                if expands && family == .large { Spacer(minLength: 0) }
+                if let secondary = slots.secondary { render(secondary) }
+                if expands { Spacer(minLength: 0) }
+                if let actions = slots.actions { render(actions) }
+                if family != .medium && family != .small, let footer = slots.footer { render(footer) }
+            }
+            .frame(maxWidth: .infinity, maxHeight: expands ? .infinity : nil, alignment: .leading)
+
+        case .checklistCard:
+            VStack(alignment: .leading, spacing: gap) {
+                if let header = slots.header { render(header) }
+                if family != .small, let secondary = slots.secondary { render(secondary) }
+                if let primary = slots.primary { render(primary) }
+                if expands { Spacer(minLength: 0) }
+                if let actions = slots.actions { render(actions) }
+                if family == .large, let footer = slots.footer { render(footer) }
+            }
+            .frame(maxWidth: .infinity, maxHeight: expands ? .infinity : nil, alignment: .leading)
+
+        case .countdownHero:
+            VStack(alignment: .leading, spacing: gap) {
+                if let header = slots.header { render(header) }
+                if expands { Spacer(minLength: 0) }
+                if family == .medium, let primary = slots.primary, let secondary = slots.secondary {
+                    HStack(alignment: .center, spacing: 14) {
+                        render(primary)
+                        Spacer(minLength: 0)
+                        render(secondary)
+                    }
+                } else {
+                    if let primary = slots.primary { render(primary) }
+                    if family == .large {
+                        Rectangle().fill(colors.ink.opacity(0.12)).frame(height: 1)
+                    }
+                    if family != .small, let secondary = slots.secondary { render(secondary) }
+                }
+                if expands { Spacer(minLength: 0) }
+                if let actions = slots.actions { render(actions) }
+                if let footer = slots.footer {
+                    if family != .small || slots.actions == nil {
+                        render(footer)
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: expands ? .infinity : nil, alignment: .leading)
+
+        case .custom:
+            render(spec.rootNode)
+        }
+    }
+
     private func render(_ node: WidgetNode, componentStack: Set<String> = []) -> AnyView {
         switch node {
         case .vStack(let spacing, let alignment, let surfaceColor, let children):
@@ -256,7 +389,7 @@ public struct DeclarativeWidgetView: View {
             }
             return AnyView(applyContainerSurface(stack, surfaceColor: surfaceColor))
         case .hStack(let spacing, let surfaceColor, let children):
-            let resolvedSpacing = family == .small ? min(CGFloat(spacing ?? 8), 5) : CGFloat(spacing ?? 8)
+            let resolvedSpacing = family == .small ? min(CGFloat(spacing ?? 8), 5) : (isShortHeight ? min(CGFloat(spacing ?? 8), 6) : CGFloat(spacing ?? 8))
             let stack = HStack(spacing: resolvedSpacing) {
                 ForEach(Array(children.enumerated()), id: \.offset) { _, child in render(child, componentStack: componentStack) }
             }
@@ -333,8 +466,10 @@ public struct DeclarativeWidgetView: View {
         case .checklist(let key, let checkedColor):
             if family == .small { return AnyView(EmptyView()) }
             let items = snapshot.checklist(for: key)
-            return AnyView(LazyVGrid(columns: [GridItem(.adaptive(minimum: 118), spacing: 6, alignment: .leading)], alignment: .leading, spacing: 6) {
-                ForEach(Array(items.enumerated()), id: \.offset) { idx, item in checklistPill(item, index: idx, key: key, checkedColor: checkedColor) }
+            let visibleItems = isShortHeight ? Array(items.prefix(4)) : items
+            let gridGap: CGFloat = isShortHeight ? 4 : 6
+            return AnyView(LazyVGrid(columns: [GridItem(.adaptive(minimum: 118), spacing: gridGap, alignment: .leading)], alignment: .leading, spacing: gridGap) {
+                ForEach(Array(visibleItems.enumerated()), id: \.offset) { idx, item in checklistPill(item, index: idx, key: key, checkedColor: checkedColor) }
             })
         case .actionButton(let label, let style, let color, let action):
             return AnyView(actionButton(label: SnapshotInterpolator.resolve(label, snapshot: snapshot), style: style, color: color, action: action))
@@ -415,7 +550,7 @@ public struct DeclarativeWidgetView: View {
                                 Spacer(minLength: 0)
                                 RoundedRectangle(cornerRadius: 3)
                                     .fill(barFill)
-                                    .frame(height: max(6, 36 * hRatio))
+                                    .frame(height: max(6, (isShortHeight ? 30 : 40) * hRatio))
                                     .widgetAccentable(isTinted)
                                 if labels.indices.contains(idx) {
                                     Text(labels[idx]).font(widgetFont(size: 11, weight: .medium)).lineLimit(1).opacity(0.75)
@@ -424,7 +559,7 @@ public struct DeclarativeWidgetView: View {
                             .frame(maxWidth: .infinity)
                         }
                     }
-                    .frame(height: labels.isEmpty ? 40 : 56)
+                    .frame(height: isShortHeight ? (labels.isEmpty ? 34 : 48) : (labels.isEmpty ? 46 : 64))
                 }
             })
         case .relativeDate(let timestampKey, let style, let fallbackText, let color):
@@ -512,10 +647,14 @@ public struct DeclarativeWidgetView: View {
         case .weekStrip(let highlightedKey, let color):
             return AnyView(weekStripView(highlightedKey: highlightedKey, color: color))
         case .miniCalendar(let highlightedKey, let color):
-            if family == .small {
+            switch family {
+            case .small:
                 return AnyView(weekStripView(highlightedKey: highlightedKey, color: color))
+            case .medium:
+                return AnyView(twoWeekStripView(highlightedKey: highlightedKey, color: color))
+            case .large:
+                return AnyView(miniCalendarView(highlightedKey: highlightedKey, color: color))
             }
-            return AnyView(miniCalendarView(highlightedKey: highlightedKey, color: color))
         case .toggleButton(let label, let stateKey, let onLabel, let offLabel, let onColor, let offColor, let icon):
             return AnyView(toggleButtonView(
                 label: SnapshotInterpolator.resolve(label, snapshot: snapshot),

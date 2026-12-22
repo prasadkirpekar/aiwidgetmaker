@@ -1,10 +1,10 @@
 import Foundation
 import CoreFoundation
 
-/// Validates the schema version before decoding. Schema v2 is intentionally strict;
-/// old specs are not silently treated as current specs.
+/// Validates the schema version before decoding. Schema v1 is strict;
+/// specs without a matching schemaVersion are rejected.
 public enum WidgetSpecMigrator {
-    public static let currentVersion = 2
+    public static let currentVersion = 1
 
     public static func migrateJSON(_ data: Data) throws -> Data {
         guard var object = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {

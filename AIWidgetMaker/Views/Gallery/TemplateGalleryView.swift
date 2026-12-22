@@ -227,21 +227,13 @@ struct TemplateGalleryView: View {
                 UIImpactFeedbackGenerator(style: .light).impactOccurred()
                 selectedTemplate = tpl
             } label: {
-                DeclarativeWidgetView(
+                ScaledWidgetPreview(
                     spec: spec,
                     snapshot: tpl.snapshot,
                     family: family,
-                    fillHeight: family == .small,
                     cornerRadius: 22
                 )
-                .frame(maxWidth: .infinity)
-                .aspectRatio(family == .small ? 1 : nil, contentMode: .fit)
                 .allowsHitTesting(false)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 22, style: .continuous)
-                        .stroke(colorScheme == .dark ? Color.white.opacity(0.10) : Color.black.opacity(0.06), lineWidth: 1)
-                        .allowsHitTesting(false)
-                )
                 .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.35 : 0.08), radius: 10, x: 0, y: 4)
                 .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
             }

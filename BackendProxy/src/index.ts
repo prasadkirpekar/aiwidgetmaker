@@ -12,6 +12,7 @@
 //   - AI: Cloudflare Workers AI / AI Gateway binding
 //   - SESSION_SECRET: Secret text used to sign/verify HS256 session JWTs
 
+import { buildCapabilityManifest, buildWidgetJsonSchema } from "./schemaManifest";
 import {
   COST,
   MAX_GLOBAL_CALLS_PER_DAY,
@@ -138,6 +139,9 @@ export default {
     if (req.method === "GET" && (url.pathname === "/chatgpt" || url.pathname === "/chatgpt/")) {
       return handleConnectorRedirect(env, "chatgpt");
     }
+    if (req.method === "GET" && (url.pathname === "/gemini" || url.pathname === "/gemini/")) {
+      return handleConnectorRedirect(env, "gemini");
+    }
 
     // Public: health
     if (req.method === "GET" && url.pathname === "/health") {
@@ -161,6 +165,18 @@ export default {
           maxRepairsPerHour: MAX_REPAIRS_PER_HOUR,
           maxGlobalPerDay: MAX_GLOBAL_CALLS_PER_DAY,
         },
+      });
+    }
+
+    // Public: Draft 2020-12 JSON Schema & runtime capability manifest
+    if (req.method === "GET" && url.pathname === "/v1/schema") {
+      return json(buildWidgetJsonSchema(), 200, {
+        "cache-control": "public, max-age=300, s-maxage=3600",
+      });
+    }
+    if (req.method === "GET" && url.pathname === "/v1/schema/manifest") {
+      return json(buildCapabilityManifest(), 200, {
+        "cache-control": "public, max-age=300, s-maxage=3600",
       });
     }
 

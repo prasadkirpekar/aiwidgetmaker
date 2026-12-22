@@ -10,11 +10,14 @@ import {
 import { Breadcrumb, ChapterLabel, MosaicStrip, PageTitle, PrimaryPill } from "@/components/mosaic";
 import { SurfaceSwitcher } from "@/components/interactive";
 
-export const metadata: Metadata = {
-  title: "Widget Sizes & Home Screen Guide",
+import { pageMeta } from "@/lib/seo";
+
+export const metadata: Metadata = pageMeta({
+  title: "Custom iPhone Widget Sizes & Home Screen Guide",
   description:
-    "Small 2×2, Medium 4×2, Large 4×4, Lock Screen accessories and StandBy — plus the honest 3-step guide to adding a widget on iPhone.",
-};
+    "Small 2×2, Medium 4×2, Large 4×4, Lock Screen accessories, and StandBy — plus a quick 3-step guide to adding custom widgets on iPhone.",
+  path: "/widgets/",
+});
 
 const STEPS = [
   {
@@ -55,47 +58,38 @@ export default function WidgetsPage() {
 
       {/* True-scale mosaic on wallpaper */}
       <section className="wallpaper border-b border-border">
-        <div className="mx-auto w-full max-w-7xl px-4 py-16 sm:px-6 sm:py-20">
-          <div className="grid items-start gap-6 md:grid-cols-12">
-            <figure className="md:col-span-4">
-              <div className="-rotate-2">
-                <WaterWidget />
-              </div>
-              <figcaption className="mt-3 font-mono text-[11px] font-bold tracking-wider text-muted">
-                SMALL 2×2 · ADAPTIVE
+        <div className="mx-auto w-full max-w-6xl px-4 py-14 sm:px-6 sm:py-16">
+          <div className="grid items-stretch gap-6 md:grid-cols-2">
+            <figure className="flex flex-col">
+              <WaterWidget />
+              <figcaption className="mt-2.5 font-mono text-[11px] font-bold tracking-wider text-muted">
+                SMALL / MEDIUM · ADAPTIVE
               </figcaption>
             </figure>
-            <figure className="md:col-span-5 md:pt-10">
-              <div className="rotate-1">
-                <CountdownWidget interactive={false} />
-              </div>
-              <figcaption className="mt-3 font-mono text-[11px] font-bold tracking-wider text-muted">
-                MEDIUM 4×2 · BERRY — CHECKLIST + DOT MATRIX
+            <figure className="flex flex-col">
+              <PickleballWidget />
+              <figcaption className="mt-2.5 font-mono text-[11px] font-bold tracking-wider text-muted">
+                SMALL / MEDIUM · LIME
               </figcaption>
             </figure>
-            <figure className="md:col-span-3 md:pt-24">
-              <div className="rotate-2">
-                <PickleballWidget />
-              </div>
-              <figcaption className="mt-3 font-mono text-[11px] font-bold tracking-wider text-muted">
-                SMALL 2×2 · LIME
+            <figure className="flex flex-col">
+              <CountdownWidget interactive={false} />
+              <figcaption className="mt-2.5 font-mono text-[11px] font-bold tracking-wider text-muted">
+                MEDIUM 4×2 · BERRY — CHECKLIST + PROGRESS
+              </figcaption>
+            </figure>
+            <figure className="flex flex-col">
+              <MeetingWidget />
+              <figcaption className="mt-2.5 font-mono text-[11px] font-bold tracking-wider text-muted">
+                LARGE 4×4 · COBALT — NOTES + JOIN ACTION
               </figcaption>
             </figure>
           </div>
-
-          <figure className="mx-auto mt-12 max-w-2xl">
-            <div className="-rotate-1">
-              <MeetingWidget />
-            </div>
-            <figcaption className="mt-3 text-center font-mono text-[11px] font-bold tracking-wider text-muted">
-              LARGE 4×4 · COBALT — BULLETS + JOIN ACTION
-            </figcaption>
-          </figure>
         </div>
       </section>
 
       {/* Lock Screen + StandBy */}
-      <section className="mx-auto w-full max-w-7xl px-4 py-16 sm:px-6">
+      <section className="mx-auto w-full max-w-6xl px-4 py-16 sm:px-6">
         <ChapterLabel index="01" title="Lock Screen & StandBy" />
         <div className="mt-10 grid gap-6 lg:grid-cols-2">
           <div className="rounded-[28px] bg-gradient-to-br from-[#2a3140] to-[#11151f] p-8">
@@ -107,23 +101,23 @@ export default function WidgetsPage() {
               LOCK SCREEN ACCESSORIES
             </p>
           </div>
-          <div className="flex items-center gap-6 rounded-[28px] bg-[#0b0d12] p-8 text-white">
-            <div className="min-w-0 flex-1">
-              <p className="text-3xl font-black tabular-nums">9:41</p>
+          <div className="flex flex-col items-start justify-between gap-6 rounded-[28px] bg-[#0b0d12] p-8 text-white sm:flex-row sm:items-center">
+            <div className="min-w-0">
+              <p className="text-4xl font-black tabular-nums">9:41</p>
               <p className="mt-1 text-sm text-white/70">StandBy nightstand mode</p>
               <p className="mt-3 font-mono text-[11px] font-bold tracking-wider text-brandlime">
-                ALWAYS-ON · LARGE SURFACES READ BEST
+                ALWAYS-ON · READS CLEARLY
               </p>
             </div>
-            <div className="w-44 shrink-0 -rotate-1">
-              <PickleballWidget interactive={false} className="p-3" />
+            <div className="w-full shrink-0 sm:w-[248px]">
+              <PickleballWidget interactive={false} />
             </div>
           </div>
         </div>
       </section>
 
       {/* Surfaces */}
-      <section className="mx-auto w-full max-w-7xl px-4 pb-4 sm:px-6">
+      <section className="mx-auto w-full max-w-6xl px-4 pb-4 sm:px-6">
         <ChapterLabel index="02" title="Default · Dark · Tinted" />
         <div className="mt-8">
           <SurfaceSwitcher />
@@ -131,14 +125,14 @@ export default function WidgetsPage() {
       </section>
 
       {/* Add to Home Screen */}
-      <section className="mx-auto w-full max-w-7xl px-4 py-16 sm:px-6 sm:py-20" id="add">
+      <section className="mx-auto w-full max-w-6xl px-4 py-16 sm:px-6 sm:py-20" id="add">
         <ChapterLabel index="03" title="Add it to your Home Screen" />
         <div className="mt-10 grid gap-5 md:grid-cols-3">
           {STEPS.map((s, i) => (
             <div
               key={s.n}
               className={`rounded-[28px] border border-border bg-surface p-7 shadow-sm ${
-                i === 1 ? "md:-translate-y-3 md:rotate-1" : i === 2 ? "md:translate-y-2" : ""
+                i === 1 ? "md:-translate-y-3 md:" : i === 2 ? "md:translate-y-2" : ""
               }`}
             >
               <p className="ghost-num text-6xl font-black leading-none" aria-hidden="true">

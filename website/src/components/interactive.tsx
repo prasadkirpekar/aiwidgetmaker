@@ -1,13 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import Link from "next/link";
-import {
-  TEMPLATE_CATEGORIES,
-  TEMPLATES,
-  SUPPORT_EMAIL,
-  type Template,
-} from "@/data/content";
+import { useState } from "react";
+import { SUPPORT_EMAIL, type Template } from "@/data/content";
 import {
   CountdownWidget,
   GithubWidget,
@@ -38,94 +32,6 @@ export function TemplateWidget({ kind, surface = "default" }: { kind: Template["
     default:
       return <WaterWidget surface={surface} />;
   }
-}
-
-/* ---------------- Gallery explorer (search + category filter) ---------------- */
-export function GalleryExplorer() {
-  const [query, setQuery] = useState("");
-  const [cat, setCat] = useState<(typeof TEMPLATE_CATEGORIES)[number]>("All");
-  const results = useMemo(
-    () =>
-      TEMPLATES.filter((t) => {
-        const inCat = cat === "All" || t.category === cat || (cat === "Free · Local" && t.category === "Free · Local");
-        const q = query.trim().toLowerCase();
-        const inQuery = !q || `${t.title} ${t.desc}`.toLowerCase().includes(q);
-        return inCat && inQuery;
-      }),
-    [query, cat]
-  );
-
-  return (
-    <div>
-      <label className="sr-only" htmlFor="template-search">
-        Search templates
-      </label>
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="relative min-w-[240px] flex-1">
-          <span aria-hidden="true" className="absolute left-5 top-1/2 -translate-y-1/2 text-muted">
-            ⌕
-          </span>
-          <input
-            id="template-search"
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search templates…"
-            className="min-h-[52px] w-full rounded-full border border-border bg-surface py-3 pl-11 pr-5 text-[15px] shadow-sm outline-none transition focus:border-accent"
-          />
-        </div>
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Template category">
-          {TEMPLATE_CATEGORIES.map((c) => (
-            <button
-              key={c}
-              type="button"
-              onClick={() => setCat(c)}
-              aria-pressed={cat === c}
-              className={`min-h-10 rounded-full px-4 text-sm font-semibold transition ${
-                cat === c
-                  ? "bg-accent text-white shadow-sm"
-                  : "border border-border bg-surface text-muted hover:text-foreground"
-              }`}
-            >
-              {c}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {results.length === 0 ? (
-        <p className="mt-10 rounded-3xl border border-dashed border-border bg-surface p-10 text-center text-muted">
-          No templates match “{query}”. Try a shorter search — everything here is free.
-        </p>
-      ) : (
-        <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {results.map((t, i) => (
-            <article
-              key={t.slug}
-              className={i % 3 === 1 ? "lg:translate-y-6" : ""}
-            >
-              <div className={i % 2 === 0 ? "-rotate-1" : "rotate-1"}>
-                <TemplateWidget kind={t.kind} />
-              </div>
-              <h3 className="mt-4 text-xl font-bold tracking-tight">{t.title}</h3>
-              <p className="mt-1 text-sm leading-relaxed text-muted">{t.desc}</p>
-              <p className="mt-2 font-mono text-[11px] font-semibold tracking-wider text-muted">
-                FREE · LOCAL · S / M / L
-              </p>
-              <div className="mt-3 flex flex-wrap gap-4 text-sm font-semibold">
-                <Link href={`/gallery/${t.slug}/`} className="text-accent-text hover:underline">
-                  Use template →
-                </Link>
-                <Link href="/studio/" className="text-foreground hover:underline">
-                  Customize in Studio
-                </Link>
-              </div>
-            </article>
-          ))}
-        </div>
-      )}
-    </div>
-  );
 }
 
 /* ---------------- Surface switcher (Light / Dark / Tinted) ---------------- */
@@ -279,7 +185,7 @@ export function ContactForm() {
         </p>
       )}
       <p className="mt-3 font-mono text-[11px] tracking-wide text-muted">
-        OPENS YOUR MAIL APP · NOTHING IS TRACKED ON THIS SITE
+        OPENS YOUR MAIL APP · MESSAGES ARE NOT STORED ON THIS SITE
       </p>
     </form>
   );

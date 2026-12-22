@@ -33,7 +33,7 @@ struct AIProviderSettingsView: View {
 
     private var externalAISection: some View {
         VStack(alignment: .leading, spacing: 8) {
-            SectionLabel(text: "Use with ChatGPT or Claude")
+            SectionLabel(text: "Use with ChatGPT, Claude, or Gemini")
             VStack(spacing: 0) {
                 externalAIRow(
                     title: "Add to ChatGPT",
@@ -46,10 +46,16 @@ struct AIProviderSettingsView: View {
                     subtitle: "Build widgets right inside Claude",
                     urlString: MCPImportService.claudeConnectURL
                 )
+                Divider().padding(.leading, 16)
+                externalAIRow(
+                    title: "Add to Gemini",
+                    subtitle: "Build widgets right inside Google Gemini",
+                    urlString: MCPImportService.geminiConnectURL
+                )
             }
             .settingsCard(stroke: cardStrokeColor)
 
-            Text("Build widgets using your existing ChatGPT or Claude subscription, then tap the link to open them in Studio.")
+            Text("Build widgets using your existing ChatGPT, Claude, or Gemini subscription, then tap the link to open them in Studio.")
                 .font(.system(size: 12))
                 .foregroundStyle(.secondary)
                 .padding(.horizontal, 4)

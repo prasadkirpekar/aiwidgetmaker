@@ -3,29 +3,32 @@ import Link from "next/link";
 import { GithubWidget, HealthWidget, MeetingWidget, RunWidget } from "@/components/widgets";
 import { Breadcrumb, ChapterLabel, MosaicStrip, PageTitle, PrimaryPill, Sticker } from "@/components/mosaic";
 
-export const metadata: Metadata = {
-  title: "Data Sources & Remote MCP",
+import { pageMeta } from "@/lib/seo";
+
+export const metadata: Metadata = pageMeta({
+  title: "Data Sources & Roadmap for Custom Widgets",
   description:
-    "On-device Calendar, Reminders, Health and Open-Meteo, Keychain API tokens, and stateless read-only Remote MCP — cached honestly when limits hit.",
-};
+    "Connect on-device Apple Calendar & Reminders to custom widgets today, plus our roadmap for Health, Weather, and read-only MCP sources.",
+  path: "/data-sources/",
+});
 
 const NATIVE = [
   {
-    title: "Apple Calendar & Reminders",
+    title: "Apple Calendar & Reminders (Available Now)",
     note: "EventKit · read-only · stays on-device",
     body: "Upcoming meetings and selected checklists appear in widgets without uploads, tracking, or unlinking your data to any server.",
     widget: <MeetingWidget interactive={false} />,
   },
   {
-    title: "Apple Health",
-    note: "Refreshes while unlocked",
-    body: "Steps and activity read locally while your iPhone is unlocked. Locked? The widget cleanly keeps its last unlocked snapshot — never an error.",
+    title: "Apple Health (Coming Soon)",
+    note: "Roadmap · refreshes while unlocked",
+    body: "Planned read-only HealthKit integration. When unlocked, steps and activity read locally; when locked, widgets cleanly keep their last snapshot.",
     widget: <HealthWidget />,
   },
   {
-    title: "Location & Open-Meteo",
-    note: "Rounded ~1 km · no API key",
-    body: "Forecasts come from Open-Meteo at a rounded ~1 km location — precise coordinates never leave the device, and there's no key to manage.",
+    title: "Location & Open-Meteo (Coming Soon)",
+    note: "Roadmap · rounded ~1 km · no API key",
+    body: "Planned Open-Meteo forecast support at a rounded ~1 km location — precise coordinates never leave the device.",
     widget: <RunWidget />,
   },
 ];
@@ -48,13 +51,13 @@ export default function DataSourcesPage() {
               sub="Native sources read locally, tokens live in Keychain, and Remote MCP is stateless and read-only by default."
             />
           </div>
-          <div className="hidden -rotate-2 lg:col-span-5 lg:block">
+          <div className="hidden lg:col-span-5 lg:block">
             <GithubWidget />
           </div>
         </div>
       </MosaicStrip>
 
-      <section className="mx-auto w-full max-w-7xl px-4 py-16 sm:px-6">
+      <section className="mx-auto w-full max-w-6xl px-4 py-16 sm:px-6">
         <ChapterLabel index="01" title="Native, on-device sources" />
         <div className="mt-10 space-y-12">
           {NATIVE.map((s, i) => (
@@ -64,7 +67,7 @@ export default function DataSourcesPage() {
                 i % 2 === 1 ? "lg:[&>*:first-child]:order-2" : ""
               }`}
             >
-              <div className={`lg:col-span-6 ${i % 2 === 0 ? "-rotate-1" : "rotate-1"}`}>
+              <div className={`lg:col-span-6 ${i % 2 === 0 ? "" : ""}`}>
                 {s.widget}
               </div>
               <div className="lg:col-span-6">
@@ -77,8 +80,25 @@ export default function DataSourcesPage() {
         </div>
       </section>
 
-      <section className="mx-auto w-full max-w-7xl px-4 pb-16 sm:px-6">
-        <ChapterLabel index="02" title="Personal API tokens" />
+      <section className="mx-auto w-full max-w-6xl px-4 pb-16 sm:px-6">
+        <div className="rounded-[24px] border border-border bg-surface p-6 sm:flex sm:items-center sm:justify-between sm:gap-6">
+          <div>
+            <Sticker tone="blue">BUILD IN CHAT</Sticker>
+            <h3 className="mt-2 text-lg font-bold tracking-tight">
+              Looking for our ChatGPT Plugin, Claude Connector, or Gemini setup?
+            </h3>
+            <p className="mt-1 text-sm text-muted">
+              Connect https://aiwidgetmaker.app/mcp to design widgets in chat and import them in one tap.
+            </p>
+          </div>
+          <Link href="/plugins/" className="mt-4 inline-block shrink-0 text-sm font-bold text-accent-text hover:underline sm:mt-0">
+            Open Plugins guide →
+          </Link>
+        </div>
+      </section>
+
+      <section className="mx-auto w-full max-w-6xl px-4 pb-16 sm:px-6">
+        <ChapterLabel index="02" title="Personal API tokens (Coming Soon)" />
         <p className="mt-4 max-w-2xl text-[15px] leading-relaxed text-muted">
           GitHub PATs, Notion integrations, and similar read-only tokens are stored in iOS
           Keychain — never in widget specs, never in backups, never on our servers.
@@ -92,10 +112,10 @@ export default function DataSourcesPage() {
 
       {/* Remote MCP ink band */}
       <section className="bg-ink text-white">
-        <div className="mx-auto w-full max-w-7xl px-4 py-16 sm:px-6 sm:py-20">
+        <div className="mx-auto w-full max-w-6xl px-4 py-16 sm:px-6 sm:py-20">
           <p className="font-mono text-[11px] font-bold tracking-[0.18em] text-brandlime">CHAPTER 03</p>
           <h2 className="mt-3 max-w-2xl text-3xl font-black tracking-[-0.02em] sm:text-4xl">
-            Remote MCP — stateless, read-only, honest.
+            Remote MCP data sources (Coming Soon) — stateless, read-only.
           </h2>
           <div className="mt-8 grid gap-8 lg:grid-cols-12">
             <div className="rounded-[24px] border border-white/12 bg-black/30 p-6 font-mono text-[13px] leading-relaxed lg:col-span-7">
@@ -134,7 +154,7 @@ export default function DataSourcesPage() {
         </div>
       </section>
 
-      <section className="mx-auto w-full max-w-7xl px-4 py-16 sm:px-6">
+      <section className="mx-auto w-full max-w-6xl px-4 py-16 sm:px-6">
         <ChapterLabel index="04" title="When limits hit, widgets stay calm" />
         <div className="mt-10 grid gap-4 md:grid-cols-3">
           {[

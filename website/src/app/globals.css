@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "../lib/widgetEngine.css";
 
 /* AIWidgetMaker Website v2 — MOSAIC
    Tokens mirror the iOS app (htmlUI/styles.css); only layout language is new.
@@ -110,8 +111,9 @@ body {
 }
 
 .ghost-num {
-  color: transparent;
-  -webkit-text-stroke: 2px var(--surface-3);
+  color: var(--muted);
+  opacity: 0.32;
+  letter-spacing: -0.04em;
   user-select: none;
 }
 

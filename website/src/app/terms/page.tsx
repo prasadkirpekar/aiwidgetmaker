@@ -2,20 +2,22 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { SUPPORT_EMAIL } from "@/data/content";
 import { Breadcrumb, MosaicStrip, Sticker } from "@/components/mosaic";
-import { CountdownWidget } from "@/components/widgets";
 
-export const metadata: Metadata = {
+import { pageMeta } from "@/lib/seo";
+
+export const metadata: Metadata = pageMeta({
   title: "Terms of Service",
   description:
-    "Terms for AI Widget Maker: free with zero subscriptions, BYOK responsibilities, and honest iOS WidgetKit limits.",
-};
+    "Terms for AI Widget Maker: free core builder, optional non-expiring Widget AI credit packs, BYOK usage, and zero subscriptions.",
+  path: "/terms/",
+});
 
 const SECTIONS = [
   {
     id: "free",
     n: "01",
-    title: "Free & Zero Subscriptions",
-    body: "AI Widget Maker provides on-device widget building, offline templates, and BYOK support with zero recurring subscriptions. There are no subscription tiers, automatic renewals, or paid feature locks on the Local Builder or Template Gallery. Features described as “free forever” on this site are free in the shipped app.",
+    title: "Zero Subscriptions & Optional Credit Packs",
+    body: "AI Widget Maker provides on-device widget building, 140+ templates, ChatGPT/Claude/Gemini MCP imports, and BYOK support with zero recurring subscriptions or automatic renewals. Hosted Widget AI uses optional, non-expiring consumable Apple In-App Purchase credit packs (60, 240, or 800 credits), billed and managed by Apple under App Store terms. Sign in with Apple uses an anonymous ID only, and you can delete your account anytime in Settings → Account → Delete Account.",
   },
   {
     id: "byok",
@@ -62,18 +64,16 @@ export default function TermsPage() {
               <span className="rounded-[14px] bg-berry px-3 text-white">games.</span>
             </h1>
             <div className="mt-5 flex flex-wrap gap-2">
-              <Sticker>LAST UPDATED · DECEMBER 16, 2026</Sticker>
+              <Sticker>LAST UPDATED · DECEMBER 22, 2026</Sticker>
               <Sticker tone="lime">ZERO SUBSCRIPTIONS</Sticker>
               <Sticker tone="blue">PLAIN ENGLISH</Sticker>
             </div>
           </div>
-          <div className="hidden -rotate-2 lg:col-span-5 lg:block">
-            <CountdownWidget interactive={false} />
-          </div>
+          <div className="hidden lg:col-span-5 lg:block" aria-hidden="true" />
         </div>
       </MosaicStrip>
 
-      <section className="mx-auto w-full max-w-7xl px-4 py-16 sm:px-6">
+      <section className="mx-auto w-full max-w-6xl px-4 py-16 sm:px-6">
         <div className="grid gap-12 lg:grid-cols-[260px_1fr]">
           <aside className="lg:sticky lg:top-36 lg:self-start">
             <p className="font-mono text-[11px] font-bold tracking-[0.18em] text-accent-text">INDEX</p>

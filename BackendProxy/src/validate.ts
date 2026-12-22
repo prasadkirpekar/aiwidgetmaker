@@ -12,6 +12,14 @@ export const VALID_FONTS = new Set([
   "georgia", "helveticaNeue", "americanTypewriter", "menlo", "copperplate", "optima",
 ]);
 export const VALID_TEXT_STYLES = new Set(["caption", "kicker", "body", "headline", "metric"]);
+export const VALID_LAYOUT_SHELLS = new Set([
+  "heroMetric", "splitRing", "chartCard", "checklistCard", "countdownHero", "custom",
+]);
+export const VALID_LAYOUT_SLOTS = new Set(["header", "primary", "secondary", "actions", "footer"]);
+export const VALID_COMPUTED_OPS = new Set([
+  "add", "sub", "mul", "div", "min", "max", "round",
+  "coalesce", "concat", "if", "length", "countWhere",
+]);
 export const VALID_NODE_TYPES = new Set([
   "vStack", "hStack", "zStack", "grid", "familyFilter", "spacer", "divider",
   "icon", "image", "qrCode", "mapSnapshot", "text", "badge", "deltaBadge",
@@ -28,6 +36,125 @@ export const VALID_ACTION_TYPES = new Set([
 const SF_SYMBOL_RE = /^[A-Za-z0-9._-]{1,64}$/;
 const MAX_DEPTH = 6;
 const MAX_NODES = 40;
+const MAX_COMPUTED = 12;
+const MAX_COMPUTED_DEPTH = 6;
+const MAX_COMPUTED_NODES = 24;
+const MAX_COMPUTED_ARGS = 6;
+const COMPUTED_KEY_RE = /^[A-Za-z][A-Za-z0-9_]{0,31}$/;
+const BIND_KEY_RE = /^[A-Za-z0-9_.-]{1,80}$/;
+
+function validateComputedValue(
+  value: unknown,
+  path: string,
+  deps: Set<string>,
+  errors: string[]
+): { depth: number; nodes: number } {
+  if (value === null || typeof value === "boolean") {
+    return { depth: 1, nodes: 1 };
+  }
+  if (typeof value === "number") {
+    if (!Number.isFinite(value)) errors.push(`${path} contains non-finite number.`);
+    return { depth: 1, nodes: 1 };
+  }
+  if (typeof value === "string") {
+    if (value.length > 64) errors.push(`${path} string literal exceeds 64 chars.`);
+    return { depth: 1, nodes: 1 };
+  }
+  if (typeof value === "object" && !Array.isArray(value)) {
+    const obj = value as Record<string, unknown>;
+    const keys = Object.keys(obj);
+    if (keys.length === 1 && "$bind" in obj) {
+      if (typeof obj.$bind !== "string" || !BIND_KEY_RE.test(obj.$bind)) {
+        errors.push(`${path}.$bind is invalid.`);
+      } else {
+        deps.add(obj.$bind);
+      }
+      return { depth: 1, nodes: 1 };
+    }
+    if (keys.length === 1 && "$expr" in obj) {
+      return validateComputedExpr(obj.$expr, `${path}.$expr`, deps, errors);
+    }
+  }
+  errors.push(`${path} must be a literal, {"$bind":key}, or {"$expr":{op,args}}.`);
+  return { depth: 1, nodes: 1 };
+}
+
+function validateComputedExpr(
+  expr: unknown,
+  path: string,
+  deps: Set<string>,
+  errors: string[]
+): { depth: number; nodes: number } {
+  if (!expr || typeof expr !== "object" || Array.isArray(expr)) {
+    errors.push(`${path} must be an expression object.`);
+    return { depth: 1, nodes: 1 };
+  }
+  const e = expr as Record<string, unknown>;
+  const op = typeof e.op === "string" ? e.op : "";
+  if (!VALID_COMPUTED_OPS.has(op)) {
+    errors.push(`${path}.op '${op}' is invalid.`);
+    return { depth: 1, nodes: 1 };
+  }
+  if (!Array.isArray(e.args)) {
+    errors.push(`${path}.args must be an array.`);
+    return { depth: 1, nodes: 1 };
+  }
+  if (e.args.length > MAX_COMPUTED_ARGS) {
+    errors.push(`${path}.args exceeds max ${MAX_COMPUTED_ARGS}.`);
+  }
+  let maxChildDepth = 0;
+  let totalNodes = 1;
+  e.args.forEach((arg, i) => {
+    const stats = validateComputedValue(arg, `${path}.args[${i}]`, deps, errors);
+    if (stats.depth > maxChildDepth) maxChildDepth = stats.depth;
+    totalNodes += stats.nodes;
+  });
+  return { depth: 1 + maxChildDepth, nodes: totalNodes };
+}
+
+function validateComputedMap(raw: unknown, errors: string[]): void {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    errors.push("spec.computed must be an object keyed by computed name.");
+    return;
+  }
+  const map = raw as Record<string, unknown>;
+  const entries = Object.entries(map);
+  if (entries.length > MAX_COMPUTED) {
+    errors.push(`spec.computed max ${MAX_COMPUTED} entries.`);
+  }
+  const depGraph: Record<string, Set<string>> = {};
+  for (const [key, expr] of entries) {
+    if (!COMPUTED_KEY_RE.test(key)) {
+      errors.push(`spec.computed key '${key}' must match [A-Za-z][A-Za-z0-9_]{0,31}.`);
+    }
+    const deps = new Set<string>();
+    const stats = validateComputedExpr(expr, `spec.computed.${key}`, deps, errors);
+    if (stats.depth > MAX_COMPUTED_DEPTH) {
+      errors.push(`spec.computed.${key} depth ${stats.depth} exceeds max ${MAX_COMPUTED_DEPTH}.`);
+    }
+    if (stats.nodes > MAX_COMPUTED_NODES) {
+      errors.push(`spec.computed.${key} node count ${stats.nodes} exceeds max ${MAX_COMPUTED_NODES}.`);
+    }
+    depGraph[key] = deps;
+  }
+  const visiting = new Set<string>();
+  const visited = new Set<string>();
+  const dfs = (k: string) => {
+    if (visited.has(k)) return;
+    if (visiting.has(k)) {
+      errors.push(`spec.computed cycle involving '${k}'.`);
+      return;
+    }
+    if (!depGraph[k]) return;
+    visiting.add(k);
+    for (const d of depGraph[k]) {
+      if (d in depGraph) dfs(d);
+    }
+    visiting.delete(k);
+    visited.add(k);
+  };
+  for (const k of Object.keys(depGraph)) dfs(k);
+}
 
 function childNodes(node: Record<string, unknown>): Record<string, unknown>[] {
   const out: Record<string, unknown>[] = [];
@@ -452,8 +579,8 @@ export function validateWidgetSpecObject(spec: unknown): string[] {
   }
   const s = spec as Record<string, unknown>;
 
-  if (s.schemaVersion !== 2) {
-    errors.push(`Unsupported schemaVersion ${String(s.schemaVersion)}; expected 2.`);
+  if (s.schemaVersion !== 1) {
+    errors.push(`Unsupported schemaVersion ${String(s.schemaVersion)}; expected 1.`);
   }
   if (typeof s.title !== "string" || s.title.trim().length === 0) {
     errors.push("spec.title is required (1..32 chars).");
@@ -479,12 +606,44 @@ export function validateWidgetSpecObject(spec: unknown): string[] {
       errors.push(`spec.accessorySummary.sfSymbol '${String(sum.sfSymbol)}' is invalid.`);
     }
   }
-  if (!s.rootNode || typeof s.rootNode !== "object" || Array.isArray(s.rootNode)) {
-    errors.push("spec.rootNode is required and must be a WidgetNode object.");
+  if (s.layout !== undefined && (typeof s.layout !== "string" || !VALID_LAYOUT_SHELLS.has(s.layout))) {
+    errors.push(`spec.layout '${String(s.layout)}' is invalid.`);
+  }
+  if (s.computed !== undefined) {
+    validateComputedMap(s.computed, errors);
+  }
+
+  const hasShell = typeof s.layout === "string" && s.layout !== "custom" && VALID_LAYOUT_SHELLS.has(s.layout);
+  const slotEntries: [string, Record<string, unknown>][] = [];
+  if (s.slots !== undefined) {
+    if (!s.slots || typeof s.slots !== "object" || Array.isArray(s.slots)) {
+      errors.push("spec.slots must be an object keyed by slot name.");
+    } else {
+      for (const [slotName, slotNode] of Object.entries(s.slots as Record<string, unknown>)) {
+        if (!VALID_LAYOUT_SLOTS.has(slotName)) {
+          errors.push(`spec.slots.${slotName} is not a valid slot name.`);
+          continue;
+        }
+        if (slotNode === undefined || slotNode === null) continue;
+        if (typeof slotNode !== "object" || Array.isArray(slotNode)) {
+          errors.push(`spec.slots.${slotName} must be a WidgetNode object.`);
+        } else {
+          slotEntries.push([slotName, slotNode as Record<string, unknown>]);
+        }
+      }
+    }
+  }
+
+  const hasRoot = s.rootNode !== undefined && s.rootNode !== null;
+  if (!hasRoot && !(hasShell && slotEntries.length > 0)) {
+    errors.push("spec.rootNode is required unless layout (non-custom) and non-empty slots are provided.");
+    return errors;
+  }
+  if (hasRoot && (typeof s.rootNode !== "object" || Array.isArray(s.rootNode))) {
+    errors.push("spec.rootNode must be a WidgetNode object.");
     return errors;
   }
 
-  const root = s.rootNode as Record<string, unknown>;
   const components: Record<string, Record<string, unknown>> = {};
   if (s.components !== undefined) {
     if (!s.components || typeof s.components !== "object" || Array.isArray(s.components)) {
@@ -503,13 +662,6 @@ export function validateWidgetSpecObject(spec: unknown): string[] {
     }
   }
 
-  const expandedRoot = expandComponents(root, components, errors, "rootNode");
-  if (!expandedRoot) return errors;
-  const depth = treeDepth(expandedRoot);
-  if (depth > MAX_DEPTH) errors.push(`Widget tree depth ${depth} exceeds max ${MAX_DEPTH}.`);
-  const count = nodeCount(expandedRoot);
-  if (count > MAX_NODES) errors.push(`Widget node count ${count} exceeds max ${MAX_NODES}.`);
-
   const allowedDomains = new Set<string>();
   if (Array.isArray(s.allowedDomains)) {
     for (const d of s.allowedDomains) {
@@ -517,7 +669,29 @@ export function validateWidgetSpecObject(spec: unknown): string[] {
     }
   }
 
-  validateNode(expandedRoot, allowedDomains, errors, "rootNode");
+  if (hasRoot) {
+    const root = s.rootNode as Record<string, unknown>;
+    const expandedRoot = expandComponents(root, components, errors, "rootNode");
+    if (expandedRoot) {
+      const depth = treeDepth(expandedRoot);
+      if (depth > MAX_DEPTH) errors.push(`Widget tree depth ${depth} exceeds max ${MAX_DEPTH}.`);
+      const count = nodeCount(expandedRoot);
+      if (count > MAX_NODES) errors.push(`Widget node count ${count} exceeds max ${MAX_NODES}.`);
+      validateNode(expandedRoot, allowedDomains, errors, "rootNode");
+    }
+  }
+
+  let totalSlotNodes = 0;
+  for (const [slotName, slotNode] of slotEntries) {
+    const expandedSlot = expandComponents(slotNode, components, errors, `slots.${slotName}`);
+    if (!expandedSlot) continue;
+    const slotDepth = treeDepth(expandedSlot);
+    if (slotDepth > MAX_DEPTH) errors.push(`slots.${slotName} depth ${slotDepth} exceeds max ${MAX_DEPTH}.`);
+    totalSlotNodes += nodeCount(expandedSlot);
+    if (totalSlotNodes > MAX_NODES) errors.push(`Total slot node count ${totalSlotNodes} exceeds max ${MAX_NODES}.`);
+    validateNode(expandedSlot, allowedDomains, errors, `slots.${slotName}`);
+  }
+
   for (const [name, definition] of Object.entries(components)) {
     const expandedDefinition = expandComponents(definition, components, errors, `components.${name}`);
     if (!expandedDefinition) continue;

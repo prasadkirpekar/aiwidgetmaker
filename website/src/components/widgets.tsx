@@ -29,13 +29,18 @@ export function MeetingWidget({
   interactive?: boolean;
 }) {
   const dark = surface === "dark";
+  const tinted = surface === "tinted";
   return (
     <div
-      className={`${cardBase} text-white ${className}`}
+      className={`${cardBase} ${tinted ? "text-foreground" : "text-white"} ${className}`}
       style={{
-        background: surface === "tinted" ? "rgba(37,99,235,0.16)" : dark ? "#172554" : "#1D4ED8",
-        color: surface === "tinted" ? undefined : "#FFFFFF",
-        border: dark ? "1px solid rgba(147,197,253,0.25)" : undefined,
+        background: tinted ? "rgba(37,99,235,0.16)" : dark ? "#172554" : "#1D4ED8",
+        color: tinted ? undefined : "#FFFFFF",
+        border: tinted
+          ? "1px solid rgba(37,99,235,0.28)"
+          : dark
+            ? "1px solid rgba(147,197,253,0.25)"
+            : undefined,
       }}
     >
       <div className="flex items-center justify-between gap-2">
@@ -43,8 +48,10 @@ export function MeetingWidget({
         <Link
           href="/gallery/next-meeting/"
           aria-label="Open the Next Calendar Meeting template"
-          className="inline-flex min-h-8 items-center rounded-full bg-white px-3 text-xs font-bold hover:opacity-90"
-          style={{ color: "#1D4ED8" }}
+          className={`inline-flex min-h-8 items-center rounded-full px-3 text-xs font-bold hover:opacity-90 ${
+            tinted ? "bg-accent text-white" : "bg-white"
+          }`}
+          style={tinted ? undefined : { color: "#1D4ED8" }}
         >
           Join
         </Link>
@@ -55,8 +62,8 @@ export function MeetingWidget({
         <li>• Decide team offsite</li>
         <li>• Cedar + video</li>
       </ul>
-      <div className="mt-3 border-t border-white/20 pt-2 text-[11px] opacity-80">
-        EventKit + AI · updates on iOS schedule
+      <div className={`mt-3 border-t pt-2 text-[11px] opacity-80 ${tinted ? "border-foreground/15" : "border-white/20"}`}>
+        Apple Calendar · updates on schedule
       </div>
     </div>
   );
@@ -76,20 +83,25 @@ export function CountdownWidget({
 }) {
   const [done, setDone] = useState<boolean[]>([true, false, false]);
   const dark = surface === "dark";
+  const tinted = surface === "tinted";
   const left = done.filter((d) => !d).length;
   const filled = Math.round(((done.filter(Boolean).length) / done.length) * 10);
   return (
     <div
-      className={`${cardBase} text-white ${className}`}
+      className={`${cardBase} ${tinted ? "text-foreground" : "text-white"} ${className}`}
       style={{
-        background: surface === "tinted" ? "rgba(37,99,235,0.16)" : dark ? "#4C0519" : "#9F1239",
-        color: surface === "tinted" ? undefined : "#FFFFFF",
-        border: dark ? "1px solid rgba(253,164,175,0.25)" : undefined,
+        background: tinted ? "rgba(37,99,235,0.16)" : dark ? "#4C0519" : "#9F1239",
+        color: tinted ? undefined : "#FFFFFF",
+        border: tinted
+          ? "1px solid rgba(37,99,235,0.28)"
+          : dark
+            ? "1px solid rgba(253,164,175,0.25)"
+            : undefined,
       }}
     >
       <div className="flex items-center justify-between text-xs">
         <Kicker className="opacity-85">Thu, Jan 14</Kicker>
-        <span className="font-semibold text-amber-300">
+        <span className={`font-semibold ${tinted ? "text-accent-text" : "text-amber-300"}`}>
           {left} {left === 1 ? "task" : "tasks"} left
         </span>
       </div>
@@ -99,7 +111,15 @@ export function CountdownWidget({
           <span
             key={i}
             className="h-1.5 rounded-full"
-            style={{ background: i < filled ? "#FFFFFF" : "rgba(255,255,255,0.28)" }}
+            style={{
+              background: tinted
+                ? i < filled
+                  ? "var(--accent)"
+                  : "rgba(15,23,42,0.18)"
+                : i < filled
+                  ? "#FFFFFF"
+                  : "rgba(255,255,255,0.28)",
+            }}
           />
         ))}
       </div>
@@ -116,7 +136,13 @@ export function CountdownWidget({
             aria-label={`${done[idx] ? "Mark incomplete" : "Mark complete"}: ${label}`}
             className="min-h-8 rounded-full px-2.5 text-xs font-medium transition hover:opacity-85 disabled:cursor-default"
             style={{
-              background: done[idx] ? "rgba(255,255,255,0.28)" : "rgba(255,255,255,0.16)",
+              background: tinted
+                ? done[idx]
+                  ? "rgba(37,99,235,0.22)"
+                  : "rgba(15,23,42,0.08)"
+                : done[idx]
+                  ? "rgba(255,255,255,0.28)"
+                  : "rgba(255,255,255,0.16)",
               textDecoration: done[idx] ? "line-through" : "none",
             }}
           >
@@ -150,7 +176,7 @@ export function PickleballWidget({
   };
   return (
     <div
-      className={`${cardBase} ${className}`}
+      className={`@container ${cardBase} ${className}`}
       style={{
         background: surface === "tinted" ? "rgba(37,99,235,0.16)" : dark ? "#1A2E05" : "#D9F99D",
         color: surface === "tinted" ? undefined : dark ? "#D9F99D" : "#1A2E05",
@@ -186,7 +212,7 @@ export function PickleballWidget({
           }}
         >
           <span className="block text-3xl font-extrabold tabular-nums">{score.wins}</span>
-          <span className="mt-0.5 block text-xs font-semibold opacity-80">Wins · tap +1</span>
+          <span className="mt-0.5 block whitespace-nowrap text-[11px] font-semibold opacity-80">Wins · tap +1</span>
         </button>
         <button
           type="button"
@@ -203,7 +229,7 @@ export function PickleballWidget({
           }}
         >
           <span className="block text-3xl font-extrabold tabular-nums">{score.losses}</span>
-          <span className="mt-0.5 block text-xs font-semibold opacity-80">Losses · tap +1</span>
+          <span className="mt-0.5 block whitespace-nowrap text-[11px] font-semibold opacity-80">Losses · tap +1</span>
         </button>
       </div>
     </div>
@@ -228,7 +254,7 @@ export function WaterWidget({
   const tinted = surface === "tinted";
   return (
     <div
-      className={`${cardBase} ${className}`}
+      className={`@container ${cardBase} ${className}`}
       style={{
         background: tinted
           ? "rgba(37,99,235,0.16)"
@@ -251,38 +277,40 @@ export function WaterWidget({
           Local · Free
         </span>
       </div>
-      <div className="mt-3 flex items-center gap-2.5">
-        <div className="relative h-14 w-14 shrink-0" aria-hidden="true">
-          <svg viewBox="0 0 68 68" className="h-full w-full -rotate-90">
-            <circle cx="34" cy="34" r={r} fill="none" strokeWidth="7" className="stroke-surface-2" />
-            <circle
-              cx="34"
-              cy="34"
-              r={r}
-              fill="none"
-              stroke="#2563EB"
-              strokeWidth="7"
-              strokeLinecap="round"
-              strokeDasharray={c}
-              strokeDashoffset={c - (Math.min(cups, goal) / goal) * c}
-              className="transition-all duration-300"
-            />
-          </svg>
-          <span className="absolute inset-0 flex items-center justify-center text-xs font-bold tabular-nums">
-            {cups}/{goal}
-          </span>
-        </div>
-        <div className="min-w-0 flex-1">
-          <div className="text-base font-bold leading-tight tracking-tight whitespace-nowrap">
-            {cups} of {goal} cups
+      <div className="mt-3 flex flex-wrap items-center gap-3 @[320px]:flex-nowrap">
+        <div className="flex min-w-0 flex-1 items-center gap-2.5">
+          <div className="relative h-14 w-14 shrink-0" aria-hidden="true">
+            <svg viewBox="0 0 68 68" className="h-full w-full -rotate-90">
+              <circle cx="34" cy="34" r={r} fill="none" strokeWidth="7" className="stroke-surface-2" />
+              <circle
+                cx="34"
+                cy="34"
+                r={r}
+                fill="none"
+                stroke="#2563EB"
+                strokeWidth="7"
+                strokeLinecap="round"
+                strokeDasharray={c}
+                strokeDashoffset={c - (Math.min(cups, goal) / goal) * c}
+                className="transition-all duration-300"
+              />
+            </svg>
+            <span className="absolute inset-0 flex items-center justify-center text-xs font-bold tabular-nums">
+              {cups}/{goal}
+            </span>
           </div>
-          <div className="mt-0.5 text-xs" style={{ color: dark ? "#94A3B8" : undefined }}>
-            {goal - cups === 0
-              ? "Goal reached ✓"
-              : `${goal - cups} ${goal - cups === 1 ? "cup" : "cups"} to goal`}
+          <div className="min-w-0 flex-1">
+            <div className="text-base font-bold leading-tight tracking-tight">
+              {cups} of {goal} cups
+            </div>
+            <div className="mt-0.5 text-xs" style={{ color: dark ? "#94A3B8" : undefined }}>
+              {goal - cups === 0
+                ? "Goal reached ✓"
+                : `${goal - cups} ${goal - cups === 1 ? "cup" : "cups"} to goal`}
+            </div>
           </div>
         </div>
-        <div className="flex shrink-0 items-center gap-1">
+        <div className="flex shrink-0 items-center gap-1.5">
           <button
             type="button"
             disabled={!interactive}

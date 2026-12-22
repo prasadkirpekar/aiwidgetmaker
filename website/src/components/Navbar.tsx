@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from "react";
 const NAV_LINKS = [
   { href: "/features/", label: "Features" },
   { href: "/studio/", label: "Studio" },
+  { href: "/plugins/", label: "Plugins" },
   { href: "/gallery/", label: "Gallery" },
   { href: "/pricing/", label: "Pricing" },
   { href: "/support/", label: "Support" },
@@ -39,7 +40,7 @@ export function Navbar() {
 
   return (
     <header className="pointer-events-none fixed inset-x-0 top-3 z-50 flex justify-center px-3 sm:top-5 sm:px-6">
-      <div className="pointer-events-auto w-full max-w-5xl">
+      <div className="pointer-events-auto w-full max-w-6xl">
         <div className="flex items-center justify-between gap-2 rounded-full border border-border bg-surface/85 py-2 pl-3 pr-2 shadow-[0_10px_36px_rgba(15,23,42,0.14)] backdrop-blur-xl sm:pl-4">
           <Link href="/" className="flex shrink-0 items-center gap-2.5" aria-label="AI Widget Maker — home">
             <Image

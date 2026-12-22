@@ -168,7 +168,7 @@ def make_tpl(tid, title, category, description, skin_name, family, sym, root, sn
     skin = SKINS[skin_name]
     acc_t = (acc_title or title)[:40]
     spec = {
-        "schemaVersion": 2,
+        "schemaVersion": 1,
         "id": tid,
         "title": title,
         "kind": "custom",

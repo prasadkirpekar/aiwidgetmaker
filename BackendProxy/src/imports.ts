@@ -220,8 +220,13 @@ export async function handleOpenLandingPage(env: Env, id: string): Promise<Respo
   });
 }
 
-export function handleConnectorRedirect(env: Env, target: "claude" | "chatgpt"): Response {
-  const configured = (target === "claude" ? env.CLAUDE_PLUGIN_URL : env.CHATGPT_PLUGIN_URL)?.trim();
+export function handleConnectorRedirect(env: Env, target: "claude" | "chatgpt" | "gemini"): Response {
+  const configuredMap = {
+    claude: env.CLAUDE_PLUGIN_URL,
+    chatgpt: env.CHATGPT_PLUGIN_URL,
+    gemini: env.GEMINI_PLUGIN_URL,
+  };
+  const configured = configuredMap[target]?.trim();
   if (configured && configured.startsWith("https://")) {
     return new Response(null, {
       status: 302,
@@ -229,18 +234,36 @@ export function handleConnectorRedirect(env: Env, target: "claude" | "chatgpt"):
     });
   }
 
-  const name = target === "claude" ? "Claude" : "ChatGPT";
-  const stepText =
-    target === "claude"
-      ? "Open <strong>Settings → Connectors → Add custom connector</strong> in Claude and paste this link."
-      : "Open <strong>Settings → Apps &amp; Connectors</strong> (Developer Mode) in ChatGPT and paste this link.";
+  const meta = {
+    chatgpt: {
+      name: "ChatGPT",
+      kind: "Plugin",
+      step: "Open <strong>Settings → Apps &amp; Connectors</strong> (Developer Mode) in ChatGPT and paste this link.",
+    },
+    claude: {
+      name: "Claude",
+      kind: "Connector",
+      step: "Open <strong>Settings → Connectors → Add custom connector</strong> in Claude and paste this link.",
+    },
+    gemini: {
+      name: "Gemini",
+      kind: "Connector",
+      step: "Open <strong>Customization → Connected Services → + Custom</strong> in Gemini and paste this link.",
+    },
+  }[target];
+  const { name, kind, step: stepText } = meta;
   const mcpUrl = "https://aiwidgetmaker.app/mcp";
+
+  const introText =
+    target === "gemini"
+      ? "Google does not offer a public Gemini connector directory yet, so you can connect directly using our MCP link (Gemini Web custom MCP where available, Gemini Enterprise, or Gemini CLI):"
+      : `Our official ${name} directory listing is coming soon. In the meantime, you can connect right away in seconds:`;
 
   const html = `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Add AI Widget Maker to ${name}</title>
+<title>Add AI Widget Maker ${kind} to ${name}</title>
 <style>
   *{box-sizing:border-box}
   body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",Roboto,sans-serif;background:#0b1120;color:#f8fafc;display:flex;min-height:100vh;align-items:center;justify-content:center;padding:24px}
@@ -253,18 +276,18 @@ export function handleConnectorRedirect(env: Env, target: "claude" | "chatgpt"):
 </style>
 </head>
 <body><main class="card">
-  <h1>Add to ${name}</h1>
-  <p>Our official ${name} directory listing is coming soon. In the meantime, you can connect right away in seconds:</p>
+  <h1>Add to ${name} (${kind})</h1>
+  <p>${introText}</p>
   <p>${stepText}</p>
   <div class="url-box">${mcpUrl}</div>
-  <button class="btn" id="copyBtn" type="button">Copy Connector Link</button>
+  <button class="btn" id="copyBtn" type="button">Copy MCP Link</button>
   <a class="btn ghost" href="${APP_STORE_URL}">Get AI Widget Maker on iOS</a>
 </main>
 <script>
   document.getElementById("copyBtn").addEventListener("click", async function() {
     try { await navigator.clipboard.writeText("${mcpUrl}"); this.textContent = "Copied!"; }
     catch (e) { window.prompt("Copy this link:", "${mcpUrl}"); }
-    setTimeout(() => { this.textContent = "Copy Connector Link"; }, 1800);
+    setTimeout(() => { this.textContent = "Copy MCP Link"; }, 1800);
   });
 </script>
 </body></html>`;

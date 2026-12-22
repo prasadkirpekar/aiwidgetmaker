@@ -1,13 +1,15 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { MeetingWidget } from "@/components/widgets";
 import { Breadcrumb, ChapterLabel, MosaicStrip, PageTitle, PrimaryPill, Sticker } from "@/components/mosaic";
 
-export const metadata: Metadata = {
-  title: "BYOK Providers",
+import { pageMeta } from "@/lib/seo";
+
+export const metadata: Metadata = pageMeta({
+  title: "BYOK API Keys for Custom Widgets",
   description:
-    "Bring your own Anthropic, Gemini, OpenAI, or custom endpoint key. Keys live in iOS Keychain, requests go direct from your iPhone, $0 app fee forever.",
-};
+    "Bring your own OpenAI, Anthropic, or Gemini API key to build custom iPhone widgets. Keys stay in iOS Keychain with $0 app fee forever.",
+  path: "/byok/",
+});
 
 const PROVIDERS = [
   {
@@ -35,7 +37,7 @@ const PROVIDERS = [
     connected: false,
   },
   {
-    name: "Custom / OpenRouter / Ollama",
+    name: "Custom / OpenRouter / Ollama (Coming Soon)",
     endpoint: "POST <your-base-url>/chat/completions",
     auth: "Bearer (optional for LAN Ollama)",
     builder: "Your chosen coder model",
@@ -54,21 +56,16 @@ export default function ByokPage() {
             { label: "BYOK" },
           ]}
         />
-        <div className="mt-8 grid items-end gap-8 lg:grid-cols-12">
-          <div className="lg:col-span-7">
-            <PageTitle
-              title="Your key."
-              highlight="Your iPhone."
-              sub="No intermediary server, no uploads, no app fee. BYOK is 100% free forever — you only ever pay your provider, directly."
-            />
-          </div>
-          <div className="hidden rotate-2 lg:col-span-5 lg:block">
-            <MeetingWidget interactive={false} />
-          </div>
+        <div className="mt-8 max-w-3xl">
+          <PageTitle
+            title="Your key."
+            highlight="Your iPhone."
+            sub="No intermediary server, no uploads, no app fee. BYOK is 100% free forever — you only ever pay your provider, directly."
+          />
         </div>
       </MosaicStrip>
 
-      <section className="mx-auto w-full max-w-7xl px-4 py-16 sm:px-6">
+      <section className="mx-auto w-full max-w-6xl px-4 py-16 sm:px-6">
         <ChapterLabel index="01" title="Providers — oversized rows, honest details" />
         <div className="mt-10 space-y-4">
           {PROVIDERS.map((p) => (
@@ -108,7 +105,7 @@ export default function ByokPage() {
 
       {/* Keychain band */}
       <section className="bg-ink text-white">
-        <div className="mx-auto w-full max-w-7xl px-4 py-16 sm:px-6 sm:py-20">
+        <div className="mx-auto w-full max-w-6xl px-4 py-16 sm:px-6 sm:py-20">
           <p className="font-mono text-[11px] font-bold tracking-[0.18em] text-brandlime">
             CHAPTER 02
           </p>
@@ -134,19 +131,19 @@ export default function ByokPage() {
       </section>
 
       {/* Dual-model routing */}
-      <section className="mx-auto w-full max-w-7xl px-4 py-16 sm:px-6 sm:py-20">
+      <section className="mx-auto w-full max-w-6xl px-4 py-16 sm:px-6 sm:py-20">
         <ChapterLabel index="03" title="Dual-model routing, explained" />
         <div className="mt-10 flex flex-col items-stretch gap-3 lg:flex-row lg:items-center">
           <div className="flex-1 rounded-[24px] bg-cobalt p-6 text-white">
             <p className="font-mono text-[11px] font-bold tracking-widest text-white/70">BUILDER MODEL</p>
             <p className="mt-2 text-xl font-bold">Create &amp; edit</p>
-            <p className="mt-1 text-sm text-white/80">High-reasoning model writes the validated widget spec.</p>
+            <p className="mt-1 text-sm text-white/80">Smart model designs your widget from a sentence.</p>
           </div>
           <span aria-hidden="true" className="self-center text-2xl font-black text-accent-text">→</span>
           <div className="flex-1 rounded-[24px] border border-border bg-surface p-6 text-center shadow-sm">
-            <p className="font-mono text-[11px] font-bold tracking-widest text-muted">VALIDATED WIDGETSPEC</p>
-            <p className="mt-2 font-mono text-sm">depth ≤ 6 · nodes ≤ 40 · ≥ 11pt</p>
-            <p className="mt-1 text-sm text-muted">One automatic JSON-repair retry if a model misbehaves.</p>
+            <p className="font-mono text-[11px] font-bold tracking-widest text-muted">CHECKED FOR SAFETY</p>
+            <p className="mt-2 text-base font-semibold">Clean, readable &amp; native</p>
+            <p className="mt-1 text-sm text-muted">Automatic safety and layout check before anything renders.</p>
           </div>
           <span aria-hidden="true" className="self-center text-2xl font-black text-accent-text">→</span>
           <div className="flex-1 rounded-[24px] border-2 border-accent/40 bg-surface p-6 shadow-sm">
@@ -162,7 +159,7 @@ export default function ByokPage() {
         </p>
       </section>
 
-      <section className="mx-auto w-full max-w-7xl px-4 pb-20 sm:px-6">
+      <section className="mx-auto w-full max-w-6xl px-4 pb-20 sm:px-6">
         <div className="flex flex-wrap items-center justify-between gap-6 rounded-[28px] border border-border bg-surface p-8 shadow-sm">
           <div>
             <h2 className="text-2xl font-bold tracking-tight">Consent before anything leaves your phone</h2>

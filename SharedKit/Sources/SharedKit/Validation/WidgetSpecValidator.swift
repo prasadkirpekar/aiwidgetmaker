@@ -32,6 +32,9 @@ public enum WidgetSpecValidator {
     public static let maxDepth = 6
     public static let maxNodes = 40
     public static let maxComponents = 16
+    public static let maxComputed = 12
+    public static let maxComputedDepth = 6
+    public static let maxComputedNodes = 24
     public static let minFontPoints: Double = 11
 
     /// Validates and returns a repaired copy (HealthKit cadence forced per LLD §4.2.6).
@@ -99,6 +102,27 @@ public enum WidgetSpecValidator {
 
         var actions: [WidgetAction] = []
         collectActions(expandedRoot, into: &actions)
+
+        // Validate designer layout shell slots (component expansion, depth, shared node budget, actions).
+        if let slots = spec.slots, !slots.isEmpty {
+            var totalSlotNodes = 0
+            for (slotName, slotNode) in slots.allNodes {
+                var slotBudget = maxNodes
+                let expandedSlot = try expandComponents(slotNode, definitions: spec.components, stack: [], budget: &slotBudget)
+                let slotDepth = treeDepth(expandedSlot)
+                guard slotDepth <= maxDepth else { throw ValidationError.treeTooDeep(depth: slotDepth) }
+                totalSlotNodes += nodeCount(expandedSlot)
+                guard totalSlotNodes <= maxNodes else { throw ValidationError.tooManyNodes(count: totalSlotNodes) }
+                try validateNode(expandedSlot)
+                collectActions(expandedSlot, into: &actions)
+                _ = slotName
+            }
+        }
+
+        // Validate safe computed expressions (keys, bounds, depth, node count, cycles).
+        if let computed = spec.computed, !computed.isEmpty {
+            try validateComputed(computed)
+        }
         for action in actions {
             switch action {
             case .openURL(let template, let host):
@@ -394,7 +418,7 @@ public enum WidgetSpecValidator {
         budget: inout Int
     ) throws -> WidgetNode {
         guard budget > 0 else {
-            throw ValidationError.invalidNodeParameter("expanded widget layout exceeds max \(maxNodes) nodes")
+            throw ValidationError.tooManyNodes(count: maxNodes + 1)
         }
         budget -= 1
         if case .component(let name) = node {
@@ -468,6 +492,81 @@ public enum WidgetSpecValidator {
         default: break
         }
         node.children.forEach { collectActions($0, into: &out) }
+    }
+
+    private static func validateComputed(_ computed: [String: WidgetComputedExpression]) throws {
+        guard computed.count <= maxComputed else {
+            throw ValidationError.invalidNodeParameter("computed max \(maxComputed) entries")
+        }
+        for (key, expr) in computed {
+            guard isValidComputedKey(key) else {
+                throw ValidationError.invalidNodeParameter("computed key '\(key)' must match [A-Za-z][A-Za-z0-9_]{0,31}")
+            }
+            let depth = expr.depth()
+            guard depth <= maxComputedDepth else {
+                throw ValidationError.invalidNodeParameter("computed '\(key)' depth \(depth) exceeds max \(maxComputedDepth)")
+            }
+            let nodes = expr.nodeCount()
+            guard nodes <= maxComputedNodes else {
+                throw ValidationError.invalidNodeParameter("computed '\(key)' node count \(nodes) exceeds max \(maxComputedNodes)")
+            }
+            try validateComputedExpr(expr, key: key)
+        }
+        // Detect cycles among computed keys.
+        var visiting: Set<String> = []
+        var visited: Set<String> = []
+        func dfs(_ key: String) throws {
+            if visited.contains(key) { return }
+            if visiting.contains(key) {
+                throw ValidationError.invalidNodeParameter("computed cycle involving '\(key)'")
+            }
+            guard let expr = computed[key] else { return }
+            visiting.insert(key)
+            var deps: Set<String> = []
+            expr.referencedKeys(into: &deps)
+            for dep in deps where computed[dep] != nil {
+                try dfs(dep)
+            }
+            visiting.remove(key)
+            visited.insert(key)
+        }
+        for key in computed.keys { try dfs(key) }
+    }
+
+    private static func validateComputedExpr(_ expr: WidgetComputedExpression, key: String) throws {
+        guard expr.args.count <= 6 else {
+            throw ValidationError.invalidNodeParameter("computed '\(key)' op '\(expr.op.rawValue)' max 6 args")
+        }
+        for arg in expr.args {
+            switch arg {
+            case .number(let n):
+                guard n.isFinite else {
+                    throw ValidationError.invalidNodeParameter("computed '\(key)' contains non-finite number")
+                }
+            case .string(let s):
+                guard s.count <= 64 else {
+                    throw ValidationError.invalidNodeParameter("computed '\(key)' string literal exceeds 64 chars")
+                }
+            case .bind(let b):
+                guard isValidBindingKey(b) else {
+                    throw ValidationError.invalidNodeParameter("computed '\(key)' invalid bind key '\(b)'")
+                }
+            case .expr(let nested):
+                try validateComputedExpr(nested, key: key)
+            case .bool, .null:
+                break
+            }
+        }
+    }
+
+    private static func isValidComputedKey(_ key: String) -> Bool {
+        guard (1...32).contains(key.count) else { return false }
+        let scalars = Array(key.unicodeScalars)
+        guard let first = scalars.first,
+              (65...90).contains(first.value) || (97...122).contains(first.value) else { return false }
+        return scalars.allSatisfy {
+            (48...57).contains($0.value) || (65...90).contains($0.value) || (97...122).contains($0.value) || $0 == "_"
+        }
     }
 
     public static func isMutatingToolName(_ name: String) -> Bool {

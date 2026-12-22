@@ -1,31 +1,28 @@
 import type { Metadata } from "next";
 import { CHANGELOG } from "@/data/content";
 import { Breadcrumb, MosaicStrip, PageTitle, PrimaryPill, Sticker } from "@/components/mosaic";
-import { WaterWidget } from "@/components/widgets";
 
-export const metadata: Metadata = {
-  title: "What’s New",
+import { pageMeta } from "@/lib/seo";
+
+export const metadata: Metadata = pageMeta({
+  title: "What’s New — AI Widget Maker Releases",
   description:
-    "AI Widget Maker changelog: Widget Studio, Template Gallery, BYOK providers, and data sources & Remote MCP.",
-};
+    "Release notes for AI Widget Maker: ChatGPT, Claude & Gemini import, adaptive custom widget sizes, Widget AI credits, and 142 templates.",
+  path: "/changelog/",
+});
 
 export default function ChangelogPage() {
   return (
     <main className="flex-1">
       <MosaicStrip>
         <Breadcrumb items={[{ label: "HOME", href: "/" }, { label: "WHAT’S NEW" }]} />
-        <div className="mt-8 grid items-end gap-8 lg:grid-cols-12">
-          <div className="lg:col-span-7">
-            <PageTitle
-              title="What’s new"
-              sub="Shipped milestones, honestly labelled — including the platform limits we design around rather than promise away."
-            />
-            <div className="mt-5">
-              <Sticker tone="lime">V1.0 · CURRENT</Sticker>
-            </div>
-          </div>
-          <div className="hidden rotate-1 lg:col-span-5 lg:block">
-            <WaterWidget interactive={false} />
+        <div className="mt-8 max-w-3xl">
+          <PageTitle
+            title="What’s new"
+            sub="Shipped milestones, honestly labelled — including the platform limits we design around rather than promise away."
+          />
+          <div className="mt-5">
+            <Sticker tone="lime">V1.2 · CURRENT</Sticker>
           </div>
         </div>
       </MosaicStrip>
@@ -58,9 +55,9 @@ export default function ChangelogPage() {
         <div className="mt-16 rounded-[28px] border border-border bg-surface p-7 shadow-sm">
           <h2 className="text-lg font-bold tracking-tight">Honest limits, on the record</h2>
           <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted">
-            Refresh stays Auto (iOS) / Hourly / Manual-Tap because WidgetKit budgets are real;
-            Extra Large widgets are iPad-only; Health refreshes when unlocked. We’d rather
-            ship smaller promises we keep than bigger ones iOS breaks.
+            Refresh stays Auto (iOS) / Hourly / Manual-Tap because iOS budgets are real; Extra
+            Large widgets are iPad-only; upcoming Health/Weather/API integrations are clearly marked
+            as roadmap items. We’d rather ship smaller promises we keep than bigger ones iOS breaks.
           </p>
         </div>
 

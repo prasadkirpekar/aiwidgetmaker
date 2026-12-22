@@ -13,3 +13,8 @@
 **/.turbo/
 **/*.tsbuildinfo
 **/.eslintcache
+
+# Promo video build outputs & captured media
+promo/out/
+promo/assets/
+promo/captures/

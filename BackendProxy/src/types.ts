@@ -33,9 +33,10 @@ export type Env = {
   OPENAI_APPS_CHALLENGE?: string;
   CLAUDE_PLUGIN_URL?: string;
   CHATGPT_PLUGIN_URL?: string;
+  GEMINI_PLUGIN_URL?: string;
 };
 
-export const SCHEMA_VERSION = "v4";
+export const SCHEMA_VERSION = "v5";
 export const STARTER_CREDITS = 5;
 export const COST = { builder: 1, refresh: 1 } as const;
 export const BUNDLE_ID = "app.aiwidgetmaker";
@@ -48,9 +49,9 @@ export const PACK_CREDITS: Record<string, number> = {
 };
 
 export const DEFAULT_AI_GATEWAY_ID = "default";
-export const DEFAULT_PRIMARY_MODEL = "google/gemini-3.7-flash";
+export const DEFAULT_PRIMARY_MODEL = "openai/gpt-4.1-mini";
 export const DEFAULT_FAST_EDIT_MODEL = "google/gemini-2.5-flash-lite";
-export const DEFAULT_FALLBACK_MODEL = "openai/gpt-4.1-mini";
+export const DEFAULT_FALLBACK_MODEL = "google/gemini-3.7-flash";
 export const DEFAULT_SAFETY_FALLBACK_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 
 export const MAX_USER_CALLS_PER_HOUR = 15;

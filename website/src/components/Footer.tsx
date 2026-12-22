@@ -9,6 +9,7 @@ const COLUMNS: { title: string; links: { href: string; label: string }[] }[] = [
     links: [
       { href: "/features/", label: "Features" },
       { href: "/studio/", label: "Widget Studio" },
+      { href: "/plugins/", label: "Plugins & Connectors" },
       { href: "/gallery/", label: "Template Gallery" },
       { href: "/pricing/", label: "Pricing" },
       { href: "/download/", label: "Download" },
@@ -17,6 +18,7 @@ const COLUMNS: { title: string; links: { href: string; label: string }[] }[] = [
   {
     title: "Resources",
     links: [
+      { href: "/guides/", label: "Custom Widget Guides" },
       { href: "/support/", label: "Support & FAQ" },
       { href: "/support/faq/", label: "FAQ" },
       { href: "/byok/", label: "BYOK Providers" },
@@ -52,13 +54,13 @@ export function Footer() {
               <div>
                 <p className="text-base font-bold tracking-tight">AI Widget Maker</p>
                 <p className="text-xs text-white/60">
-                  Native iOS 17+ Widget Studio · Zero Subscriptions
+                  Native iOS Widget Studio · Zero Subscriptions
                 </p>
               </div>
             </div>
             <p className="mt-5 max-w-xs text-sm leading-relaxed text-white/65">
-              Describe a widget in a sentence. Tap it on your Home Screen. Your keys and
-              your data stay on your iPhone.
+              Describe a widget in a sentence. Create custom interactive iPhone widgets with AI —
+              or start from 142 live templates. Your keys and data stay on your iPhone.
             </p>
             <div className="mt-6">
               <ThemeControl />
@@ -96,7 +98,7 @@ export function Footer() {
         </p>
 
         <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-6 text-xs text-white/55">
-          <p>© 2026 AI Widget Maker · iOS 17+ · Free + BYOK, zero subscriptions</p>
+          <p>© 2026 AI Widget Maker · iPhone &amp; iPad · 140+ templates · Zero subscriptions</p>
           <a href={`mailto:${SUPPORT_EMAIL}`} className="transition hover:text-white">
             {SUPPORT_EMAIL}
           </a>

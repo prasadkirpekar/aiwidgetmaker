@@ -3,18 +3,22 @@ import Link from "next/link";
 import { CountdownWidget, MeetingWidget, WaterWidget } from "@/components/widgets";
 import { Breadcrumb, ChapterLabel, PrimaryPill, Sticker } from "@/components/mosaic";
 import { PickerToggle } from "@/components/interactive";
+import { APP_STORE_URL } from "@/data/content";
 
-export const metadata: Metadata = {
-  title: "Download for iOS",
+import { pageMeta } from "@/lib/seo";
+
+export const metadata: Metadata = pageMeta({
+  title: "Download AI Widget Maker for iOS",
   description:
-    "Get AI Widget Maker for iPhone and iPad (iOS 17+). Free Local Builder, offline templates, optional BYOK — zero subscriptions.",
-};
+    "Download AI Widget Maker for iPhone and iPad. Describe a widget in a sentence to create custom interactive widgets with AI — zero subscriptions.",
+  path: "/download/",
+});
 
 const STEPS = [
   ["Open the Studio", "Describe a widget, or pick a starter prompt. No account, no key needed."],
-  ["Describe or pick a template", "Plain English in, live interactive widget out — validated before it renders."],
+  ["Describe or pick a template", "Any language in, live interactive widget out — validated before it renders."],
   ["Add it via the picker", "Long-press Home Screen → Edit → AI Widget Maker → Add Widget → Edit Widget to choose."],
-  ["Tap it on your Home Screen", "+1 water, toggle a task, record a win — AppIntents update instantly, app closed."],
+  ["Tap it on your Home Screen", "+1 water, toggle a task, or log a win — updates instantly without opening the app."],
 ];
 
 export default function DownloadPage() {
@@ -30,11 +34,11 @@ export default function DownloadPage() {
             backgroundSize: "30px 30px",
           }}
         />
-        <div className="relative mx-auto w-full max-w-7xl px-4 pb-14 pt-36 sm:px-6 sm:pt-44">
+        <div className="relative mx-auto w-full max-w-6xl px-4 pb-14 pt-36 sm:px-6 sm:pt-44">
           <Breadcrumb items={[{ label: "HOME", href: "/" }, { label: "DOWNLOAD" }]} />
           <div className="mt-8 grid items-center gap-10 lg:grid-cols-12">
             <div className="relative z-10 lg:col-span-7">
-              <Sticker tone="blue">● iOS 17+ · IPHONE &amp; IPAD</Sticker>
+              <Sticker tone="blue">● NATIVE iOS · IPHONE &amp; IPAD</Sticker>
               <h1 className="mt-5 text-[44px] font-black leading-[1.12] tracking-[-0.03em] sm:text-6xl lg:text-7xl">
                 Your Home Screen is{" "}
                 <span className="inline-block whitespace-nowrap rounded-[14px] bg-cobalt px-3 py-0.5 text-white">
@@ -46,43 +50,42 @@ export default function DownloadPage() {
                 from your Home Screen.
               </p>
               <div className="mt-8 flex flex-wrap items-center gap-3">
-                {/* Connect the live App Store listing URL here at launch. */}
-                <PrimaryPill href="/download/#install">Download on the App Store</PrimaryPill>
+                <PrimaryPill href={APP_STORE_URL}>Download on the App Store</PrimaryPill>
                 <PrimaryPill href="/studio/" className="bg-ink hover:bg-black">
                   See the Studio first →
                 </PrimaryPill>
               </div>
               <p className="mt-3 font-mono text-[11px] font-semibold tracking-wider text-muted">
-                APP STORE LINK CONNECTS AT LAUNCH · FREE TO DOWNLOAD
+                LIVE ON THE APP STORE · FREE TO DOWNLOAD
               </p>
               <div className="mt-6 flex flex-wrap gap-2">
                 <Sticker>IOS 17+</Sticker>
                 <Sticker>IPHONE &amp; IPAD</Sticker>
-                <Sticker>NO ACCOUNT</Sticker>
+                <Sticker>140+ TEMPLATES</Sticker>
                 <Sticker tone="lime">NO SUBSCRIPTION</Sticker>
               </div>
             </div>
             <div className="hidden space-y-5 lg:col-span-5 lg:block" aria-hidden="true">
-              <div className="rotate-1">
+              <div className="">
                 <MeetingWidget interactive={false} />
               </div>
-              <div className="-rotate-1">
+              <div className="">
                 <CountdownWidget interactive={false} />
               </div>
             </div>
-            <div className="relative z-10 max-w-sm rotate-1 lg:hidden">
+            <div className="relative z-10 max-w-sm lg:hidden">
               <WaterWidget />
             </div>
           </div>
         </div>
       </section>
 
-      <section className="mx-auto w-full max-w-7xl px-4 py-16 sm:px-6" id="install">
+      <section className="mx-auto w-full max-w-6xl px-4 py-16 sm:px-6" id="install">
         <ChapterLabel index="01" title="Free means free" />
         <div className="mt-8 grid gap-4 sm:grid-cols-3">
           {[
             ["Local Builder", "Build widgets offline on-device. No key, no account, no meter running."],
-            ["Template Gallery", "8 offline templates — Use free, or Customize in the Studio."],
+            ["Template Gallery", "140+ templates — Use free, or Customize in the Studio."],
             ["BYOK (optional)", "$0 app fee forever. Your key in Keychain, billed by your provider only."],
           ].map(([t, b]) => (
             <div key={t} className="rounded-[24px] border border-border bg-surface p-6 shadow-sm">
@@ -96,7 +99,7 @@ export default function DownloadPage() {
         </p>
       </section>
 
-      <section className="mx-auto w-full max-w-7xl px-4 pb-16 sm:px-6">
+      <section className="mx-auto w-full max-w-6xl px-4 pb-16 sm:px-6">
         <ChapterLabel index="02" title="Install → Home Screen in 2 minutes" />
         <div className="mt-10 grid gap-5 md:grid-cols-2 lg:grid-cols-4">
           {STEPS.map(([t, b], i) => (
@@ -122,7 +125,7 @@ export default function DownloadPage() {
         </p>
       </section>
 
-      <section className="mx-auto w-full max-w-7xl px-4 pb-20 sm:px-6">
+      <section className="mx-auto w-full max-w-6xl px-4 pb-20 sm:px-6">
         <ChapterLabel index="03" title="You choose what shows in the picker" />
         <div className="mt-8 grid items-center gap-8 lg:grid-cols-2">
           <PickerToggle />
@@ -136,10 +139,10 @@ export default function DownloadPage() {
         <div className="mt-12 flex flex-wrap items-center justify-between gap-5 rounded-[28px] bg-brandlime p-8 text-limeink">
           <div>
             <h2 className="text-2xl font-black tracking-tight">Ready when you are</h2>
-            <p className="mt-1 text-sm text-limeink/75">Free to download · iOS 17+ · Zero subscriptions</p>
+            <p className="mt-1 text-sm text-limeink/75">Free to download · Requires iOS 17 or later · Zero subscriptions</p>
           </div>
           <div className="flex flex-wrap gap-3">
-            <PrimaryPill href="/download/#install" className="bg-ink hover:bg-black">
+            <PrimaryPill href={APP_STORE_URL} className="bg-ink hover:bg-black">
               Download on the App Store
             </PrimaryPill>
             <PrimaryPill href="/changelog/" className="bg-white text-limeink hover:bg-white/85">

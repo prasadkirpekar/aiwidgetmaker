@@ -30,10 +30,10 @@ export default function NotFound() {
       <div aria-hidden="true" className="absolute right-[4%] top-40 hidden w-56 rotate-3 lg:block">
         <CountdownWidget interactive={false} className="p-3" />
       </div>
-      <div aria-hidden="true" className="absolute bottom-16 left-[8%] hidden w-52 rotate-2 lg:block">
+      <div aria-hidden="true" className="absolute bottom-16 left-[8%] hidden w-52 lg:block">
         <PickleballWidget interactive={false} className="p-3" />
       </div>
-      <div aria-hidden="true" className="absolute bottom-20 right-[7%] hidden w-60 -rotate-2 lg:block">
+      <div aria-hidden="true" className="absolute bottom-20 right-[7%] hidden w-60 lg:block">
         <WaterWidget interactive={false} className="p-3" />
       </div>
 

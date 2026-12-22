@@ -1,4 +1,4 @@
-# Directory Submission Checklist — Claude & ChatGPT (v1.2)
+# Directory Submission Checklist — ChatGPT Plugins, Claude Connectors & Gemini (v1.2)
 
 Publish the `plugin/` folder to a public GitHub repo (e.g., `https://github.com/aiwidgetmaker/plugin`) **after v1.2 is live on the App Store** so reviewers can test the one-tap iPhone import end-to-end.
 
@@ -7,6 +7,9 @@ Publish the `plugin/` folder to a public GitHub repo (e.g., `https://github.com/
 ## Live Endpoint Verification
 
 - **MCP URL:** `https://aiwidgetmaker.app/mcp`
+- **JSON Schema:** `https://api.aiwidgetmaker.app/v1/schema`
+- **Capability Manifest:** `https://api.aiwidgetmaker.app/v1/schema/manifest`
+- **Smart Redirects:** `https://aiwidgetmaker.app/chatgpt` · `/claude` · `/gemini`
 - **AASA:** `https://aiwidgetmaker.app/.well-known/apple-app-site-association`
 - **OpenAI Verification URL:** `https://aiwidgetmaker.app/.well-known/openai-apps-challenge`
 - **Web Fallback Card:** `https://aiwidgetmaker.app/open/<id>`
@@ -38,23 +41,31 @@ Publish the `plugin/` folder to a public GitHub repo (e.g., `https://github.com/
 
 ---
 
-## 1. Anthropic Claude Directory (`claude.ai/directory/manage`)
+## 1. OpenAI ChatGPT Plugin Directory (`platform.openai.com`)
+
+- [ ] Create app/plugin listing pointing at `https://aiwidgetmaker.app/mcp`.
+- [ ] Copy the domain verification token OpenAI issues and add it as a **plain_text** env var named `OPENAI_APPS_CHALLENGE` on Cloudflare Worker `aiwidgetmaker-api`.
+- [ ] Verify `curl https://aiwidgetmaker.app/.well-known/openai-apps-challenge` returns HTTP `200` with the exact token.
+- [ ] Upload Light & Dark square icons, short/long descriptions, privacy/terms URLs, and a 60–90s demo video.
+- [ ] Confirm no monetization/upsells appear in MCP responses (all credit purchases stay strictly inside the iOS app).
+- [ ] Submit (note: OpenAI allows one active review at a time), then set `CHATGPT_PLUGIN_URL` env var on Worker `aiwidgetmaker-api`.
+
+## 2. Anthropic Claude Connectors Directory (`claude.ai/directory/manage`)
 
 - [ ] Signed in with a paid Claude account.
 - [ ] Push `plugin/` to a public GitHub repo (no reserved words: `claude`, `anthropic`, `official`).
 - [ ] Confirm `README.md` >= 40 words, `LICENSE`, `.claude-plugin/plugin.json`, `.mcp.json`, and `skills/ai-widget-maker/SKILL.md` are at the repo root.
 - [ ] Submit either the **Remote MCP connector** (`https://aiwidgetmaker.app/mcp`) and/or the **Plugin repository URL**.
 - [ ] Auth setting: **None** (anonymous short-lived imports).
-- [ ] Paste **Reviewer Test Notes** below.
+- [ ] Paste **Reviewer Test Notes** below, then set `CLAUDE_PLUGIN_URL` env var on Worker `aiwidgetmaker-api`.
 
-## 2. OpenAI ChatGPT Directory (`platform.openai.com`)
+## 3. Google Gemini (Manual Custom MCP & Gemini CLI — No Public Directory)
 
-- [ ] Create app listing pointing at `https://aiwidgetmaker.app/mcp`.
-- [ ] Copy the domain verification token OpenAI issues and add it as a **plain_text** env var named `OPENAI_APPS_CHALLENGE` on Cloudflare Worker `aiwidgetmaker-api`.
-- [ ] Verify `curl https://aiwidgetmaker.app/.well-known/openai-apps-challenge` returns HTTP `200` with the exact token.
-- [ ] Upload Light & Dark square icons, short/long descriptions, privacy/terms URLs, and a 60–90s demo video.
-- [ ] Confirm no monetization/upsells appear in MCP responses (all credit purchases stay strictly inside the iOS app).
-- [ ] Submit (note: OpenAI allows one active review at a time).
+> Google does **not** currently offer a public, self-serve Gemini connector directory for third-party consumer apps. Skip directory submission here and support manual/developer setup instead:
+
+- [ ] Verify `https://aiwidgetmaker.app/mcp` works via Streamable HTTP in **Gemini Enterprise** (Custom MCP Data Store) or **Gemini CLI**.
+- [ ] Verify `gemini-extension.json` works cleanly in Gemini CLI (`gemini extensions install https://github.com/aiwidgetmaker/plugin`).
+- [ ] Optional: keep `https://aiwidgetmaker.app/gemini` as the copy-URL setup guide (only set `GEMINI_PLUGIN_URL` if Google launches a public listing later).
 
 ---
 

@@ -27,7 +27,7 @@ export const TEMPLATES: Template[] = [
     category: "Free · Local",
     kind: "water",
     prompt: "Daily hydration water ring with 8-cup tap tracker and +1 button.",
-    binds: ["Local counter snapshot", "Increment + undo AppIntents", "Wraps cleanly at goal"],
+    binds: ["Tracks your daily count", "One-tap +1 & undo", "Resets cleanly at your goal"],
     featured: true,
   },
   {
@@ -37,7 +37,7 @@ export const TEMPLATES: Template[] = [
     category: "Free · Local",
     kind: "pickleball",
     prompt: "Pickleball scoreboard tracking wins, losses, and one-tap Undo.",
-    binds: ["Local score snapshot", "Win / loss AppIntents", "Undo history stack"],
+    binds: ["Saved on your iPhone", "One-tap Win / Loss buttons", "Includes instant Undo"],
   },
   {
     slug: "next-meeting",
@@ -46,7 +46,7 @@ export const TEMPLATES: Template[] = [
     category: "Calendar & Health",
     kind: "meeting",
     prompt: "Morning meeting brief with countdown, prep bullets, and a Join button.",
-    binds: ["Apple Calendar (EventKit, read-only)", "Local prep bullets", "Join via allowed domain"],
+    binds: ["Apple Calendar (read-only)", "Private on-device prep notes", "Safe one-tap Join link"],
   },
   {
     slug: "launch-countdown",
@@ -55,7 +55,7 @@ export const TEMPLATES: Template[] = [
     category: "Productivity",
     kind: "countdown",
     prompt: "Launch countdown with days remaining and a tappable checklist.",
-    binds: ["Local date + checklist", "Toggle task AppIntent", "Tasks-left label updates live"],
+    binds: ["Date countdown + checklist", "Check off right on Home Screen", "Remaining count updates live"],
   },
   {
     slug: "github-prs-ci",
@@ -95,14 +95,6 @@ export const TEMPLATES: Template[] = [
   },
 ];
 
-export const TEMPLATE_CATEGORIES = [
-  "All",
-  "Free · Local",
-  "Productivity",
-  "Developer",
-  "Calendar & Health",
-] as const;
-
 export interface FaqGroup {
   id: string;
   title: string;
@@ -123,8 +115,16 @@ export const FAQ_GROUPS: FaqGroup[] = [
         a: "On iPhone: Small (2×2), Medium (4×2), and Large (4×4), plus Lock Screen circular, rectangular, and inline accessories. Extra Large (4×6) is iPad-only, so we never offer it on iPhone.",
       },
       {
+        q: "Can I build widgets using ChatGPT, Claude, or Gemini?",
+        a: "Yes. Connect our remote MCP endpoint (https://aiwidgetmaker.app/mcp) as a ChatGPT Plugin, Claude Connector, or Google Gemini Custom Connector (or Gemini CLI). It requires zero login and zero API keys, validates your widget, shows a live preview, and returns a one-tap link that opens straight in AI Widget Maker. Temporary links expire after 24 hours; imported widgets stay permanently on your iPhone.",
+      },
+      {
+        q: "How do Widget AI credits work?",
+        a: "Sign in with Apple (anonymous ID only — no email or name) to claim 5 free starter credits. Each built-in Widget AI build or edit uses 1 credit. Optional non-expiring consumable packs (60, 240, or 800 credits) are available anytime with zero subscriptions or auto-renewals. You can delete your account and credit balance anytime in Settings → Account → Delete Account.",
+      },
+      {
         q: "Do I need an account or an API key to start?",
-        a: "No. The Local Builder and the offline Template Gallery work immediately, with no account and no key. Adding your own AI key (BYOK) is optional and always $0 in app fees.",
+        a: "No. The Local Builder, 140+ templates, and ChatGPT/Claude/Gemini imports work without an API key. Sign in with Apple is only needed for hosted Widget AI credits.",
       },
     ],
   },
@@ -152,7 +152,7 @@ export const FAQ_GROUPS: FaqGroup[] = [
     items: [
       {
         q: "How does BYOK Mode work?",
-        a: "In Settings you can add an Anthropic, Google Gemini, OpenAI, or custom/OpenAI-compatible key. The key is stored only in your iPhone's iOS Keychain, and requests go directly from your device to your chosen provider — no intermediary server ever sees your key.",
+        a: "In Settings you can add an OpenAI, Anthropic, or Google Gemini API key. The key is stored only in your iPhone's iOS Keychain, and requests go directly from your device to your chosen provider — no intermediary server ever sees your key.",
       },
       {
         q: "What happens if my key is invalid (401)?",
@@ -186,29 +186,42 @@ export const FAQ_GROUPS: FaqGroup[] = [
 
 export const CHANGELOG = [
   {
+    version: "v1.2",
+    title: "ChatGPT, Claude & Gemini import + smarter layouts",
+    body: "Design widgets right inside ChatGPT, Claude, or Google Gemini and open them on your iPhone in one tap. Every widget automatically adapts across Small, Medium, and Large — with live progress, remaining totals, and badges that react on every tap, 140+ templates, and a new 4-step live Customize onboarding.",
+    chips: ["ChatGPT Plugin", "Claude Connector", "Gemini Setup", "140+ templates", "Live updates"],
+  },
+  {
+    version: "v1.1",
+    title: "Widget AI credits & 140+ templates",
+    body: "Launched hosted Widget AI with anonymous Sign in with Apple (5 free starter credits, optional non-expiring 60 / 240 / 800 credit packs, zero subscriptions) and expanded the Template Gallery to 140+ live templates.",
+    chips: ["Widget AI", "5 starter credits", "140+ templates"],
+  },
+  {
     version: "v1.0",
     title: "Widget Studio ships",
-    body: "Describe a widget in plain English in the Unified Studio and watch it appear as a live, interactive card — Cobalt, Berry, Lime, and Adaptive surfaces included, with Small/Medium/Large and Lock Screen sizes.",
-    chips: ["Unified Studio", "AppIntents taps", "Light / Dark / Tinted"],
+    body: "Describe a widget in any language in the Unified Studio and watch it appear as a live, interactive card — Cobalt, Berry, Lime, and Adaptive surfaces included, with Small/Medium/Large and Lock Screen sizes.",
+    chips: ["Unified Studio", "One-tap interactive", "Light / Dark / Tinted"],
   },
   {
     version: "Gallery",
     title: "Template Gallery",
-    body: "Eight offline templates you can Use as-is (free) or Customize in the Studio with AI — Water Tracker, Pickleball, Meeting Prep, Launch Countdown, GitHub, Remote MCP, Health, and Run Window.",
-    chips: ["8 templates", "Works offline", "Use · Customize"],
+    body: "Launched with eight initial offline templates — later expanded to 140+ live templates in v1.1/v1.2 — covering habits, countdowns, scores, meetings, and finance.",
+    chips: ["Initial 8 → 140+", "Works offline", "Use · Customize"],
   },
   {
     version: "BYOK",
     title: "Bring your own key",
-    body: "Anthropic, Google Gemini, OpenAI, and custom endpoints — keys in iOS Keychain, direct from your device, dual Builder/Refresh model routing, and an automatic JSON-repair retry when a model misbehaves.",
+    body: "OpenAI, Anthropic, and Google Gemini — keys stay securely on your iPhone, sent directly to your provider, with fast/smart model choices and automatic fixes if a reply looks off.",
     chips: ["Keychain-only keys", "$0 app fee forever", "401 handled inline"],
   },
   {
     version: "Data + MCP",
     title: "Data sources & Remote MCP",
-    body: "Calendar & Reminders, Health (when unlocked), rounded-location Open-Meteo, personal API tokens, and stateless read-only Remote MCP over POST — all cached honestly when limits hit.",
-    chips: ["Read-only by default", "Stateless MCP", "Cached fallbacks"],
+    body: "Live read-only Apple Calendar & Reminders on device, plus our roadmap for Health (when unlocked), rounded-location Open-Meteo weather, personal API tokens, and external read-only MCP sources.",
+    chips: ["Calendar live", "Roadmap marked", "Cached fallbacks"],
   },
 ];
 
 export const SUPPORT_EMAIL = "support@aiwidgetmaker.app";
+export const APP_STORE_URL = "https://apps.apple.com/app/ai-widget-maker/id6847517404";

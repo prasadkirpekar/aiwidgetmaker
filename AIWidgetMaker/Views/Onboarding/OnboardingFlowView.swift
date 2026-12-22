@@ -1,9 +1,31 @@
 import SwiftUI
 import SharedKit
 
-// LLD §9.2A — 3-step onboarding. ZERO mention of credits/BYOK/API keys anywhere.
+// 4-step onboarding: Sentence -> Interactive Play -> Customize -> Starter Vibe.
+// ZERO mention of credits/BYOK/API keys/external connectors anywhere.
 struct OnboardingFlowView: View {
     @Environment(AppCoordinator.self) private var coordinator
+    @Environment(\.colorScheme) private var colorScheme
+
+    @State private var obCustomTheme: WidgetSurfaceTheme = .cobalt
+    @State private var obCustomFont: FontDesignToken = .rounded
+    @State private var obCustomSize: WidgetFamilySize = .medium
+    @State private var obTriedCustomize = false
+
+    private let customThemes: [(theme: WidgetSurfaceTheme, label: String)] = [
+        (.cobalt, "Cobalt"),
+        (.emerald, "Emerald"),
+        (.obsidian, "Obsidian"),
+        (.berry, "Berry"),
+        (.lime, "Lime"),
+        (.cream, "Cream"),
+    ]
+    private let customFonts: [FontDesignToken] = [.system, .rounded, .serif, .monospaced]
+    private let customSizes: [(size: WidgetFamilySize, label: String)] = [
+        (.small, "Small"),
+        (.medium, "Medium"),
+        (.large, "Large"),
+    ]
 
     private var vibes: [(key: String, title: String, sub: String, dot: Color, prompt: String)] {
         var list: [(key: String, title: String, sub: String, dot: Color, prompt: String)] = [
@@ -22,22 +44,24 @@ struct OnboardingFlowView: View {
     var body: some View {
         VStack(spacing: 0) {
             topBar
-            GeometryReader { proxy in
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 16) {
-                        switch coordinator.obStep {
-                        case 0: stepHero
-                        case 1: stepPlayground
-                        default: stepVibe
-                        }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    switch coordinator.obStep {
+                    case 0: stepHero
+                    case 1: stepPlayground
+                    case 2: stepCustomize
+                    default: stepVibe
                     }
-                    .padding(.horizontal, 18).padding(.vertical, 14)
-                    .frame(maxWidth: 560, alignment: .leading)
-                    .frame(maxWidth: .infinity, minHeight: proxy.size.height, alignment: .center)
                 }
+                .padding(.horizontal, 20)
+                .padding(.top, 8)
+                .padding(.bottom, 20)
+                .frame(maxWidth: 640, alignment: .leading)
+                .frame(maxWidth: .infinity, alignment: .center)
             }
             footer
-                .padding(.horizontal, 18).padding(.bottom, 20)
+                .padding(.horizontal, 20)
+                .padding(.bottom, 16)
         }
         .background(Color(uiColor: .systemBackground).ignoresSafeArea())
     }
@@ -54,7 +78,7 @@ struct OnboardingFlowView: View {
             }
             Spacer()
             HStack(spacing: 6) {
-                ForEach(0..<3, id: \.self) { i in
+                ForEach(0..<4, id: \.self) { i in
                     Capsule().fill(i == coordinator.obStep ? Color(hex: 0x2563EB) : (i < coordinator.obStep ? Color(hex: 0x2563EB).opacity(0.35) : Color.secondary.opacity(0.3)))
                         .frame(width: i == coordinator.obStep ? 24 : 7, height: 7)
                 }
@@ -95,6 +119,17 @@ struct OnboardingFlowView: View {
             Text("Describe what you want to glance at — AI designs a native iPhone Home Screen widget in seconds.")
                 .font(.system(size: 16)).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 6) {
+                ForEach(["140+ Templates", "S / M / L & Lock", "Custom Styles"], id: \.self) { item in
+                    Text(item)
+                        .font(.system(size: 11.5, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
+                        .padding(.horizontal, 10).padding(.vertical, 6)
+                        .background(Capsule().fill(Color.secondary.opacity(0.11)))
+                }
+            }
             HStack(spacing: 8) {
                 ForEach(Array(heroes.enumerated()), id: \.offset) { i, h in
                     ChipButton(title: h.label, isActive: coordinator.obHeroIdx % heroes.count == i) { coordinator.obHeroIdx = i }
@@ -148,6 +183,106 @@ struct OnboardingFlowView: View {
         }
     }
 
+    private var customizedDemoSpec: WidgetSpec {
+        var s = spec("w-water")
+        s.surfaceTheme = obCustomTheme
+        s.backgroundGradientTo = nil
+        s.fontDesign = obCustomFont
+        s.preferredFamily = obCustomSize
+        return s
+    }
+
+    private var stepCustomize: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            PillBadge(text: "Live Customize", tone: "blue")
+            Text("Make every pixel\nfeel like yours.").font(.system(size: 31, weight: .heavy)).tracking(-0.6)
+                .fixedSize(horizontal: false, vertical: true)
+            Text("Switch widget sizes, colors, and typography anytime with a live preview before adding to your Home Screen.")
+                .font(.system(size: 16)).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            ScaledWidgetPreview(
+                spec: customizedDemoSpec,
+                snapshot: snap("w-water", cups: coordinator.obDemoCups),
+                family: obCustomSize,
+                maxHeight: 210
+            )
+            .frame(maxWidth: .infinity, minHeight: 168, alignment: .center)
+            .padding(.vertical, 4)
+
+            VStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Size").font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary)
+                    HStack(spacing: 8) {
+                        ForEach(customSizes, id: \.size) { item in
+                            ChipButton(title: item.label, isActive: obCustomSize == item.size) {
+                                withAnimation(.snappy(duration: 0.22)) {
+                                    obCustomSize = item.size
+                                    obTriedCustomize = true
+                                }
+                            }
+                        }
+                    }
+                }
+
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Theme").font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary)
+                    HStack(spacing: 12) {
+                        ForEach(customThemes, id: \.theme) { item in
+                            let bg = BrandSurface.colors(theme: item.theme, dark: colorScheme == .dark, tinted: false).background
+                            let isSel = obCustomTheme == item.theme
+                            Button {
+                                withAnimation(.snappy(duration: 0.2)) {
+                                    obCustomTheme = item.theme
+                                    obTriedCustomize = true
+                                }
+                            } label: {
+                                Circle()
+                                    .fill(bg)
+                                    .frame(width: 32, height: 32)
+                                    .overlay(
+                                        Circle()
+                                            .stroke(Color.primary.opacity(isSel ? 0.85 : 0.16), lineWidth: isSel ? 2.5 : 1)
+                                            .padding(isSel ? -3 : 0)
+                                    )
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(item.label)
+                        }
+                        Spacer(minLength: 0)
+                    }
+                }
+
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Font").font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary)
+                    HStack(spacing: 8) {
+                        ForEach(customFonts, id: \.self) { font in
+                            ChipButton(title: font.displayName, isActive: obCustomFont == font) {
+                                withAnimation(.snappy(duration: 0.2)) {
+                                    obCustomFont = font
+                                    obTriedCustomize = true
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .groupedCard()
+
+            HStack(spacing: 6) {
+                Image(systemName: obTriedCustomize ? "checkmark.circle.fill" : "paintbrush")
+                Text(obTriedCustomize ? "Every tweak updates your live preview" : "Try a size, theme color, or font above")
+                    .font(.system(size: 14, weight: .semibold))
+            }
+            .foregroundStyle(obTriedCustomize ? Color(hex: 0x16A34A) : Color.secondary)
+            .padding(.horizontal, 12).padding(.vertical, 10)
+            .background(Capsule().fill(obTriedCustomize ? Color(hex: 0x16A34A).opacity(0.14) : Color.secondary.opacity(0.12)))
+            .frame(maxWidth: .infinity)
+        }
+    }
+
     private var stepVibe: some View {
         let selected = vibes.first(where: { $0.key == coordinator.obVibe }) ?? vibes[0]
         return VStack(alignment: .leading, spacing: 14) {
@@ -193,16 +328,24 @@ struct OnboardingFlowView: View {
     @ViewBuilder
     private var footer: some View {
         VStack(spacing: 10) {
-            if coordinator.obStep == 2 {
+            if coordinator.obStep == 3 {
                 Button("Start Building") {
                     let p = vibes.first(where: { $0.key == coordinator.obVibe })?.prompt
                     coordinator.finishOnboarding(vibePrompt: p)
                 }
                 .primaryButtonStyle()
-                Button("Start with Blank Canvas") { coordinator.finishOnboarding(vibePrompt: nil) }
-                    .secondaryButtonStyle()
+                Button("Browse 140+ Templates") {
+                    coordinator.finishOnboarding(vibePrompt: nil, openTemplates: true)
+                }
+                .secondaryButtonStyle()
+                Button("Start blank") {
+                    coordinator.finishOnboarding(vibePrompt: nil)
+                }
+                .font(.system(size: 14, weight: .medium))
+                .foregroundStyle(.secondary)
+                .frame(minHeight: 32)
             } else {
-                Button("Continue") { coordinator.obStep = min(2, coordinator.obStep + 1) }
+                Button("Continue") { coordinator.obStep = min(3, coordinator.obStep + 1) }
                     .primaryButtonStyle()
             }
         }
@@ -244,8 +387,12 @@ struct SecondaryButtonStyle: ButtonStyle {
     OnboardingFlowView()
         .environment(PreviewSupport.make { $0.onboarded = false; $0.obStep = 1 })
 }
-#Preview("Onboarding 3 — Vibe") {
+#Preview("Onboarding 3 — Customize") {
     OnboardingFlowView()
         .environment(PreviewSupport.make { $0.onboarded = false; $0.obStep = 2 })
+}
+#Preview("Onboarding 4 — Vibe") {
+    OnboardingFlowView()
+        .environment(PreviewSupport.make { $0.onboarded = false; $0.obStep = 3 })
 }
 

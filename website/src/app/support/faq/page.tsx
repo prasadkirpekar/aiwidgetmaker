@@ -2,17 +2,35 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { FAQ_GROUPS, SUPPORT_EMAIL } from "@/data/content";
 import { Breadcrumb, MosaicStrip, PageTitle, PrimaryPill } from "@/components/mosaic";
-import { CountdownWidget } from "@/components/widgets";
+import { JsonLd } from "@/components/JsonLd";
+import { pageMeta } from "@/lib/seo";
 
-export const metadata: Metadata = {
-  title: "FAQ",
+export const metadata: Metadata = pageMeta({
+  title: "FAQ — AI Widget Maker & Custom Widgets",
   description:
-    "Straight answers: adding widgets, honest refresh cadences, BYOK & privacy, offline behaviour, and error recovery.",
+    "Answers about adding custom iPhone widgets, Widget AI credits, ChatGPT & Claude import, refresh limits, BYOK keys, and privacy.",
+  path: "/support/faq/",
+});
+
+const FAQ_SCHEMA = {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  mainEntity: FAQ_GROUPS.flatMap((g) =>
+    g.items.map((item) => ({
+      "@type": "Question",
+      name: item.q,
+      acceptedAnswer: {
+        "@type": "Answer",
+        text: item.a,
+      },
+    }))
+  ),
 };
 
 export default function FaqPage() {
   return (
     <main className="flex-1">
+      <JsonLd data={FAQ_SCHEMA} />
       <MosaicStrip>
         <Breadcrumb
           items={[
@@ -28,15 +46,11 @@ export default function FaqPage() {
               sub="Grouped by what you're actually trying to do. If an answer mentions an iOS limit, that's Apple — we've designed around it honestly."
             />
           </div>
-          <div className="hidden lg:col-span-4 lg:block">
-            <div className="mx-auto max-w-[300px] rotate-2">
-              <CountdownWidget interactive={false} className="p-3" />
-            </div>
-          </div>
+          <div className="hidden lg:col-span-4 lg:block" aria-hidden="true" />
         </div>
       </MosaicStrip>
 
-      <section className="mx-auto w-full max-w-7xl px-4 py-16 sm:px-6">
+      <section className="mx-auto w-full max-w-6xl px-4 py-16 sm:px-6">
         <div className="grid gap-12 lg:grid-cols-[260px_1fr]">
           <aside className="lg:sticky lg:top-36 lg:self-start">
             <p className="font-mono text-[11px] font-bold tracking-[0.18em] text-accent-text">INDEX</p>
@@ -59,7 +73,7 @@ export default function FaqPage() {
               </p>
               <a
                 href={`mailto:${SUPPORT_EMAIL}`}
-                className="mt-4 inline-flex min-h-11 items-center rounded-full bg-brandlime px-5 text-sm font-bold text-limeink transition hover:opacity-90"
+                className="mt-4 inline-flex min-h-10 w-full items-center justify-center rounded-full bg-brandlime px-3 text-xs font-bold text-limeink transition hover:opacity-90"
               >
                 {SUPPORT_EMAIL}
               </a>

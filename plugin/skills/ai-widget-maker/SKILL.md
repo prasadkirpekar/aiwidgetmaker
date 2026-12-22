@@ -9,8 +9,13 @@ Use the `ai-widget-maker` MCP server (`https://aiwidgetmaker.app/mcp`) whenever 
 
 ## Workflow
 
-1. **Always call `get_widget_schema` first** in a conversation before generating a widget spec. Pay close attention to `sizeProfiles` (aspect ratios and usable space), node types, curated themes, and example widgets.
-2. **Design a high-craft declarative widget spec:**
+1. **Always call `get_widget_schema` first** in a conversation before generating a widget spec. Pay close attention to `layouts`, `slots`, `computedOps`, `sizeProfiles` (aspect ratios and usable space), node types, curated themes, and example widgets.
+2. **Design a high-craft declarative widget spec (`schemaVersion: 1`):**
+   - Prefer a **designer layout shell** (`layout` + `slots`) for balanced Apple-grade spacing and automatic Small/Medium/Large reflow:
+     - `heroMetric`, `splitRing`, `chartCard`, `checklistCard`, `countdownHero` with `slots: { header?, primary?, secondary?, actions?, footer? }`.
+     - When using a non-`custom` `layout` + non-empty `slots`, `rootNode` may be omitted.
+     - Use `layout: "custom"` (or omit `layout`) with `rootNode` only for bespoke multi-panel boards (e.g., transit delays).
+   - Use **`computed`** (max 12) for live derived values (`add`, `sub`, `mul`, `div`, `min`, `max`, `round`, `coalesce`, `concat`, `if`, `length`, `countWhere`) so every tap updates remaining counts, percentages, and status labels automatically.
    - Match widget size to aspect ratio:
      - `small` (`1:1`, `170×170`, `~146×146pt` usable, ≤ 3 rows): single metric, countdown, or ring only (avoid `quickAddRow`, `checklist`, `bulletList`).
      - `medium` (`2.1:1`, `360×170`, `~332×142pt` usable — wide & SHORT): split hero metric left + ring/chart right + optional 1 short button row.

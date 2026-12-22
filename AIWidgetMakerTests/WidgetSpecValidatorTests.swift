@@ -97,7 +97,7 @@ final class WidgetSpecValidatorTests: XCTestCase {
         let json = """
         {
           "spec": {
-            "schemaVersion": 2,
+            "schemaVersion": 1,
             "title": "Coffee Log",
             "surfaceTheme": "amber",
             "accessorySummary": { "title": "{cups}/{goal} cups", "sfSymbol": "cup.and.saucer.fill" },
@@ -136,7 +136,7 @@ final class WidgetSpecValidatorTests: XCTestCase {
         XCTAssertThrowsError(try WidgetSpecValidator.validate(unsupportedVersion))
 
         let spec = WidgetSpec(
-            schemaVersion: 2,
+            schemaVersion: 1,
             id: "w-v2-test",
             title: "Multi-Color Dashboard",
             kind: .custom,
@@ -172,7 +172,7 @@ final class WidgetSpecValidatorTests: XCTestCase {
         let json = """
         {
           "spec": {
-            "schemaVersion": 2,
+            "schemaVersion": 1,
             "id": "w-all-new-nodes",
             "title": "All Compliant Nodes",
             "kind": "custom",

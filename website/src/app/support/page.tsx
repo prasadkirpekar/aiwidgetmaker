@@ -1,14 +1,16 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { MeetingWidget, WaterWidget } from "@/components/widgets";
 import { Breadcrumb, MosaicStrip, PrimaryPill } from "@/components/mosaic";
 import { SUPPORT_EMAIL } from "@/data/content";
 
-export const metadata: Metadata = {
-  title: "Support & FAQ",
+import { pageMeta } from "@/lib/seo";
+
+export const metadata: Metadata = pageMeta({
+  title: "Support & Help for Custom Widgets",
   description:
-    "Help with AI Widget Maker: adding widgets, refresh limits, BYOK keys, data sources, offline use, and privacy.",
-};
+    "Get help with AI Widget Maker: adding custom widgets, refresh limits, Widget AI credits, BYOK keys, ChatGPT/Claude import, and privacy.",
+  path: "/support/",
+});
 
 const TOPICS = [
   {
@@ -32,7 +34,7 @@ const TOPICS = [
   {
     n: "04",
     title: "Data sources, tokens & Remote MCP",
-    body: "Calendar, Health, Open-Meteo, PATs, and stateless read-only MCP over POST.",
+    body: "On-device Calendar & Reminders (live), plus upcoming Health, Weather & API integrations.",
     href: "/data-sources/",
   },
   {
@@ -54,30 +56,25 @@ export default function SupportPage() {
     <main className="flex-1">
       <MosaicStrip>
         <Breadcrumb items={[{ label: "HOME", href: "/" }, { label: "SUPPORT" }]} />
-        <div className="mt-8 grid items-end gap-8 lg:grid-cols-12">
-          <div className="lg:col-span-7">
-            <h1 className="text-[52px] font-black leading-[1.12] tracking-[-0.03em] sm:text-7xl">
-              Help,{" "}
-              <span className="inline-block rounded-[14px] bg-brandlime px-3 py-0.5 text-limeink">humanly.</span>
-            </h1>
-            <p className="mt-5 max-w-xl text-lg leading-relaxed text-muted">
-              Straight answers about widgets, refresh limits, keys, and privacy — and a real
-              inbox at the bottom.
-            </p>
-            <a
-              href={`mailto:${SUPPORT_EMAIL}`}
-              className="mt-7 inline-flex min-h-[52px] items-center gap-2 rounded-full bg-ink px-7 text-base font-semibold text-white shadow-md transition hover:bg-black"
-            >
-              ✉ {SUPPORT_EMAIL}
-            </a>
-          </div>
-          <div className="hidden rotate-2 lg:col-span-5 lg:block">
-            <WaterWidget interactive={false} />
-          </div>
+        <div className="mt-8 max-w-2xl">
+          <h1 className="text-[52px] font-black leading-[1.12] tracking-[-0.03em] sm:text-7xl">
+            Help,{" "}
+            <span className="inline-block rounded-[14px] bg-brandlime px-3 py-0.5 text-limeink">humanly.</span>
+          </h1>
+          <p className="mt-5 max-w-xl text-lg leading-relaxed text-muted">
+            Straight answers about widgets, refresh limits, keys, and privacy — and a real
+            inbox at the bottom.
+          </p>
+          <a
+            href={`mailto:${SUPPORT_EMAIL}`}
+            className="mt-7 inline-flex min-h-[52px] items-center gap-2 rounded-full bg-ink px-7 text-base font-semibold text-white shadow-md transition hover:bg-black"
+          >
+            ✉ {SUPPORT_EMAIL}
+          </a>
         </div>
       </MosaicStrip>
 
-      <section className="mx-auto w-full max-w-7xl px-4 py-16 sm:px-6">
+      <section className="mx-auto w-full max-w-6xl px-4 py-16 sm:px-6">
         <div className="grid gap-12 lg:grid-cols-12">
           <div className="lg:col-span-8">
             <div>
@@ -109,10 +106,7 @@ export default function SupportPage() {
 
           <aside className="lg:col-span-4">
             <div className="lg:sticky lg:top-36">
-              <div className="-rotate-1">
-                <MeetingWidget interactive={false} />
-              </div>
-              <div className="mt-5 rounded-[24px] border border-border bg-surface p-6 shadow-sm">
+              <div className="rounded-[24px] border border-border bg-surface p-6 shadow-sm">
                 <h2 className="text-lg font-bold tracking-tight">Still stuck?</h2>
                 <p className="mt-1.5 text-sm leading-relaxed text-muted">
                   Most issues fix themselves in the Studio: adjust the cadence, re-test the

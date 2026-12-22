@@ -210,7 +210,8 @@ struct AIWidgetEntryView: View {
     }
 
     @ViewBuilder
-    private func accessoryView(spec: WidgetSpec, snapshot: WidgetSnapshot) -> some View {
+    private func accessoryView(spec: WidgetSpec, snapshot rawSnapshot: WidgetSnapshot) -> some View {
+        let snapshot = spec.resolvedSnapshot(from: rawSnapshot)
         let titleRaw = spec.accessorySummary.map { s in s.titleBindKey.flatMap { snapshot.strings[$0] } ?? s.title }
             ?? (snapshot.strings["headline"] ?? snapshot.strings["meetingTitle"] ?? spec.title)
         let subRaw = spec.accessorySummary.map { s in s.subtitleBindKey.flatMap { snapshot.strings[$0] } ?? s.subtitle }

@@ -162,7 +162,7 @@ extension DeclarativeWidgetView {
         let vals = segments.map { max(0, snapshot.numbers[$0.valueBindKey] ?? 0) }
         let total = vals.reduce(0, +)
         let barHeight = CGFloat(height ?? 10)
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: isShortHeight ? 4 : 6) {
             GeometryReader { geo in
                 let usable = max(1, geo.size.width - CGFloat(max(0, segments.count - 1)) * 2)
                 HStack(spacing: 2) {

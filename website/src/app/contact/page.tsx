@@ -5,11 +5,14 @@ import { Breadcrumb, MosaicStrip, PageTitle, Sticker } from "@/components/mosaic
 import { ContactForm } from "@/components/interactive";
 import { PickleballWidget } from "@/components/widgets";
 
-export const metadata: Metadata = {
+import { pageMeta } from "@/lib/seo";
+
+export const metadata: Metadata = pageMeta({
   title: "Contact",
   description:
-    "Email the AI Widget Maker team at support@aiwidgetmaker.app — widget help, BYOK questions, and privacy, answered by the app team.",
-};
+    "Email the AI Widget Maker team at support@aiwidgetmaker.app for custom widget help, BYOK questions, and privacy requests.",
+  path: "/contact/",
+});
 
 export default function ContactPage() {
   return (
@@ -25,20 +28,20 @@ export default function ContactPage() {
           <div className="lg:col-span-7">
             <PageTitle
               title="Say hello."
-              sub="Widget trouble, a BYOK question, or a privacy concern — write to a human. The form below just opens your mail app; nothing is tracked on this site."
+              sub="Widget trouble, a BYOK question, or a privacy concern — write to a human. The form below simply opens your mail app with your message pre-filled."
             />
             <div className="mt-6 flex flex-wrap gap-2">
               <Sticker tone="ink">✉ {SUPPORT_EMAIL}</Sticker>
               <Sticker>REPLIES FROM THE APP TEAM</Sticker>
             </div>
           </div>
-          <div className="hidden rotate-2 lg:col-span-5 lg:block">
+          <div className="hidden lg:col-span-5 lg:block">
             <PickleballWidget interactive={false} />
           </div>
         </div>
       </MosaicStrip>
 
-      <section className="mx-auto w-full max-w-7xl px-4 py-16 sm:px-6">
+      <section className="mx-auto w-full max-w-6xl px-4 py-16 sm:px-6">
         <div className="grid gap-10 lg:grid-cols-12">
           <div className="lg:col-span-4">
             <div className="lg:sticky lg:top-36">

@@ -64,7 +64,7 @@ public enum MCPImportError: LocalizedError, Equatable {
         case .notFound:
             return "We couldn't find that shared widget."
         case .expired:
-            return "That widget link expired after 24 hours. Ask ChatGPT or Claude for a new link."
+            return "That widget link expired after 24 hours. Ask ChatGPT, Claude, or Gemini for a new link."
         case .invalidPayload:
             return "That widget couldn't be opened safely."
         case .network(let message):
@@ -75,8 +75,9 @@ public enum MCPImportError: LocalizedError, Equatable {
 
 public enum MCPImportService {
     public static let mcpEndpointURL = "https://aiwidgetmaker.app/mcp"
-    public static let claudeConnectURL = "https://aiwidgetmaker.app/claude"
     public static let chatgptConnectURL = "https://aiwidgetmaker.app/chatgpt"
+    public static let claudeConnectURL = "https://aiwidgetmaker.app/claude"
+    public static let geminiConnectURL = "https://aiwidgetmaker.app/gemini"
     public static let importsBaseURL = "https://api.aiwidgetmaker.app/v1/imports"
 
     public static func create(

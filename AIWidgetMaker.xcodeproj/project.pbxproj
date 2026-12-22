@@ -25,6 +25,7 @@
 		4413569EF4A6C095E307082B /* TemplateGalleryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7CF48C2F66F297C28E1DF48A /* TemplateGalleryView.swift */; };
 		4A6F589D592944B46AB6F18B /* AIWidgetBundle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A435D136E5C320E48516A94 /* AIWidgetBundle.swift */; };
 		4C7C89F3B9BC258E4D437E24 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = F82C49CE1CD5308EB04E8D05 /* Assets.xcassets */; };
+		4CB63B0BAA2C4FE1868F917D /* ComputedAndShellTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 80AB4FD40261F56A99EFED0A /* ComputedAndShellTests.swift */; };
 		55ADCE9014DAC1C9329033FB /* AppCoordinator+RemoteSources.swift in Sources */ = {isa = PBXBuildFile; fileRef = E77EAB5BD11AA9564C57B656 /* AppCoordinator+RemoteSources.swift */; };
 		56EF1AAC10D7F14302AD24A5 /* AppCoordinator+Templates.swift in Sources */ = {isa = PBXBuildFile; fileRef = 389CEE0BA520C13925CE1FE2 /* AppCoordinator+Templates.swift */; };
 		57B3B9B7FA36A27235ADE6C5 /* AIWidgetMakerApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 09DF378132738EF992213EEB /* AIWidgetMakerApp.swift */; };
@@ -49,6 +50,7 @@
 		A7C0DDFE70C3C9145CCD7938 /* EditAccessEscalationCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53CA5EEB75929FEB07746559 /* EditAccessEscalationCard.swift */; };
 		AC9EECAC9DA5D90596093B96 /* MCPImportService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7FDA714E692CA0783DFD8B57 /* MCPImportService.swift */; };
 		AD810C74AAFEE595F5C0B996 /* AIWidgetTimelineProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B1B43D290578F4807A3B861 /* AIWidgetTimelineProvider.swift */; };
+		AEB997C9506001225AA9E460 /* WidgetHeightBudgetTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB4EB3043AC5C2ADE8F217B9 /* WidgetHeightBudgetTests.swift */; };
 		AFB03E075DCC1412FCA1B01C /* AIWidgetMakerWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 16E1B7BBDD3CE92137581750 /* AIWidgetMakerWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		B00DCBAD67A47D16568676DC /* WidgetCustomizerSheet+ThemeTab.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3812467F99C41BC0312494AF /* WidgetCustomizerSheet+ThemeTab.swift */; };
 		B018C973EE3F9D02C42FBFD3 /* WidgetSpecValidatorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FBC1741DEFDE933AF36C1E1 /* WidgetSpecValidatorTests.swift */; };
@@ -142,6 +144,7 @@
 		7A202A39A7EB3BCDA9417F54 /* ConfigurableAIWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConfigurableAIWidget.swift; sourceTree = "<group>"; };
 		7CF48C2F66F297C28E1DF48A /* TemplateGalleryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TemplateGalleryView.swift; sourceTree = "<group>"; };
 		7FDA714E692CA0783DFD8B57 /* MCPImportService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MCPImportService.swift; sourceTree = "<group>"; };
+		80AB4FD40261F56A99EFED0A /* ComputedAndShellTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComputedAndShellTests.swift; sourceTree = "<group>"; };
 		81E2633690384D92BC64E79A /* WidgetCustomizerSheet+ContentTab.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "WidgetCustomizerSheet+ContentTab.swift"; sourceTree = "<group>"; };
 		82F5A578EB8C923491341CAC /* AppCoordinator+WidgetActions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AppCoordinator+WidgetActions.swift"; sourceTree = "<group>"; };
 		8E9BAF703BCE090D2D73537D /* AIWidgetMaker.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = AIWidgetMaker.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -162,6 +165,7 @@
 		BFA6672FD56D735D3E072B3A /* UnifiedStudioView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UnifiedStudioView.swift; sourceTree = "<group>"; };
 		C68763408428F675F7F95CB3 /* AppCoordinator+StudioAndActions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AppCoordinator+StudioAndActions.swift"; sourceTree = "<group>"; };
 		C9A74CE7B95ABEB31AF808FD /* AIWidgetMakerTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = AIWidgetMakerTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		CB4EB3043AC5C2ADE8F217B9 /* WidgetHeightBudgetTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetHeightBudgetTests.swift; sourceTree = "<group>"; };
 		CF32A46B175C45BB98663BF6 /* AddDataSourceSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddDataSourceSheet.swift; sourceTree = "<group>"; };
 		D50BDE3F22AD8AB055E1ACA8 /* StudioDockMenus.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StudioDockMenus.swift; sourceTree = "<group>"; };
 		E18FE5971CE46464DCD686F3 /* LocationReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocationReader.swift; sourceTree = "<group>"; };
@@ -324,11 +328,13 @@
 			isa = PBXGroup;
 			children = (
 				FB8A7F4C3C1BC938A7DF59FE /* AppIntentStateTests.swift */,
+				80AB4FD40261F56A99EFED0A /* ComputedAndShellTests.swift */,
 				4EE6CD0E5E63C8E03D596E19 /* CreditLedgerTests.swift */,
 				BD604DEFDAC72A85743CFA71 /* MCPImportTests.swift */,
 				F3BEC5366E14386CA2CEF295 /* StreamableMCPClientTests.swift */,
 				F5841B83EAF302CD93998805 /* ThemeResolutionTests.swift */,
 				0C60ED12E4244C6EAB68384B /* TimelineGuardrailTests.swift */,
+				CB4EB3043AC5C2ADE8F217B9 /* WidgetHeightBudgetTests.swift */,
 				5FBC1741DEFDE933AF36C1E1 /* WidgetSpecValidatorTests.swift */,
 			);
 			path = AIWidgetMakerTests;
@@ -595,11 +601,13 @@
 			buildActionMask = 2147483647;
 			files = (
 				F34D6F0C948AD6D6A6423E87 /* AppIntentStateTests.swift in Sources */,
+				4CB63B0BAA2C4FE1868F917D /* ComputedAndShellTests.swift in Sources */,
 				1A840B1D96B5E44E38AF4D10 /* CreditLedgerTests.swift in Sources */,
 				06034B3A506CB32C0A215DF7 /* MCPImportTests.swift in Sources */,
 				1CA60FDE488E018E1D8E97D1 /* StreamableMCPClientTests.swift in Sources */,
 				E5900E0A9188CFBFCA90F1EC /* ThemeResolutionTests.swift in Sources */,
 				E4D70EE36990B59BFDBFF580 /* TimelineGuardrailTests.swift in Sources */,
+				AEB997C9506001225AA9E460 /* WidgetHeightBudgetTests.swift in Sources */,
 				B018C973EE3F9D02C42FBFD3 /* WidgetSpecValidatorTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

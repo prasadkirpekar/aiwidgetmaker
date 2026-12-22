@@ -1,0 +1,10 @@
+{
+  "name": "ai-widget-maker",
+  "version": "1.2.0",
+  "description": "Design native iPhone Home Screen widgets in ChatGPT, Claude, or Gemini and open them straight into AI Widget Maker with one tap.",
+  "mcpServers": {
+    "ai-widget-maker": {
+      "httpUrl": "https://aiwidgetmaker.app/mcp"
+    }
+  }
+}

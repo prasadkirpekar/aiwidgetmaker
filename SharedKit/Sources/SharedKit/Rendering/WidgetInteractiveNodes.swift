@@ -209,7 +209,7 @@ extension DeclarativeWidgetView {
                 Text(item.label).font(widgetFont(size: 12 * fontScale, weight: .medium)).lineLimit(1)
                     .strikethrough(item.done)
             }
-            .padding(.horizontal, 10).padding(.vertical, 6)
+            .padding(.horizontal, isShortHeight ? 8 : 10).padding(.vertical, isShortHeight ? 4 : 6)
             .background(Capsule().fill(item.done ? doneBg : colors.ink.opacity(0.14)))
             .overlay(Capsule().stroke(item.done && checkedColor != nil ? doneIcon.opacity(0.35) : Color.clear, lineWidth: 1))
             .contentShape(Capsule())

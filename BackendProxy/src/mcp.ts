@@ -12,6 +12,7 @@ import {
 import { EXAMPLE_WIDGETS_V2, SHARED_SPEC_RULES } from "./prompts";
 import { THEME_SWATCHES } from "./themes";
 import type { Env, ExecutionContext } from "./types";
+import { buildCapabilityManifest, buildWidgetJsonSchema } from "./schemaManifest";
 import { validateWidgetSpecObject } from "./validate";
 
 const IMPORT_TTL_HOURS = 24;
@@ -479,10 +480,8 @@ export async function handleMCP(
       return jsonRpcResult(
         id,
         toolResult({
-          schemaVersion: 2,
-          limits: { maxDepth: 6, maxNodes: 40, minFontPoints: 11, titleMaxChars: 32, maxSpecBytes: MAX_SPEC_BYTES },
-          sizeProfiles: SIZE_PROFILES,
-          themes: Object.keys(THEME_SWATCHES),
+          ...buildCapabilityManifest(),
+          maxSpecBytes: MAX_SPEC_BYTES,
           rules: SHARED_SPEC_RULES,
           examples: EXAMPLE_WIDGETS_V2,
         })
