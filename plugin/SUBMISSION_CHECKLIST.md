@@ -1,6 +1,6 @@
 # Directory Submission Checklist — ChatGPT Plugins, Claude Connectors & Gemini (v1.2)
 
-Publish the `plugin/` folder to a public GitHub repo (e.g., `https://github.com/aiwidgetmaker/plugin`) **after v1.2 is live on the App Store** so reviewers can test the one-tap iPhone import end-to-end.
+Published at `https://github.com/prasadkirpekar/aiwidgetmaker-plugin` (v1.2 is live on the App Store, ready for end-to-end reviewer testing).
 
 ---
 
@@ -64,7 +64,7 @@ Publish the `plugin/` folder to a public GitHub repo (e.g., `https://github.com/
 > Google does **not** currently offer a public, self-serve Gemini connector directory for third-party consumer apps. Skip directory submission here and support manual/developer setup instead:
 
 - [ ] Verify `https://aiwidgetmaker.app/mcp` works via Streamable HTTP in **Gemini Enterprise** (Custom MCP Data Store) or **Gemini CLI**.
-- [ ] Verify `gemini-extension.json` works cleanly in Gemini CLI (`gemini extensions install https://github.com/aiwidgetmaker/plugin`).
+- [ ] Verify `gemini-extension.json` works cleanly in Gemini CLI (`gemini extensions install https://github.com/prasadkirpekar/aiwidgetmaker-plugin`).
 - [ ] Optional: keep `https://aiwidgetmaker.app/gemini` as the copy-URL setup guide (only set `GEMINI_PLUGIN_URL` if Google launches a public listing later).
 
 ---
