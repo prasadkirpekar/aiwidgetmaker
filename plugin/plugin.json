@@ -1,0 +1,47 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "ai-widget-maker",
+  "version": "1.2.0",
+  "description": "Design native iPhone Home Screen widgets in natural language and import them into AI Widget Maker with one tap.",
+  "author": {
+    "name": "Prasad Kirpekar",
+    "url": "https://aiwidgetmaker.app"
+  },
+  "homepage": "https://aiwidgetmaker.app",
+  "repository": "https://github.com/prasadkirpekar/aiwidgetmaker-plugin",
+  "license": "MIT",
+  "keywords": [
+    "ios",
+    "widgets",
+    "swiftui",
+    "widgetkit",
+    "home-screen",
+    "mcp"
+  ],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "AI Widget Maker",
+        "shortDescription": "Design widgets for iPhone",
+        "longDescription": "Design and refine native iPhone Home Screen widgets in natural language, then open them in the AI Widget Maker iOS app with a one-tap import link. Create trackers, checklists, countdowns, scoreboards, and other declarative widgets with editable layouts, themes, and interactive controls. The MCP service stores generated widget drafts temporarily for 24 hours; imported widgets are saved in the iOS app.",
+        "category": "Productivity",
+        "capabilities": [
+          "Interactive"
+        ],
+        "defaultPrompt": [
+          "Design a polished iPhone Home Screen widget for me.",
+          "Create a hydration tracker widget with quick-add buttons.",
+          "Help me refine an existing AI Widget Maker widget."
+        ],
+        "developerName": "Prasad Kirpekar",
+        "websiteURL": "https://aiwidgetmaker.app",
+        "privacyPolicyURL": "https://aiwidgetmaker.app/privacy/",
+        "termsOfServiceURL": "https://aiwidgetmaker.app/terms/",
+        "supportURL": "https://aiwidgetmaker.app/support/",
+        "composerIcon": "./assets/icon.png",
+        "logo": "./assets/icon.png",
+        "logoDark": "./assets/icon-dark.png"
+      }
+    }
+  }
+}

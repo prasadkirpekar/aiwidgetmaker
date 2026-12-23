@@ -1,0 +1,67 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+  "mcpServers": {
+    "ai-widget-maker": {
+      "type": "streamable-http",
+      "url": "https://aiwidgetmaker.app/mcp",
+      "extensions": {
+        "com.openai": {
+          "auth": {
+            "type": "none"
+          },
+          "review": {
+            "testCases": [
+              {
+                "description": "Create a hydration tracker with a live remaining amount, progress ring, and quick-add controls. The response must provide a valid temporary import link and edit token.",
+                "userPrompt": "Make me a polished emerald hydration widget for a 2,000 ml goal. Show current intake, remaining amount, a progress ring, and +250 ml and +500 ml buttons.",
+                "toolsTriggered": "get_widget_schema, then create_widget with a valid WidgetSpec using a water tracker, goal 2000, computed remaining amount, a progress ring, and quick-add amounts 250 and 500.",
+                "expectedOutput": "The service accepts the spec and returns an import_url under https://aiwidgetmaker.app/open/ plus an id and edit_token. The displayed values agree with the returned or seeded snapshot, and the link is described as temporary (24 hours)."
+              },
+              {
+                "description": "Refine a previously created widget in place while keeping its import identity. Setup: first create a widget and retain its id, edit_token, and import_url in conversation context.",
+                "userPrompt": "Keep the same hydration widget, but change it to a cream theme and add a compact +750 ml button.",
+                "toolsTriggered": "get_widget for the existing id when the current spec is not in context, then update_widget with the same id and edit_token and the revised spec.",
+                "expectedOutput": "The update succeeds, returns the same widget id and import URL, and the revised spec reflects the cream theme and +750 ml control. The edit token is not exposed in the user-facing response."
+              },
+              {
+                "description": "Create a checklist widget with editable sample items and clear checked-state interaction.",
+                "userPrompt": "Build a clean morning routine widget with three checklist items: drink water, stretch, and review my calendar.",
+                "toolsTriggered": "get_widget_schema, then create_widget with a checklist layout and three checklist entries in the initial snapshot.",
+                "expectedOutput": "The import link is returned and the widget shows all three requested items as checklist controls. The response does not claim the user's real calendar was read."
+              },
+              {
+                "description": "Create a countdown widget from a user-supplied date without claiming access to external calendar data.",
+                "userPrompt": "Make a minimal countdown widget for my product launch on 2027-06-15. Use a dark plum theme and show the launch date.",
+                "toolsTriggered": "get_widget_schema, then create_widget with a countdown layout, the supplied date, and a dark plum theme.",
+                "expectedOutput": "A valid import link is returned. The widget's title/date and theme match the request; any relative countdown value is consistent with the service's date handling rather than invented."
+              },
+              {
+                "description": "Create a score tracker with distinct counters and bounded tap actions.",
+                "userPrompt": "Create a pickleball scoreboard widget with separate home and away scores, both starting at 0, and buttons that add one point up to 99.",
+                "toolsTriggered": "get_widget_schema, then create_widget with two independent score counters and incrementCounter actions with step 1 and maxValue 99.",
+                "expectedOutput": "A valid import link is returned and the spec contains separate score bindings and bounded +1 actions for each side. The result does not imply that match results were saved to an external service."
+              }
+            ],
+            "negativeTestCases": [
+              {
+                "description": "The plugin creates widget designs but does not provide live financial account data. No MCP tool should be called.",
+                "userPrompt": "Show my current bank balance and make a widget that updates from my bank automatically.",
+                "expectedOutput": "Explain that the service cannot access bank accounts or supply live balances. Offer to make a manually updated balance display if the user provides a sample value. Do not call an MCP tool or fabricate account data."
+              },
+              {
+                "description": "The service returns an import link; it cannot remotely install a widget on the user's device. No MCP tool should be called.",
+                "userPrompt": "Install this widget on my iPhone Home Screen now without me opening anything.",
+                "expectedOutput": "Explain that the user must open the import link in AI Widget Maker and add the widget from iOS. Do not claim installation occurred and do not call an MCP tool."
+              },
+              {
+                "description": "The app and generated widgets target Apple's iOS widget system, not Android. No MCP tool should be called.",
+                "userPrompt": "Build and install an Android home-screen widget for my Pixel phone.",
+                "expectedOutput": "Explain that AI Widget Maker creates widgets for its iOS app and cannot build or install Android widgets. Do not call an MCP tool."
+              }
+            ]
+          }
+        }
+      }
+    }
+  }
+}
