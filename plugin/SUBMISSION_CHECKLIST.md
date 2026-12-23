@@ -46,7 +46,8 @@ Published at `https://github.com/prasadkirpekar/aiwidgetmaker-plugin` (v1.2 is l
 - [ ] Create app/plugin listing pointing at `https://aiwidgetmaker.app/mcp`.
 - [ ] Copy the domain verification token OpenAI issues and add it as a **plain_text** env var named `OPENAI_APPS_CHALLENGE` on Cloudflare Worker `aiwidgetmaker-api`.
 - [ ] Verify `curl https://aiwidgetmaker.app/.well-known/openai-apps-challenge` returns HTTP `200` with the exact token.
-- [ ] Upload Light & Dark square icons, short/long descriptions, privacy/terms URLs, and a 60–90s demo video.
+- [x] Demo video ready: `https://drive.google.com/file/d/1X4lJAxKhlzq7XvaV8E6lFAQWgjJSmDCQ/view?usp=drivesdk`
+- [ ] Upload Light & Dark square icons, short/long descriptions, privacy/terms URLs, and the demo video above.
 - [ ] Confirm no monetization/upsells appear in MCP responses (all credit purchases stay strictly inside the iOS app).
 - [ ] Submit (note: OpenAI allows one active review at a time), then set `CHATGPT_PLUGIN_URL` env var on Worker `aiwidgetmaker-api`.
 
