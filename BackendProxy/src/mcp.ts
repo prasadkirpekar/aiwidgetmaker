@@ -140,7 +140,7 @@ const MCP_TOOLS = [
     annotations: {
       title: "Update Widget",
       readOnlyHint: false,
-      destructiveHint: false,
+      destructiveHint: true,
       openWorldHint: false,
     },
     _meta: PREVIEW_TOOL_META,

@@ -37,7 +37,7 @@ Published at `https://github.com/prasadkirpekar/aiwidgetmaker-plugin` (v1.2 is l
 | `get_widget_schema` | `true` | `false` | `false` | Pure static documentation/schema read; no mutations or external calls. |
 | `get_widget` | `true` | `false` | `false` | Reads a temporary 24h widget import by ID so the assistant can edit an existing widget. |
 | `create_widget` | `false` | `false` | `false` | Creates a new anonymous 24h temporary widget import in D1; never deletes or alters existing user data. |
-| `update_widget` | `false` | `false` | `false` | Updates the caller's own temporary widget import only when matching SHA-256 `edit_token` is supplied. |
+| `update_widget` | `false` | `true` | `false` | Overwrites the caller's existing temporary widget import in place (no version history) when matching SHA-256 `edit_token` is supplied. |
 
 ---
 
