@@ -44,14 +44,20 @@ const SECTIONS = [
     body: "When you create or edit a widget using our ChatGPT Plugin, Claude Connector, Google Gemini custom MCP endpoint (https://aiwidgetmaker.app/mcp), or the in-app \"Edit with ChatGPT / Claude\" action, the declarative widget layout and optional sample preview values are stored anonymously on Cloudflare D1 under a short-lived random ID and hashed edit token. Temporary records expire and are deleted automatically after 24 hours; once imported, your widget lives permanently on your iPhone. No personal Apple Calendar, Reminders, Health, location, or API key data is transmitted to the MCP/import server, and no executable code is ever downloaded or run.",
   },
   {
-    id: "analytics",
+    id: "retention",
     n: "06",
+    title: "Data Retention & Deletion",
+    body: "We retain data only for as long as needed to provide the feature you requested, operate the service securely, or comply with applicable law. Specifically: (a) Temporary MCP & import widget drafts expire automatically 24 hours after creation (or 24 hours after the most recent update) and are deleted from Cloudflare D1; (b) Sign in with Apple account records, credit balances, verified purchase transaction IDs, and linked anonymized AI generation logs are retained while your account remains active and are permanently deleted immediately when you use Settings → Account → Delete Account in the iOS app; (c) On-device widgets, snapshots, templates, and iOS Keychain API keys stay exclusively on your device until you delete them or uninstall the app; (d) Support emails sent to support@aiwidgetmaker.app are retained only as long as necessary to resolve your inquiry and maintain basic support correspondence, then deleted upon request; (e) Website analytics data processed by Microsoft Clarity is retained according to Microsoft's standard retention policies for Clarity (up to 13 months for session and heatmap metrics). Third-party AI providers used in BYOK mode retain prompts under their own published privacy and retention policies.",
+  },
+  {
+    id: "analytics",
+    n: "07",
     title: "Analytics & Tracking",
     body: "The AI Widget Maker iOS app does not include third-party ad SDKs, cross-app tracking, data brokers, or behavioural analytics. This website uses Microsoft Clarity (first- and third-party cookies and similar technologies) to understand page usage, clicks, and scroll behavior through heatmaps and session metrics so we can improve the site; form submission emails are sent directly from your mail app. Browser storage is also used for your theme preference (System/Light/Dark). See Microsoft's Privacy Statement for details on how Clarity collects and processes data.",
   },
   {
     id: "contact",
-    n: "07",
+    n: "08",
     title: "Contact",
     body: "Questions about privacy? Email us — a human on the app team replies. If you fork or self-host derived components, their handling follows your own deployment, not this policy.",
   },
@@ -75,7 +81,7 @@ export default function PrivacyPage() {
               <span className="rounded-[14px] bg-cobalt px-3 text-white">architecture.</span>
             </h1>
             <div className="mt-5 flex flex-wrap gap-2">
-              <Sticker>LAST UPDATED · DECEMBER 22, 2026</Sticker>
+              <Sticker>LAST UPDATED · DECEMBER 23, 2026</Sticker>
               <Sticker tone="lime">NO TRACKING</Sticker>
               <Sticker tone="blue">KEYS NEVER LEAVE KEYCHAIN</Sticker>
             </div>
