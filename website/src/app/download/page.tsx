@@ -139,7 +139,7 @@ export default function DownloadPage() {
         <div className="mt-12 flex flex-wrap items-center justify-between gap-5 rounded-[28px] bg-brandlime p-8 text-limeink">
           <div>
             <h2 className="text-2xl font-black tracking-tight">Ready when you are</h2>
-            <p className="mt-1 text-sm text-limeink/75">Free to download · Requires iOS 17 or later · Zero subscriptions</p>
+            <p className="mt-1 text-sm text-limeink/75">Free to download · iPhone &amp; iPad · Zero subscriptions</p>
           </div>
           <div className="flex flex-wrap gap-3">
             <PrimaryPill href={APP_STORE_URL} className="bg-ink hover:bg-black">
