@@ -672,6 +672,224 @@ export const GUIDES: Guide[] = [
       { label: "BYOK setup & error handling", href: "/byok/" },
     ],
   },
+
+  /* ---------- 7. COMPARISON: CLAUDE iOS WIDGETS ---------- */
+  {
+    slug: "claude-ios-widgets-vs-ai-widget-maker",
+    format: "comparison",
+    title: "Claude iOS Widgets vs AI Widget Maker: Honest Comparison (2026)",
+    shortTitle: "Claude iOS Widgets vs AI Widget Maker",
+    description:
+      "Side-by-side comparison of Anthropic's Claude iOS widgets beta and AI Widget Maker on pricing, subscriptions, background token usage, offline privacy, ChatGPT & BYOK support, and interactive templates.",
+    kicker: "COMPARISON",
+    readTime: "6 min read",
+    updated: "2026-12-23",
+    tldr: {
+      label: "SHORT ANSWER",
+      body: "Claude's built-in iOS widgets beta is convenient if you already pay for Claude Pro, Max, or Ultra and rely on Claude's cloud connectors. AI Widget Maker is built for everyone else — zero subscriptions, 142 free offline templates, native interactive taps that burn zero AI tokens, on-device Calendar & Reminders privacy, BYOK ($0 app fee), and a live remote MCP server that works with ChatGPT, Claude, and Gemini CLI.",
+      meta: ["Updated Dec 2026", "Zero subscriptions", "Side-by-side table", "iPhone & iPad"],
+    },
+    verdict: {
+      pickA: {
+        name: "Pick AI Widget Maker if…",
+        subtitle: "Best for zero subscriptions, offline taps & multi-AI flexibility",
+        points: [
+          "You want zero monthly subscription — 142 free offline templates, 5 starter AI credits, optional non-expiring packs ($1.99–$9.99), or BYOK at $0 app fee.",
+          "You want local interactive widgets (+1, Undo, checklists, countdowns) that never burn AI tokens or pause after 7 days.",
+          "You want on-device read-only Apple Calendar & Reminders that stay private on your iPhone.",
+          "You want to design widgets in any language with ChatGPT (Plugin), Claude (Connector), Gemini (Custom MCP), or in-app AI.",
+        ],
+      },
+      pickB: {
+        name: "Pick Claude iOS Widgets if…",
+        subtitle: "Best if you already pay for Claude Pro, Max, or Ultra",
+        points: [
+          "You already subscribe to Claude Pro ($20/mo), Max ($100/mo), or Ultra ($200/mo).",
+          "You want widgets pulling live data directly from Claude's cloud connectors.",
+          "You also want Android 12+ widget support inside the same Claude app.",
+        ],
+      },
+    },
+    sections: [
+      {
+        id: "comparison-table",
+        heading: "Side-by-side comparison",
+        blocks: [
+          {
+            type: "table",
+            rowHeader: "Feature",
+            caption:
+              "Key differences across subscriptions, background token usage, privacy, AI provider support, and interactivity.",
+            columns: ["AI Widget Maker", "Claude iOS Widgets (Beta)"],
+            rows: [
+              {
+                label: "Subscription required",
+                values: [
+                  "None — zero subscriptions",
+                  "Yes — Claude Pro ($20/mo), Max ($100/mo), or Ultra ($200/mo)",
+                ],
+              },
+              {
+                label: "Free tier experience",
+                values: [
+                  "142 offline templates + 5 starter credits + BYOK + MCP import",
+                  "Not available on Claude Free",
+                ],
+              },
+              {
+                label: "Background token / usage drain",
+                values: [
+                  "Zero tokens for local interactive widgets",
+                  "Counts against Claude plan usage limits (up to 30 queries/day)",
+                ],
+              },
+              {
+                label: "7-day inactivity pause",
+                values: [
+                  "Never pauses — runs natively on-device",
+                  "Pauses background refresh if Claude isn't opened for 7 days",
+                ],
+              },
+              {
+                label: "AI providers supported",
+                values: [
+                  "In-app AI, BYOK (OpenAI, Anthropic, Gemini) & Remote MCP",
+                  "Claude only",
+                ],
+              },
+              {
+                label: "ChatGPT & Gemini workflows",
+                values: [
+                  "Yes — ChatGPT Plugin, Claude Connector & Gemini Custom MCP",
+                  "No",
+                ],
+              },
+              {
+                label: "On-device Apple Calendar & Reminders",
+                values: [
+                  "Yes — read-only on your iPhone, never uploaded",
+                  "Via cloud connectors only",
+                ],
+              },
+              {
+                label: "Native interactive Home Screen taps",
+                values: [
+                  "Counters, +1/Undo, checklists, toggles & state pickers",
+                  "Dynamic links & connector actions",
+                ],
+              },
+              {
+                label: "Platforms",
+                values: [
+                  "Native iPhone & iPad (SwiftUI + WidgetKit)",
+                  "iPhone, iPad & Android 12+",
+                ],
+              },
+              {
+                label: "Template library",
+                values: [
+                  "142 free ready-to-use templates",
+                  "Chat-generated from scratch",
+                ],
+              },
+            ],
+          },
+        ],
+      },
+      {
+        id: "pricing-and-tokens",
+        heading: "Subscriptions & background token usage",
+        blocks: [
+          {
+            type: "prose",
+            paragraphs: [
+              "Anthropic's built-in Claude iOS widgets beta charges no separate add-on fee, but it requires an active paid tier — Claude Pro ($20/mo, or $17/mo billed annually), Max ($100/mo), or Ultra ($200/mo). Every build, edit, and background data refresh (up to 30 queries per day per device) also counts against your plan's usage allowance, and background updates pause if you don't open Claude for 7 consecutive days.",
+              "AI Widget Maker takes the opposite approach: zero subscriptions, zero auto-renewals, and zero usage drain on your Home Screen. All 142 templates, on-device Calendar & Reminders, and remote MCP imports are free forever. Hosted in-app AI includes 5 free starter credits via anonymous Sign in with Apple, with optional non-expiring packs ($1.99 for 60, $4.99 for 240, or $9.99 for 800 credits) — or plug in your own OpenAI, Anthropic, or Google Gemini API key (BYOK) at $0 app fee.",
+              "Because AI Widget Maker compiles your generated layout into a validated native SwiftUI & WidgetKit spec, local interactive taps (+1, Undo, checklists, toggles, countdowns) execute directly on your iPhone with zero AI calls, zero background tokens, and no \"Usage limit reached\" screens.",
+            ],
+          },
+        ],
+      },
+      {
+        id: "live-interactive-examples",
+        heading: "Try native zero-token widgets right now",
+        blocks: [
+          {
+            type: "prose",
+            paragraphs: [
+              "Test real interactive widgets from the 142-template catalog below. Every tap updates locally and instantly on iPhone & iPad — no background AI query required and no inactivity pause.",
+            ],
+          },
+          {
+            type: "widget",
+            templateId: "hab-water-ring",
+            showSizeSwitcher: true,
+            caption: "Hydration Ring — tap +1 and switch Small, Medium, and Large.",
+          },
+          {
+            type: "widgetGrid",
+            items: [
+              {
+                templateId: "pro-pomodoro",
+                badge: "Zero tokens",
+                bestFor: "One-tap deep focus blocks that run fully offline",
+              },
+              {
+                templateId: "fun-pet-fed",
+                badge: "Interactive",
+                bestFor: "Shared meal checklist so nobody double-feeds your pet",
+              },
+            ],
+          },
+        ],
+      },
+      {
+        id: "use-both-together",
+        heading: "Can you use Claude AND AI Widget Maker together?",
+        blocks: [
+          {
+            type: "prose",
+            paragraphs: [
+              "Yes — you don't have to pick just one. AI Widget Maker exposes a live, no-auth remote MCP server that connects directly to Claude (Connector), ChatGPT (Plugin), and Gemini (Custom MCP). Describe the widget you want in chat in any language, iterate until it looks right, and tap the one-tap Universal Link to save it permanently on your iPhone or iPad.",
+              "Temporary MCP draft links expire automatically after 24 hours, and once imported your widget runs natively on-device forever — zero API keys and zero ongoing token usage.",
+            ],
+          },
+          {
+            type: "callout",
+            tone: "tip",
+            title: "Remote MCP Endpoint",
+            body: "Paste this Streamable HTTP URL into Claude (Connector), ChatGPT (Plugin), or Gemini (Custom MCP) to design widgets directly in chat and import them in one tap.",
+            copyValue: "https://aiwidgetmaker.app/mcp",
+            copyLabel: "Copy MCP URL",
+          },
+        ],
+      },
+    ],
+    faqs: [
+      {
+        q: "Is there a free alternative to Claude iOS widgets?",
+        a: "Yes. AI Widget Maker is free to download with zero subscriptions, 142 free offline templates, 5 free starter AI credits, free remote MCP import, and Bring Your Own Key (BYOK) at $0 app fee forever.",
+      },
+      {
+        q: "Do AI Widget Maker widgets burn AI tokens in the background?",
+        a: "No. Local interactive widgets (counters, progress rings, checklists, toggles, and countdowns) run natively on your iPhone using SwiftUI and WidgetKit — zero AI tokens, zero query caps, and no 7-day inactivity pause.",
+      },
+      {
+        q: "Can I make custom iPhone widgets with ChatGPT instead of Claude?",
+        a: "Yes. AI Widget Maker works with ChatGPT (Plugin), Claude (Connector), and Gemini (Custom MCP) via https://aiwidgetmaker.app/mcp, as well as built-in AI and BYOK right inside the iOS app in any language.",
+      },
+      {
+        q: "Does AI Widget Maker work offline?",
+        a: "Yes. All 142 templates, manual editing, and local interactive widgets work completely offline on iPhone & iPad once created or imported.",
+      },
+    ],
+    relatedLinks: [
+      { label: "Browse all 142 templates", href: "/gallery/" },
+      { label: "ChatGPT, Claude & Gemini MCP setup", href: "/plugins/" },
+      { label: "Build iPhone widgets with ChatGPT", href: "/guides/build-iphone-widgets-with-chatgpt/" },
+      { label: "Download AI Widget Maker", href: "/download/" },
+    ],
+  },
 ];
 
 export const GUIDE_BY_SLUG = new Map(GUIDES.map((g) => [g.slug, g]));
