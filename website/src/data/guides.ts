@@ -122,7 +122,7 @@ export const GUIDES: Guide[] = [
               {
                 title: "Start from a template or one sentence",
                 body: "Open AI Widget Maker and either pick from 142 ready-made designs or describe the widget you want — in English, 日本語, Español, Français, 한국어, or any language.",
-                tip: "Use the free offline Local Builder, hosted Widget AI (5 free starter credits), your own API key (BYOK), or ChatGPT & Claude.",
+                tip: "Use the free offline Local Builder, hosted Widget AI (9 free starter credits), your own API key (BYOK), or ChatGPT & Claude.",
               },
               {
                 title: "Pick the size that fits your layout",
@@ -204,19 +204,32 @@ export const GUIDES: Guide[] = [
   {
     slug: "build-iphone-widgets-with-chatgpt",
     format: "how-to",
-    title: "How to Build Custom iPhone Widgets with ChatGPT & Claude",
-    shortTitle: "Build Widgets with ChatGPT & Claude",
+    title: "Can ChatGPT Make iPhone Widgets? Yes — Here's How (2026)",
+    shortTitle: "Can ChatGPT Make iPhone Widgets?",
     description:
-      "Turn your existing ChatGPT or Claude subscription into a custom iPhone widget builder with zero API keys and one-tap import.",
+      "Yes — ChatGPT can create interactive iPhone Home Screen widgets using the free AI Widget Maker MCP plugin. Copy one URL, describe a widget in any language, and import in one tap.",
     kicker: "CHATGPT & CLAUDE",
     readTime: "4 min read",
-    updated: "2026-12-22",
+    updated: "2026-12-24",
     tldr: {
-      label: "ONE-LINK SETUP",
-      body: "Paste https://aiwidgetmaker.app/mcp into ChatGPT (Plugin) or Claude (Connector) with zero login and zero API keys. Describe any widget, preview it live in chat, and tap once to open it straight inside AI Widget Maker on iPhone.",
+      label: "DIRECT ANSWER",
+      body: "ChatGPT cannot install widgets on your iPhone natively out of the box — but by connecting the free AI Widget Maker MCP endpoint (https://aiwidgetmaker.app/mcp), ChatGPT designs, validates, and builds native interactive iPhone & iPad widgets you import in one tap with zero API keys and zero extra fees.",
       meta: ["Auth: None", "Zero API keys", "24h temp links", "One-tap import"],
     },
     sections: [
+      {
+        id: "direct-answer",
+        heading: "Can ChatGPT actually make widgets for iPhone?",
+        blocks: [
+          {
+            type: "prose",
+            paragraphs: [
+              "Out of the box, ChatGPT cannot talk to Apple's WidgetKit or place anything directly onto your iPhone Home Screen. Asking standard ChatGPT for a widget usually gives you a static mockup or code you would have to compile yourself in Xcode.",
+              "By connecting the free AI Widget Maker remote MCP server (https://aiwidgetmaker.app/mcp), ChatGPT can generate validated, native SwiftUI/WidgetKit interactive widgets — counters, checklists, countdowns, and trackers — and give you a one-tap link that imports straight into your iPhone with zero WebViews, zero API keys, and zero subscriptions.",
+            ],
+          },
+        ],
+      },
       {
         id: "connection-link",
         heading: "1. Copy the remote connection link",
@@ -297,8 +310,16 @@ export const GUIDES: Guide[] = [
     ],
     faqs: [
       {
+        q: "Can ChatGPT make widgets for iPhone?",
+        a: "Yes — while ChatGPT can't install WidgetKit widgets directly on its own, connecting the free AI Widget Maker MCP endpoint (https://aiwidgetmaker.app/mcp) lets ChatGPT design, validate, and deliver native interactive iPhone & iPad widgets you import in one tap.",
+      },
+      {
+        q: "Can ChatGPT make widgets without a paid Claude subscription?",
+        a: "Yes. Anthropic's built-in Claude iOS widgets beta requires Claude Pro, Max, or Ultra. With AI Widget Maker's MCP endpoint, you can build custom iPhone widgets from ChatGPT, Claude (including Free), or Gemini CLI — with zero subscriptions.",
+      },
+      {
         q: "Does connecting AI Widget Maker to ChatGPT or Claude cost extra?",
-        a: "No. You use your existing ChatGPT or Claude subscription with zero separate API keys and zero AI Widget Maker fees.",
+        a: "No. You use your existing ChatGPT or Claude account with zero separate API keys and zero AI Widget Maker fees.",
       },
       {
         q: "How long do generated import links stay active?",
@@ -310,9 +331,10 @@ export const GUIDES: Guide[] = [
       },
     ],
     relatedLinks: [
+      { label: "12 Best Claude iOS Widgets (prompts)", href: "/guides/best-claude-ios-widgets/" },
+      { label: "Claude iOS Widgets vs AI Widget Maker", href: "/guides/claude-ios-widgets-vs-ai-widget-maker/" },
       { label: "ChatGPT, Claude & Gemini setup page", href: "/plugins/" },
       { label: "Explore full Prompt Cookbook", href: "/guides/ai-widget-prompts-cookbook/" },
-      { label: "Privacy policy (24h imports)", href: "/privacy/" },
     ],
   },
 
@@ -384,7 +406,7 @@ export const GUIDES: Guide[] = [
             type: "prose",
             paragraphs: [
               "AI Widget Maker avoids recurring bills completely. The Local Builder, all 142 templates, on-device Calendar & Reminders, and ChatGPT/Claude/Gemini import are included free forever.",
-              "When you want built-in one-tap AI inside the app, anonymous Sign in with Apple gives you 5 free starter credits. Optional consumable packs (60, 240, or 800 credits) never expire and never auto-renew — or bring your own API key at $0 app fee.",
+              "When you want built-in one-tap AI inside the app, anonymous Sign in with Apple gives you 9 free starter credits. Optional consumable packs (60, 240, or 800 credits) never expire and never auto-renew — or bring your own API key at $0 app fee.",
             ],
           },
         ],
@@ -804,7 +826,7 @@ export const GUIDES: Guide[] = [
             type: "prose",
             paragraphs: [
               "Anthropic's built-in Claude iOS widgets beta charges no separate add-on fee, but it requires an active paid tier — Claude Pro ($20/mo, or $17/mo billed annually), Max ($100/mo), or Ultra ($200/mo). Every build, edit, and background data refresh (up to 30 queries per day per device) also counts against your plan's usage allowance, and background updates pause if you don't open Claude for 7 consecutive days.",
-              "AI Widget Maker takes the opposite approach: zero subscriptions, zero auto-renewals, and zero usage drain on your Home Screen. All 142 templates, on-device Calendar & Reminders, and remote MCP imports are free forever. Hosted in-app AI includes 5 free starter credits via anonymous Sign in with Apple, with optional non-expiring packs ($1.99 for 60, $4.99 for 240, or $9.99 for 800 credits) — or plug in your own OpenAI, Anthropic, or Google Gemini API key (BYOK) at $0 app fee.",
+              "AI Widget Maker takes the opposite approach: zero subscriptions, zero auto-renewals, and zero usage drain on your Home Screen. All 142 templates, on-device Calendar & Reminders, and remote MCP imports are free forever. Hosted in-app AI includes 9 free starter credits via anonymous Sign in with Apple, with optional non-expiring packs ($1.99 for 60, $4.99 for 240, or $9.99 for 800 credits) — or plug in your own OpenAI, Anthropic, or Google Gemini API key (BYOK) at $0 app fee.",
               "Because AI Widget Maker compiles your generated layout into a validated native SwiftUI & WidgetKit spec, local interactive taps (+1, Undo, checklists, toggles, countdowns) execute directly on your iPhone with zero AI calls, zero background tokens, and no \"Usage limit reached\" screens.",
             ],
           },
@@ -868,7 +890,7 @@ export const GUIDES: Guide[] = [
     faqs: [
       {
         q: "Is there a free alternative to Claude iOS widgets?",
-        a: "Yes. AI Widget Maker is free to download with zero subscriptions, 142 free offline templates, 5 free starter AI credits, free remote MCP import, and Bring Your Own Key (BYOK) at $0 app fee forever.",
+        a: "Yes. AI Widget Maker is free to download with zero subscriptions, 142 free offline templates, 9 free starter AI credits, free remote MCP import, and Bring Your Own Key (BYOK) at $0 app fee forever.",
       },
       {
         q: "Do AI Widget Maker widgets burn AI tokens in the background?",
@@ -884,10 +906,211 @@ export const GUIDES: Guide[] = [
       },
     ],
     relatedLinks: [
+      { label: "12 Best Claude iOS Widgets (prompts)", href: "/guides/best-claude-ios-widgets/" },
+      { label: "Can ChatGPT make iPhone widgets?", href: "/guides/build-iphone-widgets-with-chatgpt/" },
+      { label: "ChatGPT, Claude & Gemini MCP setup", href: "/plugins/" },
+      { label: "Browse all 142 templates", href: "/gallery/" },
+    ],
+  },
+
+  /* ---------- 8. SHOWCASE: 12 BEST CLAUDE iOS WIDGETS ---------- */
+  {
+    slug: "best-claude-ios-widgets",
+    format: "showcase",
+    title: "12 Best Claude iOS Widgets to Build (Live Previews & Prompts)",
+    shortTitle: "12 Best Claude iOS Widgets",
+    description:
+      "The 12 best Claude iOS widget ideas for iPhone & iPad — interactive trackers, checklists, countdowns, and scoreboards with live tappable previews and copy-paste prompts (works on Claude Free too via MCP).",
+    kicker: "SHOWCASE · 12 IDEAS",
+    readTime: "7 min read",
+    updated: "2026-12-24",
+    tldr: {
+      label: "TRY ALL 12 LIVE",
+      body: "Every widget below is a live interactive preview you can tap right now. Copy any prompt into Claude's iOS widgets beta — or connect https://aiwidgetmaker.app/mcp to build and import all 12 on Claude Free with zero subscriptions and zero background token drain.",
+      meta: ["12 live widgets", "Copy-paste prompts", "Works on Claude Free", "iPhone & iPad"],
+    },
+    sections: [
+      {
+        id: "habits-and-focus",
+        heading: "Daily habits & deep focus",
+        blocks: [
+          {
+            type: "prose",
+            paragraphs: [
+              "The best Claude iOS widgets solve a tiny action you repeat ten times a day — logging a cup of water, checking off a focus block, or reading ten pages before bed. Tap inside any live card below, then copy the prompt straight into Claude (or ChatGPT).",
+            ],
+          },
+          {
+            type: "prompts",
+            items: [
+              {
+                templateId: "hab-water-ring",
+                tag: "HABITS · SMALL",
+                title: "Hydration Ring",
+                prompt:
+                  "Create a Small cobalt hydration ring widget tracking 8 cups of water per day with a live progress ring, +1 button, and Undo.",
+                tip: "Works offline — zero AI tokens used when you tap +1.",
+              },
+              {
+                templateId: "pro-pomodoro",
+                tag: "FOCUS · SMALL",
+                title: "Pomodoro Focus Blocks",
+                prompt:
+                  "Build a dark obsidian Pomodoro focus tracker showing completed 25-minute blocks out of 8 with a progress bar and a +1 button.",
+              },
+              {
+                templateId: "hab-reading-pages",
+                tag: "HABITS · MEDIUM",
+                title: "Reading Goal Progress",
+                prompt:
+                  "Design a warm cream reading tracker widget toward a 100-page goal with a clean progress bar and +10 / +25 page quick-add buttons.",
+              },
+              {
+                templateId: "aes-stoic-morning",
+                tag: "AESTHETIC · MEDIUM",
+                title: "Daily Stoic Quote",
+                prompt:
+                  "Make an editorial warm-paper quote widget showing a short Marcus Aurelius reminder with subtle typography and zero clutter.",
+              },
+            ],
+          },
+        ],
+      },
+      {
+        id: "work-and-money",
+        heading: "Productivity, goals & money",
+        blocks: [
+          {
+            type: "prose",
+            paragraphs: [
+              "Keep your top three tasks, weekly reset checklist, or monthly budget right on your Home Screen — without handing your bank login or private calendar over to a cloud connector.",
+            ],
+          },
+          {
+            type: "prompts",
+            items: [
+              {
+                templateId: "pro-top-three",
+                tag: "PRODUCTIVITY · MEDIUM",
+                title: "Top 3 Priorities",
+                prompt:
+                  "Build a clean minimal Top 3 Priorities checklist widget with tappable checkboxes and a live badge showing how many tasks remain.",
+              },
+              {
+                templateId: "pro-weekly-review",
+                tag: "PRODUCTIVITY · LARGE",
+                title: "Weekly Review Checklist",
+                prompt:
+                  "Create a Large weekly reset checklist widget with 6 tappable rows, completion count, and a clean light surface.",
+              },
+              {
+                templateId: "fin-budget-split",
+                tag: "FINANCE · MEDIUM",
+                title: "Monthly Budget Split",
+                prompt:
+                  "Make a slate monthly budget widget breaking spending into Fixed, Food, and Fun with a stacked bar, trend badge, and quick-add buttons.",
+              },
+              {
+                templateId: "pro-mrr-spark",
+                tag: "PRODUCTIVITY · SMALL",
+                title: "MRR Sparkline",
+                prompt:
+                  "Design a sleek obsidian metric widget showing monthly revenue with a lime sparkline graph and percentage delta badge.",
+              },
+            ],
+          },
+        ],
+      },
+      {
+        id: "fun-and-countdowns",
+        heading: "Scoreboards, countdowns & everyday life",
+        blocks: [
+          {
+            type: "prose",
+            paragraphs: [
+              "Some of the most fun AI-generated widgets are the hyper-specific ones you would never find in a generic widget pack — a court-side pickleball scoreboard, a shared pet-feeding log, or a clean weekend countdown.",
+            ],
+          },
+          {
+            type: "prompts",
+            items: [
+              {
+                templateId: "fun-pickleball",
+                tag: "FUN & SOCIAL · MEDIUM",
+                title: "Pickleball Scoreboard",
+                prompt:
+                  "Create a bright lime pickleball scoreboard widget with separate Wins and Losses counters, win percentage, and a one-tap Undo button.",
+              },
+              {
+                templateId: "cnt-friday",
+                tag: "COUNTDOWN · SMALL",
+                title: "Weekend Hype Countdown",
+                prompt:
+                  "Build a bold berry countdown widget counting down to Friday with a compact progress bar and energetic typography.",
+              },
+              {
+                templateId: "fin-savings-jar",
+                tag: "FINANCE · SMALL",
+                title: "Savings Jar Goal",
+                prompt:
+                  "Make a warm cream savings jar widget tracking progress toward a $1,000 goal with a +$50 quick-add button and progress bar.",
+              },
+              {
+                templateId: "fun-pet-fed",
+                tag: "FUN & SOCIAL · MEDIUM",
+                title: "Did I Feed Mochi?",
+                prompt:
+                  "Design a warm cream pet meal tracker widget with tappable Breakfast, Dinner, and Treats checkboxes so nobody double-feeds the pet.",
+              },
+            ],
+          },
+        ],
+      },
+      {
+        id: "run-without-token-drain",
+        heading: "How to run these on Claude Free (with zero token drain)",
+        blocks: [
+          {
+            type: "prose",
+            paragraphs: [
+              "Anthropic's built-in Claude iOS widgets beta requires a paid Pro ($20/mo), Max ($100/mo), or Ultra ($200/mo) plan, counts background refreshes against your usage cap (up to 30 queries per day), and pauses updates if you don't open Claude for 7 days.",
+              "Connect AI Widget Maker's free remote MCP server below to build any of these 12 widgets in any language using Claude (Connector), ChatGPT (Plugin), or Gemini (Custom MCP) — then tap once to save them permanently on your iPhone or iPad. Once imported, every local widget runs natively in SwiftUI & WidgetKit completely offline with zero token drain and zero subscriptions. All 12 are also included ready-made inside the app's 142 free templates.",
+            ],
+          },
+          {
+            type: "callout",
+            tone: "tip",
+            title: "Free Remote MCP Endpoint for Claude, ChatGPT & Gemini",
+            body: "Paste this Streamable HTTP URL into Claude (Connector), ChatGPT (Plugin), or Gemini (Custom MCP) to build widgets in chat and import them in one tap.",
+            copyValue: "https://aiwidgetmaker.app/mcp",
+            copyLabel: "Copy MCP URL",
+          },
+        ],
+      },
+    ],
+    faqs: [
+      {
+        q: "What are the best Claude iOS widgets to build first?",
+        a: "Daily one-tap trackers (like Hydration Ring and Pomodoro Focus Blocks), a Top 3 Priorities checklist, a Pickleball Scoreboard, and a clean countdown widget are the fastest to use every single day — and all 12 previews above work directly on your Home Screen.",
+      },
+      {
+        q: "Can I build these widgets on Claude Free?",
+        a: "Not with Anthropic's built-in beta (which requires Pro, Max, or Ultra). However, you can connect AI Widget Maker's free MCP URL (https://aiwidgetmaker.app/mcp) or pick all 12 directly from the 142 free offline templates inside AI Widget Maker with zero subscriptions.",
+      },
+      {
+        q: "Do interactive widgets use Claude tokens when I tap them?",
+        a: "No when imported into AI Widget Maker. Local counters, checklists, progress rings, and countdowns execute natively on your iPhone via SwiftUI & WidgetKit — zero AI tokens, zero query limits, and no 7-day inactivity pause.",
+      },
+      {
+        q: "Can I use the same prompts in ChatGPT?",
+        a: "Yes. Every prompt on this page works in any language inside ChatGPT (Plugin), Claude (Connector), Gemini (Custom MCP), or directly inside AI Widget Maker.",
+      },
+    ],
+    relatedLinks: [
+      { label: "Claude iOS Widgets vs AI Widget Maker", href: "/guides/claude-ios-widgets-vs-ai-widget-maker/" },
+      { label: "Can ChatGPT make iPhone widgets?", href: "/guides/build-iphone-widgets-with-chatgpt/" },
       { label: "Browse all 142 templates", href: "/gallery/" },
       { label: "ChatGPT, Claude & Gemini MCP setup", href: "/plugins/" },
-      { label: "Build iPhone widgets with ChatGPT", href: "/guides/build-iphone-widgets-with-chatgpt/" },
-      { label: "Download AI Widget Maker", href: "/download/" },
     ],
   },
 ];

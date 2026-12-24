@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Breadcrumb, ChapterLabel, ClosingCTA, MosaicStrip, PageTitle, Sticker } from "@/components/mosaic";
 import { PluginExamples } from "@/components/PluginExamples";
 
@@ -182,6 +183,42 @@ export default function PluginsPage() {
             </p>
           </div>
         </details>
+
+        <div className="mt-12 rounded-[24px] border border-border bg-surface p-6">
+          <p className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-accent-text">
+            Popular Guides
+          </p>
+          <div className="mt-4 grid gap-3 sm:grid-cols-3">
+            {[
+              {
+                title: "Can ChatGPT make iPhone widgets?",
+                sub: "One-URL setup & live walkthrough",
+                href: "/guides/build-iphone-widgets-with-chatgpt/",
+              },
+              {
+                title: "12 best Claude iOS widgets & prompts",
+                sub: "Live previews you can tap right now",
+                href: "/guides/best-claude-ios-widgets/",
+              },
+              {
+                title: "Claude iOS widgets vs AI Widget Maker",
+                sub: "Honest pricing & privacy breakdown",
+                href: "/guides/claude-ios-widgets-vs-ai-widget-maker/",
+              },
+            ].map((g) => (
+              <Link
+                key={g.href}
+                href={g.href}
+                className="group rounded-2xl border border-border bg-surface-2/60 p-4 transition hover:border-accent"
+              >
+                <p className="text-sm font-bold text-foreground group-hover:text-accent-text">
+                  {g.title}
+                </p>
+                <p className="mt-1 text-xs text-muted">{g.sub}</p>
+              </Link>
+            ))}
+          </div>
+        </div>
 
         <div className="mt-12">
           <ClosingCTA
