@@ -193,6 +193,7 @@ const CURATED: Record<string, IconEntry> = {
   run: { sf: "figure.run", material: "directions_run" },
   ferry: { sf: "ferry.fill", material: "directions_boat" },
   airplane: { sf: "airplane", material: "flight" },
+  rocket: { sf: "paperplane.fill", material: "rocket_launch" },
   "airplane-takeoff": { sf: "airplane.departure", material: "flight_takeoff" },
   "airplane-landing": { sf: "airplane.arrival", material: "flight_land" },
   route: { sf: "point.topleft.down.curvedto.point.bottomright.up", material: "route" },

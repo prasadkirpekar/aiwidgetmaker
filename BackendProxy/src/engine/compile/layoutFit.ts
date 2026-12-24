@@ -292,16 +292,48 @@ export function checkLayoutFit(spec: Spec): {
     }
   }
 
-  // 2. Height budget
+  // 2. Height budget (with per-slot breakdown & non-null surface count diagnostics)
   const padV = family === "small" ? 14 : 16;
   const maxH = REFERENCE_HEIGHT[family] - padV * 2;
   const estH = estimateLayoutHeight(spec, family);
+
+  let surfaceCount = 0;
+  const countSurfaces = (node: WidgetNode): void => {
+    if (!isVisibleIn(node, family)) return;
+    if ((node.type === "vStack" || node.type === "hStack" || node.type === "zStack") && node.surface) {
+      surfaceCount++;
+    }
+    if (node.type === "when") {
+      countSurfaces(node.show as WidgetNode);
+      if (node.otherwise) countSurfaces(node.otherwise as WidgetNode);
+      return;
+    }
+    if (Array.isArray(node.children)) {
+      for (const c of node.children as WidgetNode[]) countSurfaces(c);
+    }
+  };
+  for (const node of Object.values(slots)) {
+    if (node) countSurfaces(node);
+  }
+
   if (estH - maxH > 4) {
+    const slotBreakdown = Object.entries(slots)
+      .filter(([, node]) => Boolean(node))
+      .map(([name, node]) => `${name}=${Math.round(estimateNodeHeight(node!, family))}pt`)
+      .join(", ");
+    const surfaceHint =
+      surfaceCount >= 2
+        ? `Found ${surfaceCount} containers with non-null 'surface' (+${surfaceCount * 14}pt padding) — set surface: null on header and outer stacks. `
+        : "";
+    const shellHint =
+      shell !== "splitRing"
+        ? "Consider splitRing for horizontal 2-column layout, "
+        : "Keep left column compact (maxLines: 1, icon size <= 13, no surface wrappers), ";
     errors.push({
       path: "layout",
       code: "layout_overflow",
-      message: `Estimated content height ~${Math.round(estH)}pt exceeds ${family} budget (${maxH}pt).`,
-      hint: "Use splitRing for horizontal layout, shrink rings/charts, remove a row, or choose a larger family.",
+      message: `Estimated content height ~${Math.round(estH)}pt exceeds ${family} budget (${maxH}pt) [slots: ${slotBreakdown}].`,
+      hint: `${surfaceHint}${shellHint}shrink rings/charts, remove a row, or choose a larger family.`,
     });
   }
 

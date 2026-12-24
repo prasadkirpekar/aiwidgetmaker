@@ -56,9 +56,8 @@ export const ExprSchema: z.ZodType<Expr> = z.lazy(() =>
         op: ExprOpSchema,
         args: z
           .array(ExprSchema)
-          .min(1)
           .max(6)
-          .describe("Operator arguments (nested expressions written directly, no $expr wrapper)."),
+          .describe("Operator arguments (nested expressions written directly, no $expr wrapper). Exact arity enforced by compiler."),
       })
       .describe("Operator expression node."),
   ])

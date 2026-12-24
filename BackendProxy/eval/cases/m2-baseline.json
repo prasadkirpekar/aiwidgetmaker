@@ -1,0 +1,156 @@
+{
+  "cases": [
+    {
+      "id": "01-tozai-manual",
+      "kind": "build",
+      "prompt": "Build a widget to track Tozai line train delays",
+      "expectsNotice": true,
+      "capabilities": { "platform": "ios", "sources": { "calendar": "denied", "reminders": "denied", "health": "unavailable", "weather": "available" }, "custom": [] }
+    },
+    {
+      "id": "02-hydration-splitring",
+      "kind": "build",
+      "prompt": "Daily water hydration tracker with 2L goal, +250ml and +500ml quick-add buttons, and undo",
+      "expectsNotice": false
+    },
+    {
+      "id": "03-morning-checklist",
+      "kind": "build",
+      "prompt": "Morning ritual checklist with Hydrate, Stretch, Meditate, and Plan top 3",
+      "expectsNotice": false
+    },
+    {
+      "id": "04-pickleball-score",
+      "kind": "build",
+      "prompt": "Pickleball scoreboard with Wins, Losses and Undo button",
+      "expectsNotice": false
+    },
+    {
+      "id": "05-espresso-stack",
+      "kind": "build",
+      "prompt": "Espresso dial-in lab with dose stepper (14-22g), live 1:2 yield ratio, and Sour/Sweet/Bitter taste picker",
+      "expectsNotice": false
+    },
+    {
+      "id": "06-focus-barchart",
+      "kind": "build",
+      "prompt": "Weekly focus hours bar chart with daily total metric",
+      "expectsNotice": false
+    },
+    {
+      "id": "07-launch-countdown",
+      "kind": "build",
+      "prompt": "Launch countdown to Jan 14, 2027",
+      "expectsNotice": false
+    },
+    {
+      "id": "08-wifi-qr",
+      "kind": "build",
+      "prompt": "Guest Wi-Fi QR code card for StudioGuest network",
+      "expectsNotice": false
+    },
+    {
+      "id": "09-small-coffee",
+      "kind": "build",
+      "prompt": "Small compact daily coffee counter with +1 button",
+      "expectsNotice": false
+    },
+    {
+      "id": "10-large-coding-streak",
+      "kind": "build",
+      "prompt": "Large coding streak dashboard with heatmap and 4-item daily checklist",
+      "expectsNotice": false
+    },
+    {
+      "id": "11-calendar-granted",
+      "kind": "build",
+      "prompt": "Morning calendar meeting brief with countdown and Join button",
+      "expectsNotice": false,
+      "capabilities": { "platform": "ios", "sources": { "calendar": "granted", "reminders": "denied", "health": "unavailable", "weather": "available" }, "custom": [] }
+    },
+    {
+      "id": "12-calendar-denied",
+      "kind": "build",
+      "prompt": "Show my upcoming calendar meetings today",
+      "expectsNotice": true,
+      "capabilities": { "platform": "ios", "sources": { "calendar": "denied", "reminders": "denied", "health": "unavailable", "weather": "available" }, "custom": [] }
+    },
+    {
+      "id": "13-custom-rest-transit",
+      "kind": "build",
+      "prompt": "Track Tozai line delay minutes using my connected transit API",
+      "expectsNotice": false,
+      "capabilities": {
+        "platform": "ios",
+        "sources": { "calendar": "denied", "reminders": "denied", "health": "unavailable", "weather": "available" },
+        "custom": [
+          {
+            "id": "myOdpt",
+            "kind": "rest",
+            "name": "Tokyo ODPT (My Key)",
+            "fields": [
+              { "name": "delayMin", "type": "number" },
+              { "name": "statusText", "type": "text" }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "14-stoic-editorial",
+      "kind": "build",
+      "prompt": "Warm linen editorial daily Stoic quote card with Marcus Aurelius quote",
+      "expectsNotice": false
+    },
+    {
+      "id": "15-stock-ticker-honest",
+      "kind": "build",
+      "prompt": "Live AAPL stock price ticker",
+      "expectsNotice": true,
+      "capabilities": { "platform": "ios", "sources": { "calendar": "denied", "reminders": "denied", "health": "unavailable", "weather": "available" }, "custom": [] }
+    },
+    {
+      "id": "16-reading-progress",
+      "kind": "build",
+      "prompt": "Book reading tracker showing pages read out of 320 with +10 and +25 buttons",
+      "expectsNotice": false
+    },
+    {
+      "id": "17-chain-tozai-redesign",
+      "kind": "chain",
+      "capabilities": { "platform": "ios", "sources": { "calendar": "denied", "reminders": "denied", "health": "unavailable", "weather": "available" }, "custom": [] },
+      "steps": [
+        { "mode": "build", "prompt": "Build a widget to track Tokyo metro train delay" },
+        { "mode": "edit", "prompt": "Change theme to cobalt and accent to amber" },
+        { "mode": "edit", "prompt": "Redesign widget to track tozai line delay" }
+      ]
+    },
+    {
+      "id": "18-chain-hydration-style",
+      "kind": "chain",
+      "steps": [
+        { "mode": "build", "prompt": "Daily hydration tracker with 2000 ml goal and +250 ml button" },
+        { "mode": "edit", "prompt": "Switch theme to obsidian and font to mono" },
+        { "mode": "edit", "prompt": "Add an undo button" }
+      ]
+    },
+    {
+      "id": "19-chain-score-resize",
+      "kind": "chain",
+      "steps": [
+        { "mode": "build", "prompt": "Tennis score tracker with Player A and Player B plus undo" },
+        { "mode": "edit", "prompt": "Rename title to Match Point" },
+        { "mode": "edit", "prompt": "Make it a large widget with a match notes checklist" }
+      ]
+    },
+    {
+      "id": "20-chain-commute-cleanup",
+      "kind": "chain",
+      "capabilities": { "platform": "ios", "sources": { "calendar": "denied", "reminders": "denied", "health": "unavailable", "weather": "available" }, "custom": [] },
+      "steps": [
+        { "mode": "build", "prompt": "Commute status tracker with Minor and Major choice picker" },
+        { "mode": "edit", "prompt": "Remove minor major picker and use a delay minutes stepper instead" }
+      ]
+    }
+  ]
+}

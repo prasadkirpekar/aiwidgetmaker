@@ -33,7 +33,9 @@ function strictify(node: unknown, root: JsonObj): unknown {
 
   const out: JsonObj = {};
   for (const [k, v] of Object.entries(node)) {
-    if (k === "default" || k === "$schema") continue;
+    // Strip description in strict model payload to slash per-call schema tokens (~3x);
+    // canonicalJsonSchema() keeps descriptions for human/MCP docs.
+    if (k === "default" || k === "$schema" || k === "description") continue;
     if (k === "$defs" && isPlainObject(v)) {
       const defs: JsonObj = {};
       for (const [dk, dv] of Object.entries(v)) {
@@ -178,6 +180,75 @@ function unrollAcyclicDefs(recursiveSchema: JsonObj, maxDepth: number): JsonObj 
   return { ...rootWithoutDefs, $defs: newDefs };
 }
 
+/**
+ * Deduplicates repeated string enums (length >= 3) into shared non-cyclic `$defs`
+ * entries (`enum_0`, `enum_1`, ...) to drastically reduce per-call schema tokens.
+ */
+function deduplicateEnums(schema: JsonObj): JsonObj {
+  const counts = new Map<string, { def: JsonObj; count: number }>();
+
+  const countWalk = (node: unknown): void => {
+    if (Array.isArray(node)) {
+      for (const item of node) countWalk(item);
+      return;
+    }
+    if (!isPlainObject(node)) return;
+    if (
+      node.type === "string" &&
+      Array.isArray(node.enum) &&
+      node.enum.length >= 3 &&
+      node.enum.every((x) => typeof x === "string")
+    ) {
+      const key = JSON.stringify(node.enum);
+      const existing = counts.get(key);
+      if (existing) {
+        existing.count++;
+      } else {
+        counts.set(key, { def: { type: "string", enum: node.enum }, count: 1 });
+      }
+      return;
+    }
+    for (const v of Object.values(node)) countWalk(v);
+  };
+  countWalk(schema);
+
+  const enumDefs = new Map<string, string>();
+  const existingDefs = isPlainObject(schema.$defs) ? { ...(schema.$defs as JsonObj) } : {};
+  let idx = 0;
+  for (const [key, entry] of counts) {
+    if (entry.count >= 2) {
+      const name = `enum_${idx++}`;
+      enumDefs.set(key, name);
+      existingDefs[name] = entry.def;
+    }
+  }
+  if (enumDefs.size === 0) return schema;
+
+  const replaceWalk = (node: unknown): unknown => {
+    if (Array.isArray(node)) return node.map(replaceWalk);
+    if (!isPlainObject(node)) return node;
+    if (
+      node.type === "string" &&
+      Array.isArray(node.enum) &&
+      node.enum.length >= 3 &&
+      node.enum.every((x) => typeof x === "string")
+    ) {
+      const name = enumDefs.get(JSON.stringify(node.enum));
+      if (name) return { $ref: `#/$defs/${name}` };
+    }
+    const out: JsonObj = {};
+    for (const [k, v] of Object.entries(node)) {
+      if (k === "$defs") continue;
+      out[k] = replaceWalk(v);
+    }
+    return out;
+  };
+
+  const replaced = replaceWalk(schema) as JsonObj;
+  replaced.$defs = existingDefs;
+  return replaced;
+}
+
 export function canonicalJsonSchema(): JsonObj {
   return z.toJSONSchema(SpecSchema, {
     target: "draft-2020-12",
@@ -188,7 +259,7 @@ export function modelJsonSchema(): JsonObj {
   const raw = z.toJSONSchema(ModelEnvelopeSchema, {
     target: "draft-2020-12",
   }) as JsonObj;
-  return strictify(raw, raw) as JsonObj;
+  return deduplicateEnums(strictify(raw, raw) as JsonObj);
 }
 
 export function geminiJsonSchema(unrolledDepth = 6): {

@@ -1,33 +1,1306 @@
 {
   "type": "object",
-  "description": "Structured JSON envelope returned by the AI model.",
+  "properties": {
+    "designBrief": {
+      "type": "object",
+      "properties": {
+        "palette": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "voice": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "hero": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "interaction": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        }
+      },
+      "required": [
+        "palette",
+        "voice",
+        "hero",
+        "interaction"
+      ],
+      "additionalProperties": false
+    },
+    "notice": {
+      "anyOf": [
+        {
+          "type": "string",
+          "maxLength": 240
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "spec": {
+      "type": "object",
+      "properties": {
+        "format": {
+          "type": "number",
+          "const": 2
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^w-[a-z0-9-]{3,40}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "family": {
+          "$ref": "#/$defs/enum_2"
+        },
+        "style": {
+          "type": "object",
+          "properties": {
+            "theme": {
+              "$ref": "#/$defs/enum_3"
+            },
+            "gradientTo": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/enum_3"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "gradientDirection": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "vertical",
+                    "diagonal",
+                    "horizontal",
+                    "radial"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "accent": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/enum_1"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "font": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "system",
+                    "rounded",
+                    "serif",
+                    "mono",
+                    "geometric",
+                    "humanist",
+                    "grotesk",
+                    "editorial",
+                    "typewriter",
+                    "engraved",
+                    "elegant"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "custom": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "bg": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^#[0-9A-Fa-f]{6}$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "bgEnd": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^#[0-9A-Fa-f]{6}$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "ink": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^#[0-9A-Fa-f]{6}$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "bg",
+                    "bgEnd",
+                    "ink"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "border": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "none",
+                    "thin",
+                    "bold",
+                    "inset",
+                    "glow"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "pattern": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "none",
+                    "dots",
+                    "grid",
+                    "stripes"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "typeScale": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "normal",
+                    "large"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "theme",
+            "gradientTo",
+            "gradientDirection",
+            "accent",
+            "font",
+            "custom",
+            "border",
+            "pattern",
+            "typeScale"
+          ],
+          "additionalProperties": false
+        },
+        "state": {
+          "maxItems": 24,
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$"
+                  },
+                  "type": {
+                    "type": "string",
+                    "const": "number"
+                  },
+                  "initial": {
+                    "type": "number"
+                  },
+                  "min": {
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "max": {
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "from": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "source": {
+                            "type": "string",
+                            "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$"
+                          },
+                          "field": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64
+                          }
+                        },
+                        "required": [
+                          "source",
+                          "field"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "key",
+                  "type",
+                  "initial",
+                  "min",
+                  "max",
+                  "from"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$"
+                  },
+                  "type": {
+                    "type": "string",
+                    "const": "text"
+                  },
+                  "initial": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "from": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "source": {
+                            "type": "string",
+                            "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$"
+                          },
+                          "field": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64
+                          }
+                        },
+                        "required": [
+                          "source",
+                          "field"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "key",
+                  "type",
+                  "initial",
+                  "from"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$"
+                  },
+                  "type": {
+                    "type": "string",
+                    "const": "flag"
+                  },
+                  "initial": {
+                    "type": "boolean"
+                  },
+                  "from": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "source": {
+                            "type": "string",
+                            "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$"
+                          },
+                          "field": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64
+                          }
+                        },
+                        "required": [
+                          "source",
+                          "field"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "key",
+                  "type",
+                  "initial",
+                  "from"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$"
+                  },
+                  "type": {
+                    "type": "string",
+                    "const": "choice"
+                  },
+                  "options": {
+                    "minItems": 2,
+                    "maxItems": 6,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 20
+                    }
+                  },
+                  "initial": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 20
+                  },
+                  "from": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "source": {
+                            "type": "string",
+                            "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$"
+                          },
+                          "field": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64
+                          }
+                        },
+                        "required": [
+                          "source",
+                          "field"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "key",
+                  "type",
+                  "options",
+                  "initial",
+                  "from"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$"
+                  },
+                  "type": {
+                    "type": "string",
+                    "const": "date"
+                  },
+                  "initial": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "from": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "source": {
+                            "type": "string",
+                            "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$"
+                          },
+                          "field": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64
+                          }
+                        },
+                        "required": [
+                          "source",
+                          "field"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "key",
+                  "type",
+                  "initial",
+                  "from"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$"
+                  },
+                  "type": {
+                    "type": "string",
+                    "const": "list"
+                  },
+                  "initial": {
+                    "maxItems": 20,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 120
+                    }
+                  },
+                  "from": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "source": {
+                            "type": "string",
+                            "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$"
+                          },
+                          "field": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64
+                          }
+                        },
+                        "required": [
+                          "source",
+                          "field"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "key",
+                  "type",
+                  "initial",
+                  "from"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$"
+                  },
+                  "type": {
+                    "type": "string",
+                    "const": "series"
+                  },
+                  "initial": {
+                    "maxItems": 60,
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    }
+                  },
+                  "from": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "source": {
+                            "type": "string",
+                            "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$"
+                          },
+                          "field": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64
+                          }
+                        },
+                        "required": [
+                          "source",
+                          "field"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "key",
+                  "type",
+                  "initial",
+                  "from"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$"
+                  },
+                  "type": {
+                    "type": "string",
+                    "const": "checklist"
+                  },
+                  "initial": {
+                    "minItems": 1,
+                    "maxItems": 12,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "label": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 40
+                        },
+                        "done": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "label",
+                        "done"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "from": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "source": {
+                            "type": "string",
+                            "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$"
+                          },
+                          "field": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64
+                          }
+                        },
+                        "required": [
+                          "source",
+                          "field"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "key",
+                  "type",
+                  "initial",
+                  "from"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "derived": {
+          "anyOf": [
+            {
+              "maxItems": 12,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$"
+                  },
+                  "expr": {
+                    "$ref": "#/$defs/__schema0"
+                  }
+                },
+                "required": [
+                  "key",
+                  "expr"
+                ],
+                "additionalProperties": false
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "sources": {
+          "anyOf": [
+            {
+              "maxItems": 4,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 48
+                  },
+                  "params": {
+                    "anyOf": [
+                      {
+                        "maxItems": 8,
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "name": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 40
+                            },
+                            "value": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "maxLength": 160
+                                },
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "type": "boolean"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "name",
+                            "value"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "refresh": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "15min",
+                          "30min",
+                          "hourly",
+                          "daily",
+                          "manual"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "kind",
+                  "params",
+                  "refresh"
+                ],
+                "additionalProperties": false
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "layout": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "shell": {
+                  "type": "string",
+                  "const": "heroMetric"
+                },
+                "slots": {
+                  "type": "object",
+                  "properties": {
+                    "header": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/$defs/__schema1"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "primary": {
+                      "$ref": "#/$defs/__schema1"
+                    },
+                    "secondary": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/$defs/__schema1"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "actions": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/$defs/__schema1"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "footer": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/$defs/__schema1"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "header",
+                    "primary",
+                    "secondary",
+                    "actions",
+                    "footer"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "shell",
+                "slots"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "shell": {
+                  "type": "string",
+                  "const": "splitRing"
+                },
+                "slots": {
+                  "type": "object",
+                  "properties": {
+                    "header": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/$defs/__schema1"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "primary": {
+                      "$ref": "#/$defs/__schema1"
+                    },
+                    "secondary": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/$defs/__schema1"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "actions": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/$defs/__schema1"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "footer": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/$defs/__schema1"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "header",
+                    "primary",
+                    "secondary",
+                    "actions",
+                    "footer"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "shell",
+                "slots"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "shell": {
+                  "type": "string",
+                  "const": "chartCard"
+                },
+                "slots": {
+                  "type": "object",
+                  "properties": {
+                    "header": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/$defs/__schema1"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "primary": {
+                      "$ref": "#/$defs/__schema1"
+                    },
+                    "secondary": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/$defs/__schema1"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "actions": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/$defs/__schema1"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "footer": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/$defs/__schema1"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "header",
+                    "primary",
+                    "secondary",
+                    "actions",
+                    "footer"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "shell",
+                "slots"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "shell": {
+                  "type": "string",
+                  "const": "checklistCard"
+                },
+                "slots": {
+                  "type": "object",
+                  "properties": {
+                    "header": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/$defs/__schema1"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "primary": {
+                      "$ref": "#/$defs/__schema1"
+                    },
+                    "secondary": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/$defs/__schema1"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "actions": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/$defs/__schema1"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "footer": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/$defs/__schema1"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "header",
+                    "primary",
+                    "secondary",
+                    "actions",
+                    "footer"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "shell",
+                "slots"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "shell": {
+                  "type": "string",
+                  "const": "countdownHero"
+                },
+                "slots": {
+                  "type": "object",
+                  "properties": {
+                    "header": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/$defs/__schema1"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "primary": {
+                      "$ref": "#/$defs/__schema1"
+                    },
+                    "secondary": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/$defs/__schema1"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "actions": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/$defs/__schema1"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "footer": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/$defs/__schema1"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "header",
+                    "primary",
+                    "secondary",
+                    "actions",
+                    "footer"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "shell",
+                "slots"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "shell": {
+                  "type": "string",
+                  "const": "stack"
+                },
+                "slots": {
+                  "type": "object",
+                  "properties": {
+                    "primary": {
+                      "$ref": "#/$defs/__schema1"
+                    }
+                  },
+                  "required": [
+                    "primary"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "shell",
+                "slots"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "accessory": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 40
+                },
+                "subtitle": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 40
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "icon": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 48
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "title",
+                "subtitle",
+                "icon"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "format",
+        "id",
+        "title",
+        "family",
+        "style",
+        "state",
+        "derived",
+        "sources",
+        "layout",
+        "accessory"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "designBrief",
+    "notice",
+    "spec"
+  ],
+  "additionalProperties": false,
   "$defs": {
     "__schema0": {
       "anyOf": [
         {
-          "type": "number",
-          "description": "Numeric literal."
+          "type": "number"
         },
         {
-          "type": "string",
-          "description": "String literal."
+          "type": "string"
         },
         {
-          "type": "boolean",
-          "description": "Boolean literal."
+          "type": "boolean"
         },
         {
-          "type": "null",
-          "description": "Null literal."
+          "type": "null"
         },
         {
           "type": "object",
-          "description": "Reference to a state or derived key.",
           "properties": {
             "ref": {
               "type": "string",
-              "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$",
-              "description": "State or derived key to read."
+              "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$"
             }
           },
           "required": [
@@ -37,7 +1310,6 @@
         },
         {
           "type": "object",
-          "description": "Operator expression node.",
           "properties": {
             "op": {
               "type": "string",
@@ -62,17 +1334,14 @@
                 "not",
                 "exists",
                 "daysUntil"
-              ],
-              "description": "Expression operator for derived values and when conditions."
+              ]
             },
             "args": {
-              "minItems": 1,
               "maxItems": 6,
               "type": "array",
               "items": {
                 "$ref": "#/$defs/__schema0"
-              },
-              "description": "Operator arguments (nested expressions written directly, no $expr wrapper)."
+              }
             }
           },
           "required": [
@@ -87,11 +1356,9 @@
       "$ref": "#/$defs/__schema2"
     },
     "__schema2": {
-      "description": "Widget UI AST node.",
       "anyOf": [
         {
           "type": "object",
-          "description": "Vertical stack container.",
           "properties": {
             "type": {
               "type": "string",
@@ -100,7 +1367,6 @@
             "spacing": {
               "anyOf": [
                 {
-                  "description": "Vertical gap in points.",
                   "type": "number",
                   "minimum": 0,
                   "maximum": 40
@@ -118,8 +1384,7 @@
                     "leading",
                     "center",
                     "trailing"
-                  ],
-                  "description": "Cross-axis alignment inside stack containers."
+                  ]
                 },
                 {
                   "type": "null"
@@ -129,7 +1394,6 @@
             "surface": {
               "anyOf": [
                 {
-                  "description": "Optional frosted bento surface tint.",
                   "type": "string",
                   "enum": [
                     "ink",
@@ -161,13 +1425,11 @@
               "type": "array",
               "items": {
                 "$ref": "#/$defs/__schema1"
-              },
-              "description": "Child nodes stacked vertically."
+              }
             },
             "showIn": {
               "anyOf": [
                 {
-                  "description": "Optional visibility filter by widget size hint.",
                   "minItems": 1,
                   "maxItems": 3,
                   "type": "array",
@@ -177,8 +1439,7 @@
                       "small",
                       "medium",
                       "large"
-                    ],
-                    "description": "Size hint (small ~158x158 / 2x2, medium ~338x158 / 4x2, large ~338x345 / 4x4)."
+                    ]
                   }
                 },
                 {
@@ -199,7 +1460,6 @@
         },
         {
           "type": "object",
-          "description": "Horizontal stack container.",
           "properties": {
             "type": {
               "type": "string",
@@ -208,7 +1468,6 @@
             "spacing": {
               "anyOf": [
                 {
-                  "description": "Horizontal gap in points.",
                   "type": "number",
                   "minimum": 0,
                   "maximum": 40
@@ -221,7 +1480,6 @@
             "surface": {
               "anyOf": [
                 {
-                  "description": "Optional frosted bento surface tint.",
                   "type": "string",
                   "enum": [
                     "ink",
@@ -253,13 +1511,11 @@
               "type": "array",
               "items": {
                 "$ref": "#/$defs/__schema1"
-              },
-              "description": "Child nodes arranged horizontally."
+              }
             },
             "showIn": {
               "anyOf": [
                 {
-                  "description": "Optional visibility filter by widget size hint.",
                   "minItems": 1,
                   "maxItems": 3,
                   "type": "array",
@@ -269,8 +1525,7 @@
                       "small",
                       "medium",
                       "large"
-                    ],
-                    "description": "Size hint (small ~158x158 / 2x2, medium ~338x158 / 4x2, large ~338x345 / 4x4)."
+                    ]
                   }
                 },
                 {
@@ -290,7 +1545,6 @@
         },
         {
           "type": "object",
-          "description": "Layered overlay container.",
           "properties": {
             "type": {
               "type": "string",
@@ -304,8 +1558,7 @@
                     "leading",
                     "center",
                     "trailing"
-                  ],
-                  "description": "Cross-axis alignment inside stack containers."
+                  ]
                 },
                 {
                   "type": "null"
@@ -315,7 +1568,6 @@
             "surface": {
               "anyOf": [
                 {
-                  "description": "Optional frosted bento surface tint.",
                   "type": "string",
                   "enum": [
                     "ink",
@@ -347,13 +1599,11 @@
               "type": "array",
               "items": {
                 "$ref": "#/$defs/__schema1"
-              },
-              "description": "Overlaid child nodes."
+              }
             },
             "showIn": {
               "anyOf": [
                 {
-                  "description": "Optional visibility filter by widget size hint.",
                   "minItems": 1,
                   "maxItems": 3,
                   "type": "array",
@@ -363,8 +1613,7 @@
                       "small",
                       "medium",
                       "large"
-                    ],
-                    "description": "Size hint (small ~158x158 / 2x2, medium ~338x158 / 4x2, large ~338x345 / 4x4)."
+                    ]
                   }
                 },
                 {
@@ -384,7 +1633,6 @@
         },
         {
           "type": "object",
-          "description": "Uniform multi-column grid container.",
           "properties": {
             "type": {
               "type": "string",
@@ -393,13 +1641,11 @@
             "columns": {
               "type": "integer",
               "minimum": 1,
-              "maximum": 4,
-              "description": "Grid column count (1..4)."
+              "maximum": 4
             },
             "spacing": {
               "anyOf": [
                 {
-                  "description": "Cell gap in points.",
                   "type": "number",
                   "minimum": 0,
                   "maximum": 32
@@ -414,13 +1660,11 @@
               "type": "array",
               "items": {
                 "$ref": "#/$defs/__schema1"
-              },
-              "description": "Grid cells."
+              }
             },
             "showIn": {
               "anyOf": [
                 {
-                  "description": "Optional visibility filter by widget size hint.",
                   "minItems": 1,
                   "maxItems": 3,
                   "type": "array",
@@ -430,8 +1674,7 @@
                       "small",
                       "medium",
                       "large"
-                    ],
-                    "description": "Size hint (small ~158x158 / 2x2, medium ~338x158 / 4x2, large ~338x345 / 4x4)."
+                    ]
                   }
                 },
                 {
@@ -451,7 +1694,6 @@
         },
         {
           "type": "object",
-          "description": "Flexible empty space.",
           "properties": {
             "type": {
               "type": "string",
@@ -460,7 +1702,6 @@
             "showIn": {
               "anyOf": [
                 {
-                  "description": "Optional visibility filter by widget size hint.",
                   "minItems": 1,
                   "maxItems": 3,
                   "type": "array",
@@ -470,8 +1711,7 @@
                       "small",
                       "medium",
                       "large"
-                    ],
-                    "description": "Size hint (small ~158x158 / 2x2, medium ~338x158 / 4x2, large ~338x345 / 4x4)."
+                    ]
                   }
                 },
                 {
@@ -488,7 +1728,6 @@
         },
         {
           "type": "object",
-          "description": "Subtle hairline divider.",
           "properties": {
             "type": {
               "type": "string",
@@ -497,7 +1736,6 @@
             "showIn": {
               "anyOf": [
                 {
-                  "description": "Optional visibility filter by widget size hint.",
                   "minItems": 1,
                   "maxItems": 3,
                   "type": "array",
@@ -507,8 +1745,7 @@
                       "small",
                       "medium",
                       "large"
-                    ],
-                    "description": "Size hint (small ~158x158 / 2x2, medium ~338x158 / 4x2, large ~338x345 / 4x4)."
+                    ]
                   }
                 },
                 {
@@ -525,7 +1762,6 @@
         },
         {
           "type": "object",
-          "description": "Semantic cross-platform icon.",
           "properties": {
             "type": {
               "type": "string",
@@ -534,13 +1770,11 @@
             "name": {
               "type": "string",
               "minLength": 1,
-              "maxLength": 48,
-              "description": "Semantic cross-platform icon name from shared/icons.json (e.g. 'train', 'drop', 'calendar', 'flame', 'trophy'). Validated against ICON_NAMES by the compiler."
+              "maxLength": 48
             },
             "size": {
               "anyOf": [
                 {
-                  "description": "Icon size in points (10..64).",
                   "type": "number",
                   "minimum": 10,
                   "maximum": 64
@@ -572,8 +1806,7 @@
                     "mint",
                     "teal",
                     "cyan"
-                  ],
-                  "description": "Semantic foreground/accent color token."
+                  ]
                 },
                 {
                   "type": "null"
@@ -583,7 +1816,6 @@
             "chip": {
               "anyOf": [
                 {
-                  "description": "Render inside a soft tinted rounded chip.",
                   "type": "boolean"
                 },
                 {
@@ -594,7 +1826,6 @@
             "showIn": {
               "anyOf": [
                 {
-                  "description": "Optional visibility filter by widget size hint.",
                   "minItems": 1,
                   "maxItems": 3,
                   "type": "array",
@@ -604,8 +1835,7 @@
                       "small",
                       "medium",
                       "large"
-                    ],
-                    "description": "Size hint (small ~158x158 / 2x2, medium ~338x158 / 4x2, large ~338x345 / 4x4)."
+                    ]
                   }
                 },
                 {
@@ -626,7 +1856,6 @@
         },
         {
           "type": "object",
-          "description": "Remote image loaded over HTTPS.",
           "properties": {
             "type": {
               "type": "string",
@@ -635,8 +1864,7 @@
             "url": {
               "type": "string",
               "minLength": 1,
-              "maxLength": 512,
-              "description": "HTTPS URL or template containing {key}."
+              "maxLength": 512
             },
             "width": {
               "anyOf": [
@@ -681,8 +1909,7 @@
                   "enum": [
                     "fill",
                     "fit"
-                  ],
-                  "description": "Image content scaling mode."
+                  ]
                 },
                 {
                   "type": "null"
@@ -704,8 +1931,7 @@
                 {
                   "type": "string",
                   "minLength": 1,
-                  "maxLength": 48,
-                  "description": "Semantic cross-platform icon name from shared/icons.json (e.g. 'train', 'drop', 'calendar', 'flame', 'trophy'). Validated against ICON_NAMES by the compiler."
+                  "maxLength": 48
                 },
                 {
                   "type": "null"
@@ -715,7 +1941,6 @@
             "showIn": {
               "anyOf": [
                 {
-                  "description": "Optional visibility filter by widget size hint.",
                   "minItems": 1,
                   "maxItems": 3,
                   "type": "array",
@@ -725,8 +1950,7 @@
                       "small",
                       "medium",
                       "large"
-                    ],
-                    "description": "Size hint (small ~158x158 / 2x2, medium ~338x158 / 4x2, large ~338x345 / 4x4)."
+                    ]
                   }
                 },
                 {
@@ -750,7 +1974,6 @@
         },
         {
           "type": "object",
-          "description": "Scannable QR code.",
           "properties": {
             "type": {
               "type": "string",
@@ -759,13 +1982,11 @@
             "content": {
               "type": "string",
               "minLength": 1,
-              "maxLength": 512,
-              "description": "QR payload literal or {key} placeholder."
+              "maxLength": 512
             },
             "size": {
               "anyOf": [
                 {
-                  "description": "Square QR code size in points.",
                   "type": "number",
                   "minimum": 36,
                   "maximum": 220
@@ -797,8 +2018,7 @@
                     "mint",
                     "teal",
                     "cyan"
-                  ],
-                  "description": "Semantic foreground/accent color token."
+                  ]
                 },
                 {
                   "type": "null"
@@ -808,7 +2028,6 @@
             "showIn": {
               "anyOf": [
                 {
-                  "description": "Optional visibility filter by widget size hint.",
                   "minItems": 1,
                   "maxItems": 3,
                   "type": "array",
@@ -818,8 +2037,7 @@
                       "small",
                       "medium",
                       "large"
-                    ],
-                    "description": "Size hint (small ~158x158 / 2x2, medium ~338x158 / 4x2, large ~338x345 / 4x4)."
+                    ]
                   }
                 },
                 {
@@ -839,7 +2057,6 @@
         },
         {
           "type": "object",
-          "description": "Static map snapshot centered at coordinates.",
           "properties": {
             "type": {
               "type": "string",
@@ -855,8 +2072,7 @@
                   "properties": {
                     "ref": {
                       "type": "string",
-                      "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$",
-                      "description": "Numeric state/derived key for coordinate."
+                      "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$"
                     }
                   },
                   "required": [
@@ -864,8 +2080,7 @@
                   ],
                   "additionalProperties": false
                 }
-              ],
-              "description": "Coordinate literal or numeric state/derived reference."
+              ]
             },
             "longitude": {
               "anyOf": [
@@ -877,8 +2092,7 @@
                   "properties": {
                     "ref": {
                       "type": "string",
-                      "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$",
-                      "description": "Numeric state/derived key for coordinate."
+                      "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$"
                     }
                   },
                   "required": [
@@ -886,8 +2100,7 @@
                   ],
                   "additionalProperties": false
                 }
-              ],
-              "description": "Coordinate literal or numeric state/derived reference."
+              ]
             },
             "label": {
               "anyOf": [
@@ -939,7 +2152,6 @@
             "showIn": {
               "anyOf": [
                 {
-                  "description": "Optional visibility filter by widget size hint.",
                   "minItems": 1,
                   "maxItems": 3,
                   "type": "array",
@@ -949,8 +2161,7 @@
                       "small",
                       "medium",
                       "large"
-                    ],
-                    "description": "Size hint (small ~158x158 / 2x2, medium ~338x158 / 4x2, large ~338x345 / 4x4)."
+                    ]
                   }
                 },
                 {
@@ -973,7 +2184,6 @@
         },
         {
           "type": "object",
-          "description": "Formatted text label.",
           "properties": {
             "type": {
               "type": "string",
@@ -981,8 +2191,7 @@
             },
             "content": {
               "type": "string",
-              "maxLength": 240,
-              "description": "Text content; interpolate state/derived via {key}."
+              "maxLength": 240
             },
             "style": {
               "type": "string",
@@ -992,8 +2201,7 @@
                 "body",
                 "headline",
                 "metric"
-              ],
-              "description": "Semantic text style token."
+              ]
             },
             "maxLines": {
               "anyOf": [
@@ -1029,8 +2237,7 @@
                     "mint",
                     "teal",
                     "cyan"
-                  ],
-                  "description": "Semantic foreground/accent color token."
+                  ]
                 },
                 {
                   "type": "null"
@@ -1040,7 +2247,6 @@
             "showIn": {
               "anyOf": [
                 {
-                  "description": "Optional visibility filter by widget size hint.",
                   "minItems": 1,
                   "maxItems": 3,
                   "type": "array",
@@ -1050,8 +2256,7 @@
                       "small",
                       "medium",
                       "large"
-                    ],
-                    "description": "Size hint (small ~158x158 / 2x2, medium ~338x158 / 4x2, large ~338x345 / 4x4)."
+                    ]
                   }
                 },
                 {
@@ -1072,7 +2277,6 @@
         },
         {
           "type": "object",
-          "description": "Compact tinted pill badge.",
           "properties": {
             "type": {
               "type": "string",
@@ -1081,8 +2285,7 @@
             "label": {
               "type": "string",
               "minLength": 1,
-              "maxLength": 48,
-              "description": "Badge label; interpolate via {key}."
+              "maxLength": 48
             },
             "color": {
               "type": "string",
@@ -1104,13 +2307,11 @@
                 "mint",
                 "teal",
                 "cyan"
-              ],
-              "description": "Semantic foreground/accent color token."
+              ]
             },
             "showIn": {
               "anyOf": [
                 {
-                  "description": "Optional visibility filter by widget size hint.",
                   "minItems": 1,
                   "maxItems": 3,
                   "type": "array",
@@ -1120,8 +2321,7 @@
                       "small",
                       "medium",
                       "large"
-                    ],
-                    "description": "Size hint (small ~158x158 / 2x2, medium ~338x158 / 4x2, large ~338x345 / 4x4)."
+                    ]
                   }
                 },
                 {
@@ -1140,7 +2340,6 @@
         },
         {
           "type": "object",
-          "description": "Positive/negative delta pill badge.",
           "properties": {
             "type": {
               "type": "string",
@@ -1148,13 +2347,11 @@
             },
             "value": {
               "type": "string",
-              "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$",
-              "description": "Numeric state/derived key representing signed delta."
+              "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$"
             },
             "suffix": {
               "anyOf": [
                 {
-                  "description": "Unit suffix (e.g. '%', ' pts').",
                   "type": "string",
                   "maxLength": 12
                 },
@@ -1185,8 +2382,7 @@
                     "mint",
                     "teal",
                     "cyan"
-                  ],
-                  "description": "Semantic foreground/accent color token."
+                  ]
                 },
                 {
                   "type": "null"
@@ -1215,8 +2411,7 @@
                     "mint",
                     "teal",
                     "cyan"
-                  ],
-                  "description": "Semantic foreground/accent color token."
+                  ]
                 },
                 {
                   "type": "null"
@@ -1226,7 +2421,6 @@
             "showIn": {
               "anyOf": [
                 {
-                  "description": "Optional visibility filter by widget size hint.",
                   "minItems": 1,
                   "maxItems": 3,
                   "type": "array",
@@ -1236,8 +2430,7 @@
                       "small",
                       "medium",
                       "large"
-                    ],
-                    "description": "Size hint (small ~158x158 / 2x2, medium ~338x158 / 4x2, large ~338x345 / 4x4)."
+                    ]
                   }
                 },
                 {
@@ -1258,7 +2451,6 @@
         },
         {
           "type": "object",
-          "description": "Compact bulleted text list.",
           "properties": {
             "type": {
               "type": "string",
@@ -1266,13 +2458,11 @@
             },
             "items": {
               "type": "string",
-              "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$",
-              "description": "List state/derived key of bullet strings."
+              "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$"
             },
             "fallback": {
               "anyOf": [
                 {
-                  "description": "Fallback items if empty.",
                   "maxItems": 8,
                   "type": "array",
                   "items": {
@@ -1288,7 +2478,6 @@
             "showIn": {
               "anyOf": [
                 {
-                  "description": "Optional visibility filter by widget size hint.",
                   "minItems": 1,
                   "maxItems": 3,
                   "type": "array",
@@ -1298,8 +2487,7 @@
                       "small",
                       "medium",
                       "large"
-                    ],
-                    "description": "Size hint (small ~158x158 / 2x2, medium ~338x158 / 4x2, large ~338x345 / 4x4)."
+                    ]
                   }
                 },
                 {
@@ -1318,7 +2506,6 @@
         },
         {
           "type": "object",
-          "description": "Segmented dot progress indicator.",
           "properties": {
             "type": {
               "type": "string",
@@ -1327,18 +2514,15 @@
             "dots": {
               "type": "integer",
               "minimum": 1,
-              "maximum": 20,
-              "description": "Total dot count (1..20)."
+              "maximum": 20
             },
             "value": {
               "type": "string",
-              "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$",
-              "description": "Numeric completed count key."
+              "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$"
             },
             "goal": {
               "type": "string",
-              "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$",
-              "description": "Numeric goal/total key."
+              "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$"
             },
             "color": {
               "anyOf": [
@@ -1362,8 +2546,7 @@
                     "mint",
                     "teal",
                     "cyan"
-                  ],
-                  "description": "Semantic foreground/accent color token."
+                  ]
                 },
                 {
                   "type": "null"
@@ -1373,7 +2556,6 @@
             "showIn": {
               "anyOf": [
                 {
-                  "description": "Optional visibility filter by widget size hint.",
                   "minItems": 1,
                   "maxItems": 3,
                   "type": "array",
@@ -1383,8 +2565,7 @@
                       "small",
                       "medium",
                       "large"
-                    ],
-                    "description": "Size hint (small ~158x158 / 2x2, medium ~338x158 / 4x2, large ~338x345 / 4x4)."
+                    ]
                   }
                 },
                 {
@@ -1405,7 +2586,6 @@
         },
         {
           "type": "object",
-          "description": "Linear tracked progress bar.",
           "properties": {
             "type": {
               "type": "string",
@@ -1413,18 +2593,15 @@
             },
             "value": {
               "type": "string",
-              "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$",
-              "description": "Numeric current value key."
+              "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$"
             },
             "goal": {
               "type": "string",
-              "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$",
-              "description": "Numeric target value key (>0)."
+              "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$"
             },
             "label": {
               "anyOf": [
                 {
-                  "description": "Optional label; supports {key}.",
                   "type": "string",
                   "maxLength": 64
                 },
@@ -1455,8 +2632,7 @@
                     "mint",
                     "teal",
                     "cyan"
-                  ],
-                  "description": "Semantic foreground/accent color token."
+                  ]
                 },
                 {
                   "type": "null"
@@ -1466,7 +2642,6 @@
             "showIn": {
               "anyOf": [
                 {
-                  "description": "Optional visibility filter by widget size hint.",
                   "minItems": 1,
                   "maxItems": 3,
                   "type": "array",
@@ -1476,8 +2651,7 @@
                       "small",
                       "medium",
                       "large"
-                    ],
-                    "description": "Size hint (small ~158x158 / 2x2, medium ~338x158 / 4x2, large ~338x345 / 4x4)."
+                    ]
                   }
                 },
                 {
@@ -1498,7 +2672,6 @@
         },
         {
           "type": "object",
-          "description": "Circular hero progress ring.",
           "properties": {
             "type": {
               "type": "string",
@@ -1506,18 +2679,15 @@
             },
             "value": {
               "type": "string",
-              "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$",
-              "description": "Numeric current value key."
+              "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$"
             },
             "goal": {
               "type": "string",
-              "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$",
-              "description": "Numeric target value key (>0)."
+              "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$"
             },
             "unit": {
               "anyOf": [
                 {
-                  "description": "Short unit label inside ring.",
                   "type": "string",
                   "maxLength": 16
                 },
@@ -1548,8 +2718,7 @@
                     "mint",
                     "teal",
                     "cyan"
-                  ],
-                  "description": "Semantic foreground/accent color token."
+                  ]
                 },
                 {
                   "type": "null"
@@ -1559,7 +2728,6 @@
             "showIn": {
               "anyOf": [
                 {
-                  "description": "Optional visibility filter by widget size hint.",
                   "minItems": 1,
                   "maxItems": 3,
                   "type": "array",
@@ -1569,8 +2737,7 @@
                       "small",
                       "medium",
                       "large"
-                    ],
-                    "description": "Size hint (small ~158x158 / 2x2, medium ~338x158 / 4x2, large ~338x345 / 4x4)."
+                    ]
                   }
                 },
                 {
@@ -1591,7 +2758,6 @@
         },
         {
           "type": "object",
-          "description": "Concentric multi-metric activity rings.",
           "properties": {
             "type": {
               "type": "string",
@@ -1603,23 +2769,19 @@
               "type": "array",
               "items": {
                 "type": "object",
-                "description": "Single ring entry in activityRings.",
                 "properties": {
                   "label": {
                     "type": "string",
                     "minLength": 1,
-                    "maxLength": 24,
-                    "description": "Ring label."
+                    "maxLength": 24
                   },
                   "value": {
                     "type": "string",
-                    "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$",
-                    "description": "Numeric state/derived key for current value."
+                    "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$"
                   },
                   "goal": {
                     "type": "string",
-                    "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$",
-                    "description": "Numeric state/derived key for goal value (>0)."
+                    "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$"
                   },
                   "color": {
                     "type": "string",
@@ -1641,8 +2803,7 @@
                       "mint",
                       "teal",
                       "cyan"
-                    ],
-                    "description": "Ring color token."
+                    ]
                   }
                 },
                 "required": [
@@ -1652,13 +2813,11 @@
                   "color"
                 ],
                 "additionalProperties": false
-              },
-              "description": "1..3 concentric rings."
+              }
             },
             "size": {
               "anyOf": [
                 {
-                  "description": "Outer ring diameter in points.",
                   "type": "number",
                   "minimum": 36,
                   "maximum": 140
@@ -1671,7 +2830,6 @@
             "showIn": {
               "anyOf": [
                 {
-                  "description": "Optional visibility filter by widget size hint.",
                   "minItems": 1,
                   "maxItems": 3,
                   "type": "array",
@@ -1681,8 +2839,7 @@
                       "small",
                       "medium",
                       "large"
-                    ],
-                    "description": "Size hint (small ~158x158 / 2x2, medium ~338x158 / 4x2, large ~338x345 / 4x4)."
+                    ]
                   }
                 },
                 {
@@ -1701,7 +2858,6 @@
         },
         {
           "type": "object",
-          "description": "Arc or linear gauge bound to a numeric value.",
           "properties": {
             "type": {
               "type": "string",
@@ -1709,13 +2865,11 @@
             },
             "value": {
               "type": "string",
-              "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$",
-              "description": "Numeric current value key."
+              "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$"
             },
             "min": {
               "anyOf": [
                 {
-                  "description": "Minimum value (default 0).",
                   "type": "number"
                 },
                 {
@@ -1724,13 +2878,11 @@
               ]
             },
             "max": {
-              "type": "number",
-              "description": "Maximum value (> min)."
+              "type": "number"
             },
             "label": {
               "anyOf": [
                 {
-                  "description": "Optional label; supports {key}.",
                   "type": "string",
                   "maxLength": 24
                 },
@@ -1757,8 +2909,7 @@
                   "enum": [
                     "arc",
                     "linear"
-                  ],
-                  "description": "Gauge visual style."
+                  ]
                 },
                 {
                   "type": "null"
@@ -1787,8 +2938,7 @@
                     "mint",
                     "teal",
                     "cyan"
-                  ],
-                  "description": "Semantic foreground/accent color token."
+                  ]
                 },
                 {
                   "type": "null"
@@ -1798,7 +2948,6 @@
             "showIn": {
               "anyOf": [
                 {
-                  "description": "Optional visibility filter by widget size hint.",
                   "minItems": 1,
                   "maxItems": 3,
                   "type": "array",
@@ -1808,8 +2957,7 @@
                       "small",
                       "medium",
                       "large"
-                    ],
-                    "description": "Size hint (small ~158x158 / 2x2, medium ~338x158 / 4x2, large ~338x345 / 4x4)."
+                    ]
                   }
                 },
                 {
@@ -1833,7 +2981,6 @@
         },
         {
           "type": "object",
-          "description": "Vertical bar chart.",
           "properties": {
             "type": {
               "type": "string",
@@ -1841,13 +2988,11 @@
             },
             "values": {
               "type": "string",
-              "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$",
-              "description": "Series state/derived key with >=2 numbers."
+              "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$"
             },
             "labels": {
               "anyOf": [
                 {
-                  "description": "Optional list state/derived key of bar labels.",
                   "type": "string",
                   "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$"
                 },
@@ -1890,8 +3035,7 @@
                     "mint",
                     "teal",
                     "cyan"
-                  ],
-                  "description": "Semantic foreground/accent color token."
+                  ]
                 },
                 {
                   "type": "null"
@@ -1920,8 +3064,7 @@
                     "mint",
                     "teal",
                     "cyan"
-                  ],
-                  "description": "Semantic foreground/accent color token."
+                  ]
                 },
                 {
                   "type": "null"
@@ -1953,8 +3096,7 @@
                       "mint",
                       "teal",
                       "cyan"
-                    ],
-                    "description": "Semantic foreground/accent color token."
+                    ]
                   }
                 },
                 {
@@ -1965,7 +3107,6 @@
             "showIn": {
               "anyOf": [
                 {
-                  "description": "Optional visibility filter by widget size hint.",
                   "minItems": 1,
                   "maxItems": 3,
                   "type": "array",
@@ -1975,8 +3116,7 @@
                       "small",
                       "medium",
                       "large"
-                    ],
-                    "description": "Size hint (small ~158x158 / 2x2, medium ~338x158 / 4x2, large ~338x345 / 4x4)."
+                    ]
                   }
                 },
                 {
@@ -1999,7 +3139,6 @@
         },
         {
           "type": "object",
-          "description": "Smooth trend sparkline.",
           "properties": {
             "type": {
               "type": "string",
@@ -2007,8 +3146,7 @@
             },
             "values": {
               "type": "string",
-              "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$",
-              "description": "Series state/derived key with >=2 numbers."
+              "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$"
             },
             "color": {
               "anyOf": [
@@ -2032,8 +3170,7 @@
                     "mint",
                     "teal",
                     "cyan"
-                  ],
-                  "description": "Semantic foreground/accent color token."
+                  ]
                 },
                 {
                   "type": "null"
@@ -2065,7 +3202,6 @@
             "showIn": {
               "anyOf": [
                 {
-                  "description": "Optional visibility filter by widget size hint.",
                   "minItems": 1,
                   "maxItems": 3,
                   "type": "array",
@@ -2075,8 +3211,7 @@
                       "small",
                       "medium",
                       "large"
-                    ],
-                    "description": "Size hint (small ~158x158 / 2x2, medium ~338x158 / 4x2, large ~338x345 / 4x4)."
+                    ]
                   }
                 },
                 {
@@ -2097,7 +3232,6 @@
         },
         {
           "type": "object",
-          "description": "Grid intensity heatmap.",
           "properties": {
             "type": {
               "type": "string",
@@ -2105,14 +3239,12 @@
             },
             "values": {
               "type": "string",
-              "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$",
-              "description": "Series state/derived key of intensity values."
+              "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$"
             },
             "columns": {
               "type": "integer",
               "minimum": 3,
-              "maximum": 14,
-              "description": "Column count (3..14)."
+              "maximum": 14
             },
             "color": {
               "anyOf": [
@@ -2136,8 +3268,7 @@
                     "mint",
                     "teal",
                     "cyan"
-                  ],
-                  "description": "Semantic foreground/accent color token."
+                  ]
                 },
                 {
                   "type": "null"
@@ -2158,7 +3289,6 @@
             "showIn": {
               "anyOf": [
                 {
-                  "description": "Optional visibility filter by widget size hint.",
                   "minItems": 1,
                   "maxItems": 3,
                   "type": "array",
@@ -2168,8 +3298,7 @@
                       "small",
                       "medium",
                       "large"
-                    ],
-                    "description": "Size hint (small ~158x158 / 2x2, medium ~338x158 / 4x2, large ~338x345 / 4x4)."
+                    ]
                   }
                 },
                 {
@@ -2190,7 +3319,6 @@
         },
         {
           "type": "object",
-          "description": "Horizontal proportional stacked bar.",
           "properties": {
             "type": {
               "type": "string",
@@ -2202,18 +3330,15 @@
               "type": "array",
               "items": {
                 "type": "object",
-                "description": "Single segment in stackedBar.",
                 "properties": {
                   "label": {
                     "type": "string",
                     "minLength": 1,
-                    "maxLength": 24,
-                    "description": "Segment label."
+                    "maxLength": 24
                   },
                   "value": {
                     "type": "string",
-                    "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$",
-                    "description": "Numeric state/derived key for segment magnitude."
+                    "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$"
                   },
                   "color": {
                     "type": "string",
@@ -2235,8 +3360,7 @@
                       "mint",
                       "teal",
                       "cyan"
-                    ],
-                    "description": "Segment color token."
+                    ]
                   }
                 },
                 "required": [
@@ -2245,8 +3369,7 @@
                   "color"
                 ],
                 "additionalProperties": false
-              },
-              "description": "2..6 proportional segments."
+              }
             },
             "height": {
               "anyOf": [
@@ -2273,7 +3396,6 @@
             "showIn": {
               "anyOf": [
                 {
-                  "description": "Optional visibility filter by widget size hint.",
                   "minItems": 1,
                   "maxItems": 3,
                   "type": "array",
@@ -2283,8 +3405,7 @@
                       "small",
                       "medium",
                       "large"
-                    ],
-                    "description": "Size hint (small ~158x158 / 2x2, medium ~338x158 / 4x2, large ~338x345 / 4x4)."
+                    ]
                   }
                 },
                 {
@@ -2304,7 +3425,6 @@
         },
         {
           "type": "object",
-          "description": "7-day horizontal calendar strip.",
           "properties": {
             "type": {
               "type": "string",
@@ -2313,7 +3433,6 @@
             "highlightedDays": {
               "anyOf": [
                 {
-                  "description": "Optional series state key of day-of-month numbers (1..31) to highlight.",
                   "type": "string",
                   "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$"
                 },
@@ -2344,8 +3463,7 @@
                     "mint",
                     "teal",
                     "cyan"
-                  ],
-                  "description": "Semantic foreground/accent color token."
+                  ]
                 },
                 {
                   "type": "null"
@@ -2355,7 +3473,6 @@
             "showIn": {
               "anyOf": [
                 {
-                  "description": "Optional visibility filter by widget size hint.",
                   "minItems": 1,
                   "maxItems": 3,
                   "type": "array",
@@ -2365,8 +3482,7 @@
                       "small",
                       "medium",
                       "large"
-                    ],
-                    "description": "Size hint (small ~158x158 / 2x2, medium ~338x158 / 4x2, large ~338x345 / 4x4)."
+                    ]
                   }
                 },
                 {
@@ -2385,7 +3501,6 @@
         },
         {
           "type": "object",
-          "description": "Compact calendar grid (2-week in medium, full month in large).",
           "properties": {
             "type": {
               "type": "string",
@@ -2394,7 +3509,6 @@
             "highlightedDays": {
               "anyOf": [
                 {
-                  "description": "Optional series state key of day-of-month numbers (1..31) to highlight.",
                   "type": "string",
                   "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$"
                 },
@@ -2425,8 +3539,7 @@
                     "mint",
                     "teal",
                     "cyan"
-                  ],
-                  "description": "Semantic foreground/accent color token."
+                  ]
                 },
                 {
                   "type": "null"
@@ -2436,7 +3549,6 @@
             "showIn": {
               "anyOf": [
                 {
-                  "description": "Optional visibility filter by widget size hint.",
                   "minItems": 1,
                   "maxItems": 3,
                   "type": "array",
@@ -2446,8 +3558,7 @@
                       "small",
                       "medium",
                       "large"
-                    ],
-                    "description": "Size hint (small ~158x158 / 2x2, medium ~338x158 / 4x2, large ~338x345 / 4x4)."
+                    ]
                   }
                 },
                 {
@@ -2466,7 +3577,6 @@
         },
         {
           "type": "object",
-          "description": "Live relative countdown or offset timestamp.",
           "properties": {
             "type": {
               "type": "string",
@@ -2474,8 +3584,7 @@
             },
             "date": {
               "type": "string",
-              "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$",
-              "description": "Date state/derived key."
+              "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$"
             },
             "style": {
               "anyOf": [
@@ -2485,8 +3594,7 @@
                     "relative",
                     "timer",
                     "offset"
-                  ],
-                  "description": "Relative date display style."
+                  ]
                 },
                 {
                   "type": "null"
@@ -2526,8 +3634,7 @@
                     "mint",
                     "teal",
                     "cyan"
-                  ],
-                  "description": "Semantic foreground/accent color token."
+                  ]
                 },
                 {
                   "type": "null"
@@ -2537,7 +3644,6 @@
             "showIn": {
               "anyOf": [
                 {
-                  "description": "Optional visibility filter by widget size hint.",
                   "minItems": 1,
                   "maxItems": 3,
                   "type": "array",
@@ -2547,8 +3653,7 @@
                       "small",
                       "medium",
                       "large"
-                    ],
-                    "description": "Size hint (small ~158x158 / 2x2, medium ~338x158 / 4x2, large ~338x345 / 4x4)."
+                    ]
                   }
                 },
                 {
@@ -2569,7 +3674,6 @@
         },
         {
           "type": "object",
-          "description": "Dual full-height tap-to-score tiles.",
           "properties": {
             "type": {
               "type": "string",
@@ -2577,23 +3681,19 @@
             },
             "left": {
               "type": "object",
-              "description": "Interactive score tile in scoreGrid.",
               "properties": {
                 "label": {
                   "type": "string",
                   "minLength": 1,
-                  "maxLength": 24,
-                  "description": "Tile label."
+                  "maxLength": 24
                 },
                 "value": {
                   "type": "string",
-                  "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$",
-                  "description": "Numeric state/derived key displayed on the tile."
+                  "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$"
                 },
                 "color": {
                   "anyOf": [
                     {
-                      "description": "Optional tile accent color.",
                       "type": "string",
                       "enum": [
                         "ink",
@@ -2621,11 +3721,9 @@
                   ]
                 },
                 "action": {
-                  "description": "Action executed when the tile is tapped.",
                   "anyOf": [
                     {
                       "type": "object",
-                      "description": "Increment or decrement a numeric state key.",
                       "properties": {
                         "type": {
                           "type": "string",
@@ -2633,17 +3731,14 @@
                         },
                         "key": {
                           "type": "string",
-                          "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$",
-                          "description": "Number state key to increment/decrement."
+                          "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$"
                         },
                         "step": {
-                          "type": "number",
-                          "description": "Non-zero delta applied per tap."
+                          "type": "number"
                         },
                         "wrap": {
                           "anyOf": [
                             {
-                              "description": "Wrap to min when exceeding max (else clamp).",
                               "type": "boolean"
                             },
                             {
@@ -2662,7 +3757,6 @@
                     },
                     {
                       "type": "object",
-                      "description": "Toggle done state for a checklist entry.",
                       "properties": {
                         "type": {
                           "type": "string",
@@ -2670,14 +3764,12 @@
                         },
                         "key": {
                           "type": "string",
-                          "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$",
-                          "description": "Checklist state key."
+                          "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$"
                         },
                         "index": {
                           "type": "integer",
                           "minimum": 0,
-                          "maximum": 9007199254740991,
-                          "description": "Zero-based item index inside the checklist."
+                          "maximum": 9007199254740991
                         }
                       },
                       "required": [
@@ -2689,7 +3781,6 @@
                     },
                     {
                       "type": "object",
-                      "description": "Flip a boolean flag state key.",
                       "properties": {
                         "type": {
                           "type": "string",
@@ -2697,8 +3788,7 @@
                         },
                         "key": {
                           "type": "string",
-                          "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$",
-                          "description": "Flag state key to flip."
+                          "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$"
                         }
                       },
                       "required": [
@@ -2709,7 +3799,6 @@
                     },
                     {
                       "type": "object",
-                      "description": "Cycle a choice state key through its options.",
                       "properties": {
                         "type": {
                           "type": "string",
@@ -2717,8 +3806,7 @@
                         },
                         "key": {
                           "type": "string",
-                          "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$",
-                          "description": "Choice state key to advance to next option."
+                          "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$"
                         }
                       },
                       "required": [
@@ -2729,7 +3817,6 @@
                     },
                     {
                       "type": "object",
-                      "description": "Set a choice state key to a specific option.",
                       "properties": {
                         "type": {
                           "type": "string",
@@ -2737,14 +3824,12 @@
                         },
                         "key": {
                           "type": "string",
-                          "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$",
-                          "description": "Choice state key to update."
+                          "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$"
                         },
                         "value": {
                           "type": "string",
                           "minLength": 1,
-                          "maxLength": 20,
-                          "description": "Target option value (must be in options)."
+                          "maxLength": 20
                         }
                       },
                       "required": [
@@ -2756,7 +3841,6 @@
                     },
                     {
                       "type": "object",
-                      "description": "Undo the most recent mutating state action.",
                       "properties": {
                         "type": {
                           "type": "string",
@@ -2770,7 +3854,6 @@
                     },
                     {
                       "type": "object",
-                      "description": "Open an external HTTPS URL.",
                       "properties": {
                         "type": {
                           "type": "string",
@@ -2779,8 +3862,7 @@
                         "url": {
                           "type": "string",
                           "minLength": 1,
-                          "maxLength": 512,
-                          "description": "HTTPS URL to open (may contain {key} placeholders)."
+                          "maxLength": 512
                         }
                       },
                       "required": [
@@ -2791,7 +3873,6 @@
                     },
                     {
                       "type": "object",
-                      "description": "Trigger a data refresh (valid only when spec.sources is non-empty).",
                       "properties": {
                         "type": {
                           "type": "string",
@@ -2805,7 +3886,6 @@
                     },
                     {
                       "type": "object",
-                      "description": "Open the widget inside the app's AI editor.",
                       "properties": {
                         "type": {
                           "type": "string",
@@ -2819,7 +3899,6 @@
                     },
                     {
                       "type": "object",
-                      "description": "Confirmable write action on a live source (tap twice to execute).",
                       "properties": {
                         "type": {
                           "type": "string",
@@ -2827,33 +3906,27 @@
                         },
                         "source": {
                           "type": "string",
-                          "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$",
-                          "description": "Source ID owning the write action."
+                          "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$"
                         },
                         "write": {
                           "type": "string",
                           "minLength": 1,
-                          "maxLength": 64,
-                          "description": "Write tool name declared in the source manifest."
+                          "maxLength": 64
                         },
                         "args": {
                           "anyOf": [
                             {
-                              "description": "Optional write arguments.",
                               "maxItems": 8,
                               "type": "array",
                               "items": {
                                 "type": "object",
-                                "description": "Named argument passed to a confirmWrite action.",
                                 "properties": {
                                   "name": {
                                     "type": "string",
                                     "minLength": 1,
-                                    "maxLength": 40,
-                                    "description": "Argument name."
+                                    "maxLength": 40
                                   },
                                   "value": {
-                                    "description": "Argument literal value.",
                                     "type": [
                                       "string",
                                       "number",
@@ -2895,23 +3968,19 @@
             },
             "right": {
               "type": "object",
-              "description": "Interactive score tile in scoreGrid.",
               "properties": {
                 "label": {
                   "type": "string",
                   "minLength": 1,
-                  "maxLength": 24,
-                  "description": "Tile label."
+                  "maxLength": 24
                 },
                 "value": {
                   "type": "string",
-                  "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$",
-                  "description": "Numeric state/derived key displayed on the tile."
+                  "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$"
                 },
                 "color": {
                   "anyOf": [
                     {
-                      "description": "Optional tile accent color.",
                       "type": "string",
                       "enum": [
                         "ink",
@@ -2939,11 +4008,9 @@
                   ]
                 },
                 "action": {
-                  "description": "Action executed when the tile is tapped.",
                   "anyOf": [
                     {
                       "type": "object",
-                      "description": "Increment or decrement a numeric state key.",
                       "properties": {
                         "type": {
                           "type": "string",
@@ -2951,17 +4018,14 @@
                         },
                         "key": {
                           "type": "string",
-                          "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$",
-                          "description": "Number state key to increment/decrement."
+                          "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$"
                         },
                         "step": {
-                          "type": "number",
-                          "description": "Non-zero delta applied per tap."
+                          "type": "number"
                         },
                         "wrap": {
                           "anyOf": [
                             {
-                              "description": "Wrap to min when exceeding max (else clamp).",
                               "type": "boolean"
                             },
                             {
@@ -2980,7 +4044,6 @@
                     },
                     {
                       "type": "object",
-                      "description": "Toggle done state for a checklist entry.",
                       "properties": {
                         "type": {
                           "type": "string",
@@ -2988,14 +4051,12 @@
                         },
                         "key": {
                           "type": "string",
-                          "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$",
-                          "description": "Checklist state key."
+                          "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$"
                         },
                         "index": {
                           "type": "integer",
                           "minimum": 0,
-                          "maximum": 9007199254740991,
-                          "description": "Zero-based item index inside the checklist."
+                          "maximum": 9007199254740991
                         }
                       },
                       "required": [
@@ -3007,7 +4068,6 @@
                     },
                     {
                       "type": "object",
-                      "description": "Flip a boolean flag state key.",
                       "properties": {
                         "type": {
                           "type": "string",
@@ -3015,8 +4075,7 @@
                         },
                         "key": {
                           "type": "string",
-                          "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$",
-                          "description": "Flag state key to flip."
+                          "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$"
                         }
                       },
                       "required": [
@@ -3027,7 +4086,6 @@
                     },
                     {
                       "type": "object",
-                      "description": "Cycle a choice state key through its options.",
                       "properties": {
                         "type": {
                           "type": "string",
@@ -3035,8 +4093,7 @@
                         },
                         "key": {
                           "type": "string",
-                          "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$",
-                          "description": "Choice state key to advance to next option."
+                          "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$"
                         }
                       },
                       "required": [
@@ -3047,7 +4104,6 @@
                     },
                     {
                       "type": "object",
-                      "description": "Set a choice state key to a specific option.",
                       "properties": {
                         "type": {
                           "type": "string",
@@ -3055,14 +4111,12 @@
                         },
                         "key": {
                           "type": "string",
-                          "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$",
-                          "description": "Choice state key to update."
+                          "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$"
                         },
                         "value": {
                           "type": "string",
                           "minLength": 1,
-                          "maxLength": 20,
-                          "description": "Target option value (must be in options)."
+                          "maxLength": 20
                         }
                       },
                       "required": [
@@ -3074,7 +4128,6 @@
                     },
                     {
                       "type": "object",
-                      "description": "Undo the most recent mutating state action.",
                       "properties": {
                         "type": {
                           "type": "string",
@@ -3088,7 +4141,6 @@
                     },
                     {
                       "type": "object",
-                      "description": "Open an external HTTPS URL.",
                       "properties": {
                         "type": {
                           "type": "string",
@@ -3097,8 +4149,7 @@
                         "url": {
                           "type": "string",
                           "minLength": 1,
-                          "maxLength": 512,
-                          "description": "HTTPS URL to open (may contain {key} placeholders)."
+                          "maxLength": 512
                         }
                       },
                       "required": [
@@ -3109,7 +4160,6 @@
                     },
                     {
                       "type": "object",
-                      "description": "Trigger a data refresh (valid only when spec.sources is non-empty).",
                       "properties": {
                         "type": {
                           "type": "string",
@@ -3123,7 +4173,6 @@
                     },
                     {
                       "type": "object",
-                      "description": "Open the widget inside the app's AI editor.",
                       "properties": {
                         "type": {
                           "type": "string",
@@ -3137,7 +4186,6 @@
                     },
                     {
                       "type": "object",
-                      "description": "Confirmable write action on a live source (tap twice to execute).",
                       "properties": {
                         "type": {
                           "type": "string",
@@ -3145,33 +4193,27 @@
                         },
                         "source": {
                           "type": "string",
-                          "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$",
-                          "description": "Source ID owning the write action."
+                          "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$"
                         },
                         "write": {
                           "type": "string",
                           "minLength": 1,
-                          "maxLength": 64,
-                          "description": "Write tool name declared in the source manifest."
+                          "maxLength": 64
                         },
                         "args": {
                           "anyOf": [
                             {
-                              "description": "Optional write arguments.",
                               "maxItems": 8,
                               "type": "array",
                               "items": {
                                 "type": "object",
-                                "description": "Named argument passed to a confirmWrite action.",
                                 "properties": {
                                   "name": {
                                     "type": "string",
                                     "minLength": 1,
-                                    "maxLength": 40,
-                                    "description": "Argument name."
+                                    "maxLength": 40
                                   },
                                   "value": {
-                                    "description": "Argument literal value.",
                                     "type": [
                                       "string",
                                       "number",
@@ -3214,7 +4256,6 @@
             "showIn": {
               "anyOf": [
                 {
-                  "description": "Optional visibility filter by widget size hint.",
                   "minItems": 1,
                   "maxItems": 3,
                   "type": "array",
@@ -3224,8 +4265,7 @@
                       "small",
                       "medium",
                       "large"
-                    ],
-                    "description": "Size hint (small ~158x158 / 2x2, medium ~338x158 / 4x2, large ~338x345 / 4x4)."
+                    ]
                   }
                 },
                 {
@@ -3244,7 +4284,6 @@
         },
         {
           "type": "object",
-          "description": "Interactive checkable bento list.",
           "properties": {
             "type": {
               "type": "string",
@@ -3252,8 +4291,7 @@
             },
             "items": {
               "type": "string",
-              "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$",
-              "description": "Checklist state key."
+              "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$"
             },
             "checkedColor": {
               "anyOf": [
@@ -3277,8 +4315,7 @@
                     "mint",
                     "teal",
                     "cyan"
-                  ],
-                  "description": "Semantic foreground/accent color token."
+                  ]
                 },
                 {
                   "type": "null"
@@ -3288,7 +4325,6 @@
             "showIn": {
               "anyOf": [
                 {
-                  "description": "Optional visibility filter by widget size hint.",
                   "minItems": 1,
                   "maxItems": 3,
                   "type": "array",
@@ -3298,8 +4334,7 @@
                       "small",
                       "medium",
                       "large"
-                    ],
-                    "description": "Size hint (small ~158x158 / 2x2, medium ~338x158 / 4x2, large ~338x345 / 4x4)."
+                    ]
                   }
                 },
                 {
@@ -3318,7 +4353,6 @@
         },
         {
           "type": "object",
-          "description": "Interactive tap button.",
           "properties": {
             "type": {
               "type": "string",
@@ -3327,8 +4361,7 @@
             "label": {
               "type": "string",
               "minLength": 1,
-              "maxLength": 28,
-              "description": "Button label (1..28 chars)."
+              "maxLength": 28
             },
             "tone": {
               "anyOf": [
@@ -3339,8 +4372,7 @@
                     "primary",
                     "subtle",
                     "undoPill"
-                  ],
-                  "description": "Action button visual style."
+                  ]
                 },
                 {
                   "type": "null"
@@ -3369,8 +4401,7 @@
                     "mint",
                     "teal",
                     "cyan"
-                  ],
-                  "description": "Semantic foreground/accent color token."
+                  ]
                 },
                 {
                   "type": "null"
@@ -3378,11 +4409,9 @@
               ]
             },
             "action": {
-              "description": "Interactive action executed when a control is tapped.",
               "anyOf": [
                 {
                   "type": "object",
-                  "description": "Increment or decrement a numeric state key.",
                   "properties": {
                     "type": {
                       "type": "string",
@@ -3390,17 +4419,14 @@
                     },
                     "key": {
                       "type": "string",
-                      "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$",
-                      "description": "Number state key to increment/decrement."
+                      "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$"
                     },
                     "step": {
-                      "type": "number",
-                      "description": "Non-zero delta applied per tap."
+                      "type": "number"
                     },
                     "wrap": {
                       "anyOf": [
                         {
-                          "description": "Wrap to min when exceeding max (else clamp).",
                           "type": "boolean"
                         },
                         {
@@ -3419,7 +4445,6 @@
                 },
                 {
                   "type": "object",
-                  "description": "Toggle done state for a checklist entry.",
                   "properties": {
                     "type": {
                       "type": "string",
@@ -3427,14 +4452,12 @@
                     },
                     "key": {
                       "type": "string",
-                      "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$",
-                      "description": "Checklist state key."
+                      "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$"
                     },
                     "index": {
                       "type": "integer",
                       "minimum": 0,
-                      "maximum": 9007199254740991,
-                      "description": "Zero-based item index inside the checklist."
+                      "maximum": 9007199254740991
                     }
                   },
                   "required": [
@@ -3446,7 +4469,6 @@
                 },
                 {
                   "type": "object",
-                  "description": "Flip a boolean flag state key.",
                   "properties": {
                     "type": {
                       "type": "string",
@@ -3454,8 +4476,7 @@
                     },
                     "key": {
                       "type": "string",
-                      "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$",
-                      "description": "Flag state key to flip."
+                      "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$"
                     }
                   },
                   "required": [
@@ -3466,7 +4487,6 @@
                 },
                 {
                   "type": "object",
-                  "description": "Cycle a choice state key through its options.",
                   "properties": {
                     "type": {
                       "type": "string",
@@ -3474,8 +4494,7 @@
                     },
                     "key": {
                       "type": "string",
-                      "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$",
-                      "description": "Choice state key to advance to next option."
+                      "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$"
                     }
                   },
                   "required": [
@@ -3486,7 +4505,6 @@
                 },
                 {
                   "type": "object",
-                  "description": "Set a choice state key to a specific option.",
                   "properties": {
                     "type": {
                       "type": "string",
@@ -3494,14 +4512,12 @@
                     },
                     "key": {
                       "type": "string",
-                      "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$",
-                      "description": "Choice state key to update."
+                      "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$"
                     },
                     "value": {
                       "type": "string",
                       "minLength": 1,
-                      "maxLength": 20,
-                      "description": "Target option value (must be in options)."
+                      "maxLength": 20
                     }
                   },
                   "required": [
@@ -3513,7 +4529,6 @@
                 },
                 {
                   "type": "object",
-                  "description": "Undo the most recent mutating state action.",
                   "properties": {
                     "type": {
                       "type": "string",
@@ -3527,7 +4542,6 @@
                 },
                 {
                   "type": "object",
-                  "description": "Open an external HTTPS URL.",
                   "properties": {
                     "type": {
                       "type": "string",
@@ -3536,8 +4550,7 @@
                     "url": {
                       "type": "string",
                       "minLength": 1,
-                      "maxLength": 512,
-                      "description": "HTTPS URL to open (may contain {key} placeholders)."
+                      "maxLength": 512
                     }
                   },
                   "required": [
@@ -3548,7 +4561,6 @@
                 },
                 {
                   "type": "object",
-                  "description": "Trigger a data refresh (valid only when spec.sources is non-empty).",
                   "properties": {
                     "type": {
                       "type": "string",
@@ -3562,7 +4574,6 @@
                 },
                 {
                   "type": "object",
-                  "description": "Open the widget inside the app's AI editor.",
                   "properties": {
                     "type": {
                       "type": "string",
@@ -3576,7 +4587,6 @@
                 },
                 {
                   "type": "object",
-                  "description": "Confirmable write action on a live source (tap twice to execute).",
                   "properties": {
                     "type": {
                       "type": "string",
@@ -3584,33 +4594,27 @@
                     },
                     "source": {
                       "type": "string",
-                      "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$",
-                      "description": "Source ID owning the write action."
+                      "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$"
                     },
                     "write": {
                       "type": "string",
                       "minLength": 1,
-                      "maxLength": 64,
-                      "description": "Write tool name declared in the source manifest."
+                      "maxLength": 64
                     },
                     "args": {
                       "anyOf": [
                         {
-                          "description": "Optional write arguments.",
                           "maxItems": 8,
                           "type": "array",
                           "items": {
                             "type": "object",
-                            "description": "Named argument passed to a confirmWrite action.",
                             "properties": {
                               "name": {
                                 "type": "string",
                                 "minLength": 1,
-                                "maxLength": 40,
-                                "description": "Argument name."
+                                "maxLength": 40
                               },
                               "value": {
-                                "description": "Argument literal value.",
                                 "type": [
                                   "string",
                                   "number",
@@ -3644,7 +4648,6 @@
             "showIn": {
               "anyOf": [
                 {
-                  "description": "Optional visibility filter by widget size hint.",
                   "minItems": 1,
                   "maxItems": 3,
                   "type": "array",
@@ -3654,8 +4657,7 @@
                       "small",
                       "medium",
                       "large"
-                    ],
-                    "description": "Size hint (small ~158x158 / 2x2, medium ~338x158 / 4x2, large ~338x345 / 4x4)."
+                    ]
                   }
                 },
                 {
@@ -3676,7 +4678,6 @@
         },
         {
           "type": "object",
-          "description": "Two-state boolean toggle button.",
           "properties": {
             "type": {
               "type": "string",
@@ -3685,13 +4686,11 @@
             "label": {
               "type": "string",
               "minLength": 1,
-              "maxLength": 28,
-              "description": "Toggle button label."
+              "maxLength": 28
             },
             "value": {
               "type": "string",
-              "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$",
-              "description": "Flag state key toggled by tap."
+              "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$"
             },
             "onLabel": {
               "anyOf": [
@@ -3737,8 +4736,7 @@
                     "mint",
                     "teal",
                     "cyan"
-                  ],
-                  "description": "Semantic foreground/accent color token."
+                  ]
                 },
                 {
                   "type": "null"
@@ -3767,8 +4765,7 @@
                     "mint",
                     "teal",
                     "cyan"
-                  ],
-                  "description": "Semantic foreground/accent color token."
+                  ]
                 },
                 {
                   "type": "null"
@@ -3780,8 +4777,7 @@
                 {
                   "type": "string",
                   "minLength": 1,
-                  "maxLength": 48,
-                  "description": "Semantic cross-platform icon name from shared/icons.json (e.g. 'train', 'drop', 'calendar', 'flame', 'trophy'). Validated against ICON_NAMES by the compiler."
+                  "maxLength": 48
                 },
                 {
                   "type": "null"
@@ -3791,7 +4787,6 @@
             "showIn": {
               "anyOf": [
                 {
-                  "description": "Optional visibility filter by widget size hint.",
                   "minItems": 1,
                   "maxItems": 3,
                   "type": "array",
@@ -3801,8 +4796,7 @@
                       "small",
                       "medium",
                       "large"
-                    ],
-                    "description": "Size hint (small ~158x158 / 2x2, medium ~338x158 / 4x2, large ~338x345 / 4x4)."
+                    ]
                   }
                 },
                 {
@@ -3826,7 +4820,6 @@
         },
         {
           "type": "object",
-          "description": "Minus/plus numeric stepper control.",
           "properties": {
             "type": {
               "type": "string",
@@ -3834,8 +4827,7 @@
             },
             "value": {
               "type": "string",
-              "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$",
-              "description": "Number state key adjusted by -/+."
+              "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$"
             },
             "label": {
               "anyOf": [
@@ -3851,8 +4843,7 @@
             "step": {
               "type": "number",
               "exclusiveMinimum": 0,
-              "maximum": 10000,
-              "description": "Positive increment per tap."
+              "maximum": 10000
             },
             "unit": {
               "anyOf": [
@@ -3887,8 +4878,7 @@
                     "mint",
                     "teal",
                     "cyan"
-                  ],
-                  "description": "Semantic foreground/accent color token."
+                  ]
                 },
                 {
                   "type": "null"
@@ -3898,7 +4888,6 @@
             "showIn": {
               "anyOf": [
                 {
-                  "description": "Optional visibility filter by widget size hint.",
                   "minItems": 1,
                   "maxItems": 3,
                   "type": "array",
@@ -3908,8 +4897,7 @@
                       "small",
                       "medium",
                       "large"
-                    ],
-                    "description": "Size hint (small ~158x158 / 2x2, medium ~338x158 / 4x2, large ~338x345 / 4x4)."
+                    ]
                   }
                 },
                 {
@@ -3931,7 +4919,6 @@
         },
         {
           "type": "object",
-          "description": "Row of quick-add buttons for a numeric state key.",
           "properties": {
             "type": {
               "type": "string",
@@ -3939,8 +4926,7 @@
             },
             "value": {
               "type": "string",
-              "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$",
-              "description": "Number state key incremented by amount buttons."
+              "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$"
             },
             "amounts": {
               "minItems": 2,
@@ -3948,8 +4934,7 @@
               "type": "array",
               "items": {
                 "type": "number"
-              },
-              "description": "2..4 non-zero quick-add deltas."
+              }
             },
             "unit": {
               "anyOf": [
@@ -3984,8 +4969,7 @@
                     "mint",
                     "teal",
                     "cyan"
-                  ],
-                  "description": "Semantic foreground/accent color token."
+                  ]
                 },
                 {
                   "type": "null"
@@ -3995,7 +4979,6 @@
             "showIn": {
               "anyOf": [
                 {
-                  "description": "Optional visibility filter by widget size hint.",
                   "minItems": 1,
                   "maxItems": 3,
                   "type": "array",
@@ -4005,8 +4988,7 @@
                       "small",
                       "medium",
                       "large"
-                    ],
-                    "description": "Size hint (small ~158x158 / 2x2, medium ~338x158 / 4x2, large ~338x345 / 4x4)."
+                    ]
                   }
                 },
                 {
@@ -4027,7 +5009,6 @@
         },
         {
           "type": "object",
-          "description": "Compact segmented picker for a choice state key.",
           "properties": {
             "type": {
               "type": "string",
@@ -4035,8 +5016,7 @@
             },
             "value": {
               "type": "string",
-              "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$",
-              "description": "Choice state key cycled/selected by tap."
+              "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$"
             },
             "color": {
               "anyOf": [
@@ -4060,8 +5040,7 @@
                     "mint",
                     "teal",
                     "cyan"
-                  ],
-                  "description": "Semantic foreground/accent color token."
+                  ]
                 },
                 {
                   "type": "null"
@@ -4071,7 +5050,6 @@
             "showIn": {
               "anyOf": [
                 {
-                  "description": "Optional visibility filter by widget size hint.",
                   "minItems": 1,
                   "maxItems": 3,
                   "type": "array",
@@ -4081,8 +5059,7 @@
                       "small",
                       "medium",
                       "large"
-                    ],
-                    "description": "Size hint (small ~158x158 / 2x2, medium ~338x158 / 4x2, large ~338x345 / 4x4)."
+                    ]
                   }
                 },
                 {
@@ -4101,7 +5078,6 @@
         },
         {
           "type": "object",
-          "description": "Conditional node branch.",
           "properties": {
             "type": {
               "type": "string",
@@ -4126,7 +5102,6 @@
             "showIn": {
               "anyOf": [
                 {
-                  "description": "Optional visibility filter by widget size hint.",
                   "minItems": 1,
                   "maxItems": 3,
                   "type": "array",
@@ -4136,8 +5111,7 @@
                       "small",
                       "medium",
                       "large"
-                    ],
-                    "description": "Size hint (small ~158x158 / 2x2, medium ~338x158 / 4x2, large ~338x345 / 4x4)."
+                    ]
                   }
                 },
                 {
@@ -4156,1134 +5130,61 @@
           "additionalProperties": false
         }
       ]
-    }
-  },
-  "properties": {
-    "designBrief": {
-      "type": "object",
-      "description": "Art-direction rationale generated before the spec.",
-      "properties": {
-        "palette": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 200,
-          "description": "Chosen palette and contrast rationale."
-        },
-        "voice": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 120,
-          "description": "Chosen typography voice and tone."
-        },
-        "hero": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 200,
-          "description": "Primary visual focal element."
-        },
-        "interaction": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 200,
-          "description": "Primary user tap interaction."
-        }
-      },
-      "required": [
-        "palette",
-        "voice",
-        "hero",
-        "interaction"
-      ],
-      "additionalProperties": false
     },
-    "notice": {
-      "anyOf": [
-        {
-          "type": "string",
-          "maxLength": 240
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "description": "Honest user-facing note when requested live data is unavailable, else null."
+    "enum_0": {
+      "type": "string",
+      "enum": [
+        "leading",
+        "center",
+        "trailing"
+      ]
     },
-    "spec": {
-      "type": "object",
-      "description": "Canonical Widget Engine v2 specification.",
-      "properties": {
-        "format": {
-          "type": "number",
-          "const": 2,
-          "description": "Widget spec format version (always 2)."
-        },
-        "id": {
-          "anyOf": [
-            {
-              "description": "Widget identifier (assigned/pinned by server on build/edit).",
-              "type": "string",
-              "pattern": "^w-[a-z0-9-]{3,40}$"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "title": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 32,
-          "description": "Human-readable widget title (1..32 chars)."
-        },
-        "family": {
-          "type": "string",
-          "enum": [
-            "small",
-            "medium",
-            "large"
-          ],
-          "description": "Size hint (small ~158x158 / 2x2, medium ~338x158 / 4x2, large ~338x345 / 4x4)."
-        },
-        "style": {
-          "type": "object",
-          "description": "Visual theme, typography, gradient, and border styling.",
-          "properties": {
-            "theme": {
-              "type": "string",
-              "enum": [
-                "adaptive",
-                "obsidian",
-                "slate",
-                "cream",
-                "cobalt",
-                "berry",
-                "lime",
-                "teal",
-                "sky",
-                "amber",
-                "plum",
-                "emerald"
-              ],
-              "description": "Surface background theme token."
-            },
-            "gradientTo": {
-              "anyOf": [
-                {
-                  "description": "Optional secondary gradient theme.",
-                  "type": "string",
-                  "enum": [
-                    "adaptive",
-                    "obsidian",
-                    "slate",
-                    "cream",
-                    "cobalt",
-                    "berry",
-                    "lime",
-                    "teal",
-                    "sky",
-                    "amber",
-                    "plum",
-                    "emerald"
-                  ]
-                },
-                {
-                  "type": "null"
-                }
-              ]
-            },
-            "gradientDirection": {
-              "anyOf": [
-                {
-                  "type": "string",
-                  "enum": [
-                    "vertical",
-                    "diagonal",
-                    "horizontal",
-                    "radial"
-                  ],
-                  "description": "Gradient direction when gradientTo or custom.bgEnd is set."
-                },
-                {
-                  "type": "null"
-                }
-              ]
-            },
-            "accent": {
-              "anyOf": [
-                {
-                  "description": "Primary accent color token.",
-                  "type": "string",
-                  "enum": [
-                    "ink",
-                    "muted",
-                    "accent",
-                    "blue",
-                    "indigo",
-                    "purple",
-                    "pink",
-                    "coral",
-                    "red",
-                    "orange",
-                    "amber",
-                    "yellow",
-                    "lime",
-                    "green",
-                    "mint",
-                    "teal",
-                    "cyan"
-                  ]
-                },
-                {
-                  "type": "null"
-                }
-              ]
-            },
-            "font": {
-              "anyOf": [
-                {
-                  "description": "Cross-platform semantic font style.",
-                  "type": "string",
-                  "enum": [
-                    "system",
-                    "rounded",
-                    "serif",
-                    "mono",
-                    "geometric",
-                    "humanist",
-                    "grotesk",
-                    "editorial",
-                    "typewriter",
-                    "engraved",
-                    "elegant"
-                  ]
-                },
-                {
-                  "type": "null"
-                }
-              ]
-            },
-            "custom": {
-              "anyOf": [
-                {
-                  "type": "object",
-                  "description": "Optional custom palette hex overrides.",
-                  "properties": {
-                    "bg": {
-                      "anyOf": [
-                        {
-                          "description": "Custom background start hex color.",
-                          "type": "string",
-                          "pattern": "^#[0-9A-Fa-f]{6}$"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ]
-                    },
-                    "bgEnd": {
-                      "anyOf": [
-                        {
-                          "description": "Custom background end hex color.",
-                          "type": "string",
-                          "pattern": "^#[0-9A-Fa-f]{6}$"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ]
-                    },
-                    "ink": {
-                      "anyOf": [
-                        {
-                          "description": "Custom primary ink hex color.",
-                          "type": "string",
-                          "pattern": "^#[0-9A-Fa-f]{6}$"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ]
-                    }
-                  },
-                  "required": [
-                    "bg",
-                    "bgEnd",
-                    "ink"
-                  ],
-                  "additionalProperties": false
-                },
-                {
-                  "type": "null"
-                }
-              ]
-            },
-            "border": {
-              "anyOf": [
-                {
-                  "type": "string",
-                  "enum": [
-                    "none",
-                    "thin",
-                    "bold",
-                    "inset",
-                    "glow"
-                  ],
-                  "description": "Widget outer border style."
-                },
-                {
-                  "type": "null"
-                }
-              ]
-            },
-            "pattern": {
-              "anyOf": [
-                {
-                  "type": "string",
-                  "enum": [
-                    "none",
-                    "dots",
-                    "grid",
-                    "stripes"
-                  ],
-                  "description": "Subtle background pattern overlay."
-                },
-                {
-                  "type": "null"
-                }
-              ]
-            },
-            "typeScale": {
-              "anyOf": [
-                {
-                  "type": "string",
-                  "enum": [
-                    "normal",
-                    "large"
-                  ],
-                  "description": "Global typography scale factor."
-                },
-                {
-                  "type": "null"
-                }
-              ]
-            }
-          },
-          "required": [
-            "theme",
-            "gradientTo",
-            "gradientDirection",
-            "accent",
-            "font",
-            "custom",
-            "border",
-            "pattern",
-            "typeScale"
-          ],
-          "additionalProperties": false
-        },
-        "state": {
-          "maxItems": 24,
-          "type": "array",
-          "items": {
-            "description": "Typed state declaration; the single place widget data lives.",
-            "anyOf": [
-              {
-                "type": "object",
-                "description": "Numeric state variable.",
-                "properties": {
-                  "key": {
-                    "type": "string",
-                    "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$",
-                    "description": "Unique state key."
-                  },
-                  "type": {
-                    "type": "string",
-                    "const": "number"
-                  },
-                  "initial": {
-                    "type": "number",
-                    "description": "Initial/preview numeric value."
-                  },
-                  "min": {
-                    "anyOf": [
-                      {
-                        "description": "Optional lower bound for increments.",
-                        "type": "number"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "max": {
-                    "anyOf": [
-                      {
-                        "description": "Optional upper bound for increments.",
-                        "type": "number"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "from": {
-                    "anyOf": [
-                      {
-                        "type": "object",
-                        "description": "Optional live data binding into a declared source.",
-                        "properties": {
-                          "source": {
-                            "type": "string",
-                            "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$",
-                            "description": "ID of a declared source in spec.sources."
-                          },
-                          "field": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 64,
-                            "description": "Field name provided by that source's manifest or custom source definition."
-                          }
-                        },
-                        "required": [
-                          "source",
-                          "field"
-                        ],
-                        "additionalProperties": false
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  }
-                },
-                "required": [
-                  "key",
-                  "type",
-                  "initial",
-                  "min",
-                  "max",
-                  "from"
-                ],
-                "additionalProperties": false
-              },
-              {
-                "type": "object",
-                "description": "Text state variable.",
-                "properties": {
-                  "key": {
-                    "type": "string",
-                    "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$",
-                    "description": "Unique state key."
-                  },
-                  "type": {
-                    "type": "string",
-                    "const": "text"
-                  },
-                  "initial": {
-                    "type": "string",
-                    "maxLength": 200,
-                    "description": "Initial/preview text value (<=200 chars)."
-                  },
-                  "from": {
-                    "anyOf": [
-                      {
-                        "type": "object",
-                        "description": "Optional live data binding into a declared source.",
-                        "properties": {
-                          "source": {
-                            "type": "string",
-                            "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$",
-                            "description": "ID of a declared source in spec.sources."
-                          },
-                          "field": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 64,
-                            "description": "Field name provided by that source's manifest or custom source definition."
-                          }
-                        },
-                        "required": [
-                          "source",
-                          "field"
-                        ],
-                        "additionalProperties": false
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  }
-                },
-                "required": [
-                  "key",
-                  "type",
-                  "initial",
-                  "from"
-                ],
-                "additionalProperties": false
-              },
-              {
-                "type": "object",
-                "description": "Boolean toggle state variable.",
-                "properties": {
-                  "key": {
-                    "type": "string",
-                    "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$",
-                    "description": "Unique state key."
-                  },
-                  "type": {
-                    "type": "string",
-                    "const": "flag"
-                  },
-                  "initial": {
-                    "type": "boolean",
-                    "description": "Initial/preview boolean state."
-                  },
-                  "from": {
-                    "anyOf": [
-                      {
-                        "type": "object",
-                        "description": "Optional live data binding into a declared source.",
-                        "properties": {
-                          "source": {
-                            "type": "string",
-                            "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$",
-                            "description": "ID of a declared source in spec.sources."
-                          },
-                          "field": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 64,
-                            "description": "Field name provided by that source's manifest or custom source definition."
-                          }
-                        },
-                        "required": [
-                          "source",
-                          "field"
-                        ],
-                        "additionalProperties": false
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  }
-                },
-                "required": [
-                  "key",
-                  "type",
-                  "initial",
-                  "from"
-                ],
-                "additionalProperties": false
-              },
-              {
-                "type": "object",
-                "description": "Enumerated choice state variable.",
-                "properties": {
-                  "key": {
-                    "type": "string",
-                    "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$",
-                    "description": "Unique state key."
-                  },
-                  "type": {
-                    "type": "string",
-                    "const": "choice"
-                  },
-                  "options": {
-                    "minItems": 2,
-                    "maxItems": 6,
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "minLength": 1,
-                      "maxLength": 20
-                    },
-                    "description": "Allowed choice labels (2..6 items, each 1..20 chars)."
-                  },
-                  "initial": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 20,
-                    "description": "Initial selected option (must be in options)."
-                  },
-                  "from": {
-                    "anyOf": [
-                      {
-                        "type": "object",
-                        "description": "Optional live data binding into a declared source.",
-                        "properties": {
-                          "source": {
-                            "type": "string",
-                            "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$",
-                            "description": "ID of a declared source in spec.sources."
-                          },
-                          "field": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 64,
-                            "description": "Field name provided by that source's manifest or custom source definition."
-                          }
-                        },
-                        "required": [
-                          "source",
-                          "field"
-                        ],
-                        "additionalProperties": false
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  }
-                },
-                "required": [
-                  "key",
-                  "type",
-                  "options",
-                  "initial",
-                  "from"
-                ],
-                "additionalProperties": false
-              },
-              {
-                "type": "object",
-                "description": "Timestamp/date state variable.",
-                "properties": {
-                  "key": {
-                    "type": "string",
-                    "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$",
-                    "description": "Unique state key."
-                  },
-                  "type": {
-                    "type": "string",
-                    "const": "date"
-                  },
-                  "initial": {
-                    "description": "Initial ISO-8601 timestamp string or null.",
-                    "type": [
-                      "string",
-                      "null"
-                    ]
-                  },
-                  "from": {
-                    "anyOf": [
-                      {
-                        "type": "object",
-                        "description": "Optional live data binding into a declared source.",
-                        "properties": {
-                          "source": {
-                            "type": "string",
-                            "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$",
-                            "description": "ID of a declared source in spec.sources."
-                          },
-                          "field": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 64,
-                            "description": "Field name provided by that source's manifest or custom source definition."
-                          }
-                        },
-                        "required": [
-                          "source",
-                          "field"
-                        ],
-                        "additionalProperties": false
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  }
-                },
-                "required": [
-                  "key",
-                  "type",
-                  "initial",
-                  "from"
-                ],
-                "additionalProperties": false
-              },
-              {
-                "type": "object",
-                "description": "String list state variable.",
-                "properties": {
-                  "key": {
-                    "type": "string",
-                    "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$",
-                    "description": "Unique state key."
-                  },
-                  "type": {
-                    "type": "string",
-                    "const": "list"
-                  },
-                  "initial": {
-                    "maxItems": 20,
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "maxLength": 120
-                    },
-                    "description": "Initial list of strings (<=20 items)."
-                  },
-                  "from": {
-                    "anyOf": [
-                      {
-                        "type": "object",
-                        "description": "Optional live data binding into a declared source.",
-                        "properties": {
-                          "source": {
-                            "type": "string",
-                            "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$",
-                            "description": "ID of a declared source in spec.sources."
-                          },
-                          "field": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 64,
-                            "description": "Field name provided by that source's manifest or custom source definition."
-                          }
-                        },
-                        "required": [
-                          "source",
-                          "field"
-                        ],
-                        "additionalProperties": false
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  }
-                },
-                "required": [
-                  "key",
-                  "type",
-                  "initial",
-                  "from"
-                ],
-                "additionalProperties": false
-              },
-              {
-                "type": "object",
-                "description": "Numeric series state variable.",
-                "properties": {
-                  "key": {
-                    "type": "string",
-                    "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$",
-                    "description": "Unique state key."
-                  },
-                  "type": {
-                    "type": "string",
-                    "const": "series"
-                  },
-                  "initial": {
-                    "maxItems": 60,
-                    "type": "array",
-                    "items": {
-                      "type": "number"
-                    },
-                    "description": "Initial numeric series (<=60 items; used by charts, heatmaps, and highlightedDays)."
-                  },
-                  "from": {
-                    "anyOf": [
-                      {
-                        "type": "object",
-                        "description": "Optional live data binding into a declared source.",
-                        "properties": {
-                          "source": {
-                            "type": "string",
-                            "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$",
-                            "description": "ID of a declared source in spec.sources."
-                          },
-                          "field": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 64,
-                            "description": "Field name provided by that source's manifest or custom source definition."
-                          }
-                        },
-                        "required": [
-                          "source",
-                          "field"
-                        ],
-                        "additionalProperties": false
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  }
-                },
-                "required": [
-                  "key",
-                  "type",
-                  "initial",
-                  "from"
-                ],
-                "additionalProperties": false
-              },
-              {
-                "type": "object",
-                "description": "Interactive checklist state variable.",
-                "properties": {
-                  "key": {
-                    "type": "string",
-                    "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$",
-                    "description": "Unique state key."
-                  },
-                  "type": {
-                    "type": "string",
-                    "const": "checklist"
-                  },
-                  "initial": {
-                    "minItems": 1,
-                    "maxItems": 12,
-                    "type": "array",
-                    "items": {
-                      "type": "object",
-                      "description": "Checklist entry with label and done flag.",
-                      "properties": {
-                        "label": {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 40,
-                          "description": "Checklist item label (1..40 chars)."
-                        },
-                        "done": {
-                          "type": "boolean",
-                          "description": "Whether this item starts checked."
-                        }
-                      },
-                      "required": [
-                        "label",
-                        "done"
-                      ],
-                      "additionalProperties": false
-                    },
-                    "description": "Initial checklist entries (1..12 items of {label, done})."
-                  },
-                  "from": {
-                    "anyOf": [
-                      {
-                        "type": "object",
-                        "description": "Optional live data binding into a declared source.",
-                        "properties": {
-                          "source": {
-                            "type": "string",
-                            "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$",
-                            "description": "ID of a declared source in spec.sources."
-                          },
-                          "field": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 64,
-                            "description": "Field name provided by that source's manifest or custom source definition."
-                          }
-                        },
-                        "required": [
-                          "source",
-                          "field"
-                        ],
-                        "additionalProperties": false
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  }
-                },
-                "required": [
-                  "key",
-                  "type",
-                  "initial",
-                  "from"
-                ],
-                "additionalProperties": false
-              }
-            ]
-          },
-          "description": "All typed widget state declarations (max 24)."
-        },
-        "derived": {
-          "anyOf": [
-            {
-              "description": "Optional reactive derived expressions (max 12, acyclic).",
-              "maxItems": 12,
-              "type": "array",
-              "items": {
-                "type": "object",
-                "description": "Derived reactive value declaration.",
-                "properties": {
-                  "key": {
-                    "type": "string",
-                    "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$",
-                    "description": "Unique derived key name (must not collide with state keys)."
-                  },
-                  "expr": {
-                    "$ref": "#/$defs/__schema0"
-                  }
-                },
-                "required": [
-                  "key",
-                  "expr"
-                ],
-                "additionalProperties": false
-              }
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "sources": {
-          "anyOf": [
-            {
-              "description": "Optional live data sources (empty for manual widgets).",
-              "maxItems": 4,
-              "type": "array",
-              "items": {
-                "type": "object",
-                "description": "Live data source attached to this widget.",
-                "properties": {
-                  "id": {
-                    "type": "string",
-                    "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$",
-                    "description": "Unique source instance ID referenced by state.from.source."
-                  },
-                  "kind": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 48,
-                    "description": "Manifest kind (e.g. 'calendar', 'weather') or custom source ID from capabilities.custom."
-                  },
-                  "params": {
-                    "anyOf": [
-                      {
-                        "description": "Optional source parameters.",
-                        "maxItems": 8,
-                        "type": "array",
-                        "items": {
-                          "type": "object",
-                          "description": "Named source parameter entry.",
-                          "properties": {
-                            "name": {
-                              "type": "string",
-                              "minLength": 1,
-                              "maxLength": 40,
-                              "description": "Parameter name."
-                            },
-                            "value": {
-                              "anyOf": [
-                                {
-                                  "type": "string",
-                                  "maxLength": 160
-                                },
-                                {
-                                  "type": "number"
-                                },
-                                {
-                                  "type": "boolean"
-                                }
-                              ],
-                              "description": "Parameter value."
-                            }
-                          },
-                          "required": [
-                            "name",
-                            "value"
-                          ],
-                          "additionalProperties": false
-                        }
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "refresh": {
-                    "anyOf": [
-                      {
-                        "description": "Best-effort refresh cadence.",
-                        "type": "string",
-                        "enum": [
-                          "15min",
-                          "30min",
-                          "hourly",
-                          "daily",
-                          "manual"
-                        ]
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  }
-                },
-                "required": [
-                  "id",
-                  "kind",
-                  "params",
-                  "refresh"
-                ],
-                "additionalProperties": false
-              }
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "layout": {
-          "type": "object",
-          "description": "Single unified widget layout model.",
-          "properties": {
-            "shell": {
-              "type": "string",
-              "enum": [
-                "heroMetric",
-                "splitRing",
-                "chartCard",
-                "checklistCard",
-                "countdownHero",
-                "stack"
-              ],
-              "description": "Layout shell. Use 'stack' for a free-form tree inside slots.primary only; other shells place named slots automatically."
-            },
-            "slots": {
-              "type": "object",
-              "description": "Named content slots placed by the layout shell.",
-              "properties": {
-                "header": {
-                  "anyOf": [
-                    {
-                      "$ref": "#/$defs/__schema1"
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
-                },
-                "primary": {
-                  "$ref": "#/$defs/__schema1"
-                },
-                "secondary": {
-                  "anyOf": [
-                    {
-                      "$ref": "#/$defs/__schema1"
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
-                },
-                "actions": {
-                  "anyOf": [
-                    {
-                      "$ref": "#/$defs/__schema1"
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
-                },
-                "footer": {
-                  "anyOf": [
-                    {
-                      "$ref": "#/$defs/__schema1"
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
-                }
-              },
-              "required": [
-                "header",
-                "primary",
-                "secondary",
-                "actions",
-                "footer"
-              ],
-              "additionalProperties": false
-            }
-          },
-          "required": [
-            "shell",
-            "slots"
-          ],
-          "additionalProperties": false
-        },
-        "accessory": {
-          "anyOf": [
-            {
-              "type": "object",
-              "description": "Optional iOS lock-screen accessory summary (ignored on Android).",
-              "properties": {
-                "title": {
-                  "type": "string",
-                  "minLength": 1,
-                  "maxLength": 40,
-                  "description": "Lock-screen accessory title; supports {key}."
-                },
-                "subtitle": {
-                  "anyOf": [
-                    {
-                      "description": "Optional accessory subtitle; supports {key}.",
-                      "type": "string",
-                      "maxLength": 40
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
-                },
-                "icon": {
-                  "anyOf": [
-                    {
-                      "type": "string",
-                      "minLength": 1,
-                      "maxLength": 48,
-                      "description": "Semantic cross-platform icon name from shared/icons.json (e.g. 'train', 'drop', 'calendar', 'flame', 'trophy'). Validated against ICON_NAMES by the compiler."
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
-                }
-              },
-              "required": [
-                "title",
-                "subtitle",
-                "icon"
-              ],
-              "additionalProperties": false
-            },
-            {
-              "type": "null"
-            }
-          ]
-        }
-      },
-      "required": [
-        "format",
-        "id",
-        "title",
-        "family",
-        "style",
-        "state",
-        "derived",
-        "sources",
-        "layout",
-        "accessory"
-      ],
-      "additionalProperties": false
+    "enum_1": {
+      "type": "string",
+      "enum": [
+        "ink",
+        "muted",
+        "accent",
+        "blue",
+        "indigo",
+        "purple",
+        "pink",
+        "coral",
+        "red",
+        "orange",
+        "amber",
+        "yellow",
+        "lime",
+        "green",
+        "mint",
+        "teal",
+        "cyan"
+      ]
+    },
+    "enum_2": {
+      "type": "string",
+      "enum": [
+        "small",
+        "medium",
+        "large"
+      ]
+    },
+    "enum_3": {
+      "type": "string",
+      "enum": [
+        "adaptive",
+        "obsidian",
+        "slate",
+        "cream",
+        "cobalt",
+        "berry",
+        "lime",
+        "teal",
+        "sky",
+        "amber",
+        "plum",
+        "emerald"
+      ]
     }
-  },
-  "required": [
-    "designBrief",
-    "notice",
-    "spec"
-  ],
-  "additionalProperties": false
+  }
 }

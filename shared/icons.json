@@ -807,6 +807,10 @@
     "sf": "repeat",
     "material": "repeat"
   },
+  "rocket": {
+    "sf": "paperplane.fill",
+    "material": "rocket_launch"
+  },
   "route": {
     "sf": "point.topleft.down.curvedto.point.bottomright.up",
     "material": "route"

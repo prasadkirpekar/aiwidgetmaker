@@ -86,6 +86,18 @@ describe("exported JSON Schema strict invariants", () => {
     assertStrictObjects(schema, "model");
   });
 
+  it("model schema stack branch only allows slots.primary", () => {
+    const schema = JSON.parse(readFileSync(resolve(schemaRoot, "widget-v2.model.schema.json"), "utf8")) as Record<string, unknown>;
+    const specProps = ((schema.properties as Record<string, unknown>).spec as Record<string, unknown>).properties as Record<string, unknown>;
+    const layout = specProps.layout as { anyOf?: Array<{ properties?: { shell?: { const?: string }; slots?: { properties?: Record<string, unknown>; required?: string[]; additionalProperties?: boolean } } }> };
+    expect(Array.isArray(layout.anyOf)).toBe(true);
+    const stackBranch = layout.anyOf!.find((b) => b.properties?.shell?.const === "stack");
+    expect(stackBranch).toBeTruthy();
+    expect(Object.keys(stackBranch!.properties!.slots!.properties!)).toEqual(["primary"]);
+    expect(stackBranch!.properties!.slots!.required).toEqual(["primary"]);
+    expect(stackBranch!.properties!.slots!.additionalProperties).toBe(false);
+  });
+
   it("unrolled schema satisfies strict mode rules and has zero cycles", () => {
     const schema = JSON.parse(readFileSync(resolve(schemaRoot, "widget-v2.model.unrolled.schema.json"), "utf8"));
     assertStrictObjects(schema, "unrolled");

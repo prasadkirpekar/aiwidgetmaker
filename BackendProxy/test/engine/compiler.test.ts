@@ -139,6 +139,24 @@ describe("error code coverage (every ERROR_CODE)", () => {
     expectError(s, "expr_arity", { pathIncludes: "derived[0].expr" });
   });
 
+  it("expr_arity with empty args array (allowed by JSON Schema for Gemini, rejected by compiler)", () => {
+    const s = baseSpec();
+    s.derived = [{ key: "status", expr: { op: "add", args: [] } }];
+    expectError(s, "expr_arity", { pathIncludes: "derived[0].expr" });
+  });
+
+  it("stack shell with extra header slot fails with layout_rule (not silently stripped)", () => {
+    const s = baseSpec();
+    s.layout = {
+      shell: "stack",
+      slots: {
+        header: { type: "text", content: "TOP", style: "kicker" },
+        primary: { type: "text", content: "{delayMin} min", style: "metric" },
+      },
+    };
+    expectError(s, "layout_rule", { pathIncludes: "layout.slots.header" });
+  });
+
   it("expr_type", () => {
     const s = baseSpec();
     s.derived = [{ key: "status", expr: { op: "add", args: ["a", 2] } }];

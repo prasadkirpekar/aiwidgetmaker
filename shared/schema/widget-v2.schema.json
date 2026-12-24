@@ -719,56 +719,262 @@
       }
     },
     "layout": {
-      "type": "object",
-      "properties": {
-        "shell": {
-          "type": "string",
-          "enum": [
-            "heroMetric",
-            "splitRing",
-            "chartCard",
-            "checklistCard",
-            "countdownHero",
-            "stack"
-          ],
-          "description": "Layout shell. Use 'stack' for a free-form tree inside slots.primary only; other shells place named slots automatically."
-        },
-        "slots": {
+      "oneOf": [
+        {
           "type": "object",
           "properties": {
-            "header": {
-              "description": "Top row (kicker, icon chip, status badge, or Undo pill).",
-              "$ref": "#/$defs/__schema1"
+            "shell": {
+              "type": "string",
+              "const": "heroMetric"
             },
-            "primary": {
-              "description": "Primary content node (required). For shell 'stack', put the full tree here.",
-              "$ref": "#/$defs/__schema1"
-            },
-            "secondary": {
-              "description": "Secondary band (ring, chart, calendar, or dotMatrix).",
-              "$ref": "#/$defs/__schema1"
-            },
-            "actions": {
-              "description": "Interactive control row (stepper, quickAddRow, actionButton, statePicker).",
-              "$ref": "#/$defs/__schema1"
-            },
-            "footer": {
-              "description": "Optional subtle footer line.",
-              "$ref": "#/$defs/__schema1"
+            "slots": {
+              "type": "object",
+              "properties": {
+                "header": {
+                  "description": "Top row (kicker, icon chip, status badge, or Undo pill).",
+                  "$ref": "#/$defs/__schema1"
+                },
+                "primary": {
+                  "description": "Primary content node (required). For shell 'stack', put the full tree here.",
+                  "$ref": "#/$defs/__schema1"
+                },
+                "secondary": {
+                  "description": "Secondary band (ring, chart, calendar, or dotMatrix).",
+                  "$ref": "#/$defs/__schema1"
+                },
+                "actions": {
+                  "description": "Interactive control row (stepper, quickAddRow, actionButton, statePicker).",
+                  "$ref": "#/$defs/__schema1"
+                },
+                "footer": {
+                  "description": "Optional subtle footer line.",
+                  "$ref": "#/$defs/__schema1"
+                }
+              },
+              "required": [
+                "primary"
+              ],
+              "additionalProperties": false,
+              "description": "Named content slots placed by the layout shell."
             }
           },
           "required": [
-            "primary"
+            "shell",
+            "slots"
           ],
           "additionalProperties": false,
-          "description": "Named content slots placed by the layout shell."
+          "description": "Hero metric shell placing header, primary, secondary, actions, and footer."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "shell": {
+              "type": "string",
+              "const": "splitRing"
+            },
+            "slots": {
+              "type": "object",
+              "properties": {
+                "header": {
+                  "description": "Top row (kicker, icon chip, status badge, or Undo pill).",
+                  "$ref": "#/$defs/__schema1"
+                },
+                "primary": {
+                  "description": "Primary content node (required). For shell 'stack', put the full tree here.",
+                  "$ref": "#/$defs/__schema1"
+                },
+                "secondary": {
+                  "description": "Secondary band (ring, chart, calendar, or dotMatrix).",
+                  "$ref": "#/$defs/__schema1"
+                },
+                "actions": {
+                  "description": "Interactive control row (stepper, quickAddRow, actionButton, statePicker).",
+                  "$ref": "#/$defs/__schema1"
+                },
+                "footer": {
+                  "description": "Optional subtle footer line.",
+                  "$ref": "#/$defs/__schema1"
+                }
+              },
+              "required": [
+                "primary"
+              ],
+              "additionalProperties": false,
+              "description": "Named content slots placed by the layout shell."
+            }
+          },
+          "required": [
+            "shell",
+            "slots"
+          ],
+          "additionalProperties": false,
+          "description": "Two-column shell placing header/primary/actions left and secondary ring right on medium."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "shell": {
+              "type": "string",
+              "const": "chartCard"
+            },
+            "slots": {
+              "type": "object",
+              "properties": {
+                "header": {
+                  "description": "Top row (kicker, icon chip, status badge, or Undo pill).",
+                  "$ref": "#/$defs/__schema1"
+                },
+                "primary": {
+                  "description": "Primary content node (required). For shell 'stack', put the full tree here.",
+                  "$ref": "#/$defs/__schema1"
+                },
+                "secondary": {
+                  "description": "Secondary band (ring, chart, calendar, or dotMatrix).",
+                  "$ref": "#/$defs/__schema1"
+                },
+                "actions": {
+                  "description": "Interactive control row (stepper, quickAddRow, actionButton, statePicker).",
+                  "$ref": "#/$defs/__schema1"
+                },
+                "footer": {
+                  "description": "Optional subtle footer line.",
+                  "$ref": "#/$defs/__schema1"
+                }
+              },
+              "required": [
+                "primary"
+              ],
+              "additionalProperties": false,
+              "description": "Named content slots placed by the layout shell."
+            }
+          },
+          "required": [
+            "shell",
+            "slots"
+          ],
+          "additionalProperties": false,
+          "description": "Chart card shell pairing header+primary metric above secondary chart."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "shell": {
+              "type": "string",
+              "const": "checklistCard"
+            },
+            "slots": {
+              "type": "object",
+              "properties": {
+                "header": {
+                  "description": "Top row (kicker, icon chip, status badge, or Undo pill).",
+                  "$ref": "#/$defs/__schema1"
+                },
+                "primary": {
+                  "description": "Primary content node (required). For shell 'stack', put the full tree here.",
+                  "$ref": "#/$defs/__schema1"
+                },
+                "secondary": {
+                  "description": "Secondary band (ring, chart, calendar, or dotMatrix).",
+                  "$ref": "#/$defs/__schema1"
+                },
+                "actions": {
+                  "description": "Interactive control row (stepper, quickAddRow, actionButton, statePicker).",
+                  "$ref": "#/$defs/__schema1"
+                },
+                "footer": {
+                  "description": "Optional subtle footer line.",
+                  "$ref": "#/$defs/__schema1"
+                }
+              },
+              "required": [
+                "primary"
+              ],
+              "additionalProperties": false,
+              "description": "Named content slots placed by the layout shell."
+            }
+          },
+          "required": [
+            "shell",
+            "slots"
+          ],
+          "additionalProperties": false,
+          "description": "Checklist shell rendering a compact 2x2 bento grid with optional dotMatrix."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "shell": {
+              "type": "string",
+              "const": "countdownHero"
+            },
+            "slots": {
+              "type": "object",
+              "properties": {
+                "header": {
+                  "description": "Top row (kicker, icon chip, status badge, or Undo pill).",
+                  "$ref": "#/$defs/__schema1"
+                },
+                "primary": {
+                  "description": "Primary content node (required). For shell 'stack', put the full tree here.",
+                  "$ref": "#/$defs/__schema1"
+                },
+                "secondary": {
+                  "description": "Secondary band (ring, chart, calendar, or dotMatrix).",
+                  "$ref": "#/$defs/__schema1"
+                },
+                "actions": {
+                  "description": "Interactive control row (stepper, quickAddRow, actionButton, statePicker).",
+                  "$ref": "#/$defs/__schema1"
+                },
+                "footer": {
+                  "description": "Optional subtle footer line.",
+                  "$ref": "#/$defs/__schema1"
+                }
+              },
+              "required": [
+                "primary"
+              ],
+              "additionalProperties": false,
+              "description": "Named content slots placed by the layout shell."
+            }
+          },
+          "required": [
+            "shell",
+            "slots"
+          ],
+          "additionalProperties": false,
+          "description": "Countdown shell centering a hero relative countdown metric."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "shell": {
+              "type": "string",
+              "const": "stack"
+            },
+            "slots": {
+              "type": "object",
+              "properties": {
+                "primary": {
+                  "description": "Full free-form node tree for stack shell. Do NOT include header, secondary, actions, or footer on 'stack'.",
+                  "$ref": "#/$defs/__schema1"
+                }
+              },
+              "required": [
+                "primary"
+              ],
+              "additionalProperties": {},
+              "description": "Slot container for 'stack' shell — ONLY slots.primary is allowed."
+            }
+          },
+          "required": [
+            "shell",
+            "slots"
+          ],
+          "additionalProperties": false,
+          "description": "Free-form stack shell. ONLY slots.primary is allowed; put the entire vStack/hStack tree inside slots.primary."
         }
-      },
-      "required": [
-        "shell",
-        "slots"
       ],
-      "additionalProperties": false,
       "description": "Single unified widget layout model."
     },
     "accessory": {
@@ -873,13 +1079,12 @@
               "description": "Expression operator for derived values and when conditions."
             },
             "args": {
-              "minItems": 1,
               "maxItems": 6,
               "type": "array",
               "items": {
                 "$ref": "#/$defs/__schema0"
               },
-              "description": "Operator arguments (nested expressions written directly, no $expr wrapper)."
+              "description": "Operator arguments (nested expressions written directly, no $expr wrapper). Exact arity enforced by compiler."
             }
           },
           "required": [

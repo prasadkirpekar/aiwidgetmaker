@@ -12,10 +12,10 @@ import {
   GradientDirectionSchema,
   HexColorSchema,
   PatternTokenSchema,
-  ShellSchema,
   SPEC_ID_PATTERN,
   ThemeTokenSchema,
   TypeScaleSchema,
+  type Shell,
 } from "./tokens";
 
 export const CustomPaletteSchema = z
@@ -50,12 +50,52 @@ export const LayoutSlotsSchema = z
   })
   .describe("Named content slots placed by the layout shell.");
 
-export const LayoutSchema = z
-  .object({
-    shell: ShellSchema,
-    slots: LayoutSlotsSchema,
+export const StackLayoutSlotsSchema = z
+  .looseObject({
+    primary: NodeSchema.describe("Full free-form node tree for stack shell. Do NOT include header, secondary, actions, or footer on 'stack'."),
   })
-  .describe("Single unified widget layout model.");
+  .describe("Slot container for 'stack' shell — ONLY slots.primary is allowed.");
+
+export const LayoutSchema: z.ZodType<{ shell: Shell; slots: LayoutSlots }> = z
+  .discriminatedUnion("shell", [
+    z
+      .object({
+        shell: z.literal("heroMetric"),
+        slots: LayoutSlotsSchema,
+      })
+      .describe("Hero metric shell placing header, primary, secondary, actions, and footer."),
+    z
+      .object({
+        shell: z.literal("splitRing"),
+        slots: LayoutSlotsSchema,
+      })
+      .describe("Two-column shell placing header/primary/actions left and secondary ring right on medium."),
+    z
+      .object({
+        shell: z.literal("chartCard"),
+        slots: LayoutSlotsSchema,
+      })
+      .describe("Chart card shell pairing header+primary metric above secondary chart."),
+    z
+      .object({
+        shell: z.literal("checklistCard"),
+        slots: LayoutSlotsSchema,
+      })
+      .describe("Checklist shell rendering a compact 2x2 bento grid with optional dotMatrix."),
+    z
+      .object({
+        shell: z.literal("countdownHero"),
+        slots: LayoutSlotsSchema,
+      })
+      .describe("Countdown shell centering a hero relative countdown metric."),
+    z
+      .object({
+        shell: z.literal("stack"),
+        slots: StackLayoutSlotsSchema,
+      })
+      .describe("Free-form stack shell. ONLY slots.primary is allowed; put the entire vStack/hStack tree inside slots.primary."),
+  ])
+  .describe("Single unified widget layout model.") as unknown as z.ZodType<{ shell: Shell; slots: LayoutSlots }>;
 
 export const AccessorySchema = z
   .object({

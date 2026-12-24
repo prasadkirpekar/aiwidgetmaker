@@ -55,6 +55,20 @@ import {
   handleOpenLandingPage,
 } from "./imports";
 import { handleMCP } from "./mcp";
+import {
+  addAccountPurchase,
+  deductAccountCredits,
+  deleteAccountCompletely,
+  resolveAccountFromSession,
+  upsertIdentityAccount,
+} from "./accounts";
+import {
+  handleAuthSession,
+  handleCompileRoute,
+  handleGenerateContinueRoute,
+  handleGenerateRoute,
+  handleGetAIConfig,
+} from "./engine/v2Routes";
 
 function json(obj: unknown, status = 200, extraHeaders: Record<string, string> = {}): Response {
   return new Response(JSON.stringify(obj), {
@@ -155,6 +169,7 @@ export default {
         ai: Boolean(env.AI),
         auth: Boolean(env.SESSION_SECRET),
         schemaVersion: SCHEMA_VERSION,
+        engineFormat: 2,
         gateway: aiCfg.gatewayId,
         models: {
           primary: aiCfg.primary,
@@ -168,6 +183,27 @@ export default {
           maxGlobalPerDay: MAX_GLOBAL_CALLS_PER_DAY,
         },
       });
+    }
+
+    // Public: Engine v2 AI config (providers, 3-tier models, icons, fonts, manifests)
+    if (req.method === "GET" && url.pathname === "/v1/ai/config") {
+      return handleGetAIConfig(url, env);
+    }
+
+    // Public: Engine v2 platform-neutral auth session exchange
+    if (req.method === "POST" && url.pathname === "/v1/auth/session") {
+      return handleAuthSession(req, env);
+    }
+
+    // Engine v2 routes (authenticated via Bearer session JWT)
+    if (req.method === "POST" && url.pathname === "/v1/compile") {
+      return handleCompileRoute(req, env, ctx);
+    }
+    if (req.method === "POST" && url.pathname === "/v1/generate") {
+      return handleGenerateRoute(req, env, ctx);
+    }
+    if (req.method === "POST" && url.pathname === "/v1/generate/continue") {
+      return handleGenerateContinueRoute(req, env, ctx);
     }
 
     // Public: Draft 2020-12 JSON Schema & runtime capability manifest
@@ -255,19 +291,13 @@ export default {
       }
 
       const sub = applePayload.sub;
-      const ins = await env.DB.prepare(
-        "INSERT OR IGNORE INTO users (apple_sub, credits, starter_granted) VALUES (?, ?, 1)"
-      ).bind(sub, STARTER_CREDITS).run();
-      const creditsGranted = ins.meta?.changes && ins.meta.changes > 0 ? STARTER_CREDITS : 0;
-      const row = await env.DB.prepare(
-        "SELECT credits FROM users WHERE apple_sub = ?"
-      ).bind(sub).first<{ credits: number }>();
+      const acct = await upsertIdentityAccount(env, "apple", sub);
       const sessionToken = await signSessionToken(sub, env.SESSION_SECRET);
       return json({
         sessionToken,
         userId: sub,
-        balance: row ? row.credits : 0,
-        creditsGranted,
+        balance: acct.balance,
+        creditsGranted: acct.creditsGranted,
       });
     }
 
@@ -278,28 +308,22 @@ export default {
       url.pathname === "/v1/ai/execute" ||
       url.pathname === "/v1/auth/account"
     ) {
-      let sub: string;
+      let account;
       try {
-        sub = await verifySessionToken(req, env.SESSION_SECRET);
+        account = await resolveAccountFromSession(env, req);
       } catch (err) {
         return json({ error: "unauthorized", detail: String((err as Error).message || err) }, 401);
       }
+      const sub = account.appleSub ?? account.tokenSub;
 
       if (req.method === "GET" && url.pathname === "/v1/credits/balance") {
-        const row = await env.DB.prepare(
-          "SELECT credits FROM users WHERE apple_sub = ?"
-        ).bind(sub).first<{ credits: number }>();
-        if (!row) return json({ error: "account_not_found" }, 401);
-        return json({ balance: row.credits, userId: sub });
+        return json({ balance: account.balance, userId: sub });
       }
 
       if (req.method === "DELETE" && url.pathname === "/v1/auth/account") {
         // Logs contain prompt and generated widget content. Remove existing rows;
         // the insert path also checks that the account still exists to block late logs.
-        const userHash = (await sha256Hex(sub)).slice(0, 16);
-        await env.DB.prepare("DELETE FROM ai_generation_logs WHERE user_hash = ?").bind(userHash).run();
-        await env.DB.prepare("DELETE FROM iap_transactions WHERE device_install_id = ?").bind(sub).run();
-        await env.DB.prepare("DELETE FROM users WHERE apple_sub = ?").bind(sub).run();
+        await deleteAccountCompletely(env, account.accountId, account.appleSub, account.userHash);
         return json({ deleted: true });
       }
 
@@ -319,28 +343,26 @@ export default {
 
         const txId = String(payload.transactionId || "").trim();
         const productId = String(payload.productId || "").trim();
-        const added = PACK_CREDITS[productId] || 0;
-        if (!txId || !added) {
+        const addedCredits = PACK_CREDITS[productId] || 0;
+        if (!txId || !addedCredits) {
           return json({ error: "invalid_product_or_transaction", productId }, 400);
         }
 
-        const ins = await env.DB.prepare(
-          "INSERT OR IGNORE INTO iap_transactions (transaction_id, device_install_id, product_id, credits_added) VALUES (?, ?, ?, ?)"
-        ).bind(txId, sub, productId, added).run();
-        if (ins.meta?.changes && ins.meta.changes > 0) {
-          await env.DB.prepare(
-            "INSERT INTO users (apple_sub, credits, starter_granted) VALUES (?, ?, 1) ON CONFLICT(apple_sub) DO UPDATE SET credits = credits + ?, updated_at = datetime('now')"
-          ).bind(sub, added, added).run();
-        }
-        const row = await env.DB.prepare(
-          "SELECT credits FROM users WHERE apple_sub = ?"
-        ).bind(sub).first<{ credits: number }>();
+        const { added, balance } = await addAccountPurchase(
+          env,
+          account.accountId,
+          account.appleSub,
+          "app_store",
+          productId,
+          txId,
+          addedCredits
+        );
         return json({
           verified: true,
           productId,
           transactionId: txId,
-          added: ins.meta?.changes && ins.meta.changes > 0 ? added : 0,
-          balance: row ? row.credits : 0,
+          added,
+          balance,
         });
       }
 
@@ -415,11 +437,7 @@ export default {
         }
         if (!env.AI) return json({ error: "workers_ai_not_bound" }, 501);
 
-        const row = await env.DB.prepare(
-          "SELECT credits FROM users WHERE apple_sub = ?"
-        ).bind(sub).first<{ credits: number }>();
-        if (!row) return json({ error: "account_not_found" }, 401);
-        const balance = row.credits;
+        const balance = account.balance;
         if (cost > 0 && balance < cost) {
           return json({ error: "insufficient_credits", balance }, 402);
         }
@@ -450,20 +468,11 @@ export default {
           if (cached && cached.response_json) {
             let remaining = balance;
             if (cost > 0) {
-              const upd = await env.DB.prepare(
-                "UPDATE users SET credits = credits - ?, updated_at = datetime('now') WHERE apple_sub = ? AND credits >= ?"
-              )
-                .bind(cost, sub, cost)
-                .run();
-              if (!upd.meta || !upd.meta.changes) {
+              const ded = await deductAccountCredits(env, account.accountId, account.appleSub, cost);
+              if (!ded.ok) {
                 return json({ error: "insufficient_credits" }, 402);
               }
-              const after = await env.DB.prepare(
-                "SELECT credits FROM users WHERE apple_sub = ?"
-              )
-                .bind(sub)
-                .first<{ credits: number }>();
-              remaining = after ? after.credits : 0;
+              remaining = ded.remaining;
             }
             const hitUpdate = env.DB.prepare(
               "UPDATE ai_prompt_cache SET hit_count = hit_count + 1, last_hit_at = datetime('now') WHERE prompt_hash = ?"
@@ -616,16 +625,11 @@ export default {
 
         let remaining = balance;
         if (cost > 0) {
-          const upd = await env.DB.prepare(
-            "UPDATE users SET credits = credits - ?, updated_at = datetime('now') WHERE apple_sub = ? AND credits >= ?"
-          ).bind(cost, sub, cost).run();
-          if (!upd.meta || !upd.meta.changes) {
+          const ded = await deductAccountCredits(env, account.accountId, account.appleSub, cost);
+          if (!ded.ok) {
             return json({ error: "insufficient_credits" }, 402);
           }
-          const after = await env.DB.prepare(
-            "SELECT credits FROM users WHERE apple_sub = ?"
-          ).bind(sub).first<{ credits: number }>();
-          remaining = after ? after.credits : 0;
+          remaining = ded.remaining;
         }
 
         // 4. Populate D1 cache asynchronously for validated single-pass builds.
