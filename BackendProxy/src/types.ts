@@ -34,7 +34,18 @@ export type Env = {
   CLAUDE_PLUGIN_URL?: string;
   CHATGPT_PLUGIN_URL?: string;
   GEMINI_PLUGIN_URL?: string;
+  SUPPORT_URL?: string;
   MCP_DEFAULT_FORMAT?: string;
+  HOSTED_AI_ENABLED?: string;
+  HOSTED_AI_SALES_ENABLED?: string;
+  BYOK_ENABLED?: string;
+  MCP_ENABLED?: string;
+  CUSTOM_SOURCES_ENABLED?: string;
+  SOURCE_INFER_AI_ENABLED?: string;
+  DEFAULT_ENGINE?: string;
+  REMOTE_BANNER_JSON?: string;
+  MIN_APP_VERSION?: string;
+  RECOMMENDED_APP_VERSION?: string;
 };
 
 export const SCHEMA_VERSION = "v6";
@@ -71,6 +82,149 @@ export type ResolvedAIConfig = {
 function envStr(val: string | undefined, fallback: string): string {
   const t = typeof val === "string" ? val.trim() : "";
   return t.length > 0 ? t : fallback;
+}
+
+function envStrOrNull(val: string | undefined): string | null {
+  const t = typeof val === "string" ? val.trim() : "";
+  return t.length > 0 ? t : null;
+}
+
+function envBool(val: string | undefined, defaultVal: boolean): boolean {
+  if (typeof val !== "string") return defaultVal;
+  const norm = val.trim().toLowerCase();
+  if (norm === "0" || norm === "false" || norm === "off" || norm === "no") return false;
+  if (norm === "1" || norm === "true" || norm === "on" || norm === "yes") return true;
+  return defaultVal;
+}
+
+export type RemoteBannerConfig = {
+  id: string;
+  title: string;
+  message: string;
+  tone: "info" | "warning";
+  ctaLabel: string | null;
+  ctaAction: "byok" | "mcp" | "update" | "support" | null;
+};
+
+export type RemotePackConfig = {
+  id: string;
+  productId: string;
+  credits: number;
+  title: string;
+  subtitle: string;
+  badge: string | null;
+};
+
+export type ResolvedRemoteConfig = {
+  features: {
+    hostedAIEnabled: boolean;
+    hostedAISalesEnabled: boolean;
+    byokEnabled: boolean;
+    mcpEnabled: boolean;
+    customSourcesEnabled: boolean;
+    sourceInferAIEnabled: boolean;
+    defaultEngine: "hosted" | "byok" | "mcp";
+  };
+  banner: RemoteBannerConfig | null;
+  status: {
+    minAppVersion: string | null;
+    recommendedAppVersion: string | null;
+  };
+  links: {
+    chatgptPluginUrl: string;
+    claudePluginUrl: string;
+    geminiPluginUrl: string;
+    supportUrl: string;
+  };
+  packs: RemotePackConfig[];
+};
+
+const VALID_CTA_ACTIONS = new Set(["byok", "mcp", "update", "support"]);
+
+function parseRemoteBanner(raw: string | undefined): RemoteBannerConfig | null {
+  const t = envStrOrNull(raw);
+  if (!t) return null;
+  try {
+    const obj = JSON.parse(t) as Record<string, unknown>;
+    const id = typeof obj.id === "string" ? obj.id.trim() : "";
+    const title = typeof obj.title === "string" ? obj.title.trim() : "";
+    const message = typeof obj.message === "string" ? obj.message.trim() : "";
+    if (!id || !title || !message) return null;
+    const tone = obj.tone === "warning" ? "warning" : "info";
+    const ctaLabel = typeof obj.ctaLabel === "string" && obj.ctaLabel.trim() ? obj.ctaLabel.trim() : null;
+    const rawAction = typeof obj.ctaAction === "string" ? obj.ctaAction.trim().toLowerCase() : "";
+    const ctaAction = VALID_CTA_ACTIONS.has(rawAction)
+      ? (rawAction as "byok" | "mcp" | "update" | "support")
+      : null;
+    return { id, title, message, tone, ctaLabel, ctaAction };
+  } catch {
+    return null;
+  }
+}
+
+export function resolveRemoteConfig(env: Env): ResolvedRemoteConfig {
+  const hostedAIEnabled = envBool(env.HOSTED_AI_ENABLED, true);
+  const hostedAISalesEnabled = hostedAIEnabled && envBool(env.HOSTED_AI_SALES_ENABLED, true);
+  const byokEnabled = envBool(env.BYOK_ENABLED, true);
+  const mcpEnabled = envBool(env.MCP_ENABLED, true);
+  const customSourcesEnabled = envBool(env.CUSTOM_SOURCES_ENABLED, true);
+  const sourceInferAIEnabled = envBool(env.SOURCE_INFER_AI_ENABLED, true);
+
+  const rawDefault = envStr(env.DEFAULT_ENGINE, "hosted").toLowerCase();
+  let defaultEngine: "hosted" | "byok" | "mcp" =
+    rawDefault === "byok" || rawDefault === "mcp" ? rawDefault : "hosted";
+  if (!hostedAIEnabled && defaultEngine === "hosted") {
+    defaultEngine = byokEnabled ? "byok" : "mcp";
+  }
+
+  return {
+    features: {
+      hostedAIEnabled,
+      hostedAISalesEnabled,
+      byokEnabled,
+      mcpEnabled,
+      customSourcesEnabled,
+      sourceInferAIEnabled,
+      defaultEngine,
+    },
+    banner: parseRemoteBanner(env.REMOTE_BANNER_JSON),
+    status: {
+      minAppVersion: envStrOrNull(env.MIN_APP_VERSION),
+      recommendedAppVersion: envStrOrNull(env.RECOMMENDED_APP_VERSION),
+    },
+    links: {
+      chatgptPluginUrl: envStr(env.CHATGPT_PLUGIN_URL, "https://api.aiwidgetmaker.app/connect/chatgpt"),
+      claudePluginUrl: envStr(env.CLAUDE_PLUGIN_URL, "https://api.aiwidgetmaker.app/connect/claude"),
+      geminiPluginUrl: envStr(env.GEMINI_PLUGIN_URL, "https://api.aiwidgetmaker.app/connect/gemini"),
+      supportUrl: envStr(env.SUPPORT_URL, "https://aiwidgetmaker.app/support"),
+    },
+    packs: [
+      {
+        id: "pack-300",
+        productId: "app.aiwidgetmaker.credits.300",
+        credits: PACK_CREDITS["app.aiwidgetmaker.credits.300"],
+        title: `Starter Pack · ${PACK_CREDITS["app.aiwidgetmaker.credits.300"]} Credits`,
+        subtitle: `${Math.floor(PACK_CREDITS["app.aiwidgetmaker.credits.300"] / COST.build)} new builds or ${PACK_CREDITS["app.aiwidgetmaker.credits.300"]} edits`,
+        badge: null,
+      },
+      {
+        id: "pack-1200",
+        productId: "app.aiwidgetmaker.credits.1200",
+        credits: PACK_CREDITS["app.aiwidgetmaker.credits.1200"],
+        title: `Creator Pack · ${PACK_CREDITS["app.aiwidgetmaker.credits.1200"]} Credits`,
+        subtitle: `${Math.floor(PACK_CREDITS["app.aiwidgetmaker.credits.1200"] / COST.build)} new builds or ${PACK_CREDITS["app.aiwidgetmaker.credits.1200"]} edits`,
+        badge: "Best Value",
+      },
+      {
+        id: "pack-4000",
+        productId: "app.aiwidgetmaker.credits.4000",
+        credits: PACK_CREDITS["app.aiwidgetmaker.credits.4000"],
+        title: `Power Pack · ${PACK_CREDITS["app.aiwidgetmaker.credits.4000"]} Credits`,
+        subtitle: `${Math.floor(PACK_CREDITS["app.aiwidgetmaker.credits.4000"] / COST.build)} new builds or ${PACK_CREDITS["app.aiwidgetmaker.credits.4000"]} edits`,
+        badge: null,
+      },
+    ],
+  };
 }
 
 export function resolveMcpDefaultFormat(env: Env): 1 | 2 {

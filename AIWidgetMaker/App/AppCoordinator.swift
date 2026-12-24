@@ -13,6 +13,16 @@ public final class AppCoordinator {
     public var aiOfflineOnly: Bool = false { didSet { Self.defaults.set(aiOfflineOnly, forKey: "aiConsentOfflineOnly") } }
     public var onboarded: Bool = false { didSet { Self.defaults.set(onboarded, forKey: "hasCompletedOnboarding") } }
     public var dailyCallCap: Int = 20 { didSet { Self.defaults.set(dailyCallCap, forKey: "dailyAICallCap") } }
+    public var remoteConfig: RemoteAppConfig = .default
+    public var dismissedBannerId: String? {
+        didSet {
+            if let id = dismissedBannerId {
+                Self.defaults.set(id, forKey: "remoteConfig.dismissedBannerId")
+            } else {
+                Self.defaults.removeObject(forKey: "remoteConfig.dismissedBannerId")
+            }
+        }
+    }
 
     public var activeView: AppTab = .studio
     public var studioPath: [Route] = []
@@ -135,6 +145,7 @@ public final class AppCoordinator {
         aiConsentAccepted = d.bool(forKey: "aiConsentAccepted")
         aiOfflineOnly = d.bool(forKey: "aiConsentOfflineOnly")
         onboarded = d.bool(forKey: "hasCompletedOnboarding")
+        dismissedBannerId = d.string(forKey: "remoteConfig.dismissedBannerId")
         pendingImportId = d.string(forKey: "mcp.pendingImportId")
         dailyCallCap = DailyCallTracker.cap()
         dailyCallsUsed = DailyCallTracker.used()

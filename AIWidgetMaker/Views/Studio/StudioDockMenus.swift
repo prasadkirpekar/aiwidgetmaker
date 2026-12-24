@@ -117,17 +117,19 @@ struct StudioModelMenu: View {
                     }
                 }
             }
-            Section("Widget AI") {
-                Button {
-                    coordinator.mode = .credits
-                } label: {
-                    let creditsLabel = coordinator.isSignedInWithApple
-                        ? "Widget AI (\(coordinator.credits) credits left)"
-                        : "Widget AI"
-                    if coordinator.mode == .credits {
-                        Label(creditsLabel, systemImage: "checkmark")
-                    } else {
-                        Text(creditsLabel)
+            if coordinator.remoteConfig.hostedAIEnabled {
+                Section("Widget AI") {
+                    Button {
+                        coordinator.mode = .credits
+                    } label: {
+                        let creditsLabel = coordinator.isSignedInWithApple
+                            ? "Widget AI (\(coordinator.credits) credits left)"
+                            : "Widget AI"
+                        if coordinator.mode == .credits {
+                            Label(creditsLabel, systemImage: "checkmark")
+                        } else {
+                            Text(creditsLabel)
+                        }
                     }
                 }
             }

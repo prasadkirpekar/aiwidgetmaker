@@ -76,7 +76,7 @@ struct SettingsRootView: View {
 
     @ViewBuilder
     private var accountHeroCard: some View {
-        if coordinator.mode == .byok {
+        if coordinator.mode == .byok || !coordinator.remoteConfig.hostedAIEnabled {
             HStack(spacing: 12) {
                 Image(systemName: "key.fill")
                     .font(.system(size: 17, weight: .semibold))
@@ -156,15 +156,17 @@ struct SettingsRootView: View {
                             .lineLimit(1)
                     }
                     Spacer(minLength: 8)
-                    Button("Buy Credits") {
-                        coordinator.activeSheet = .paywall
+                    if coordinator.remoteConfig.hostedAISalesEnabled {
+                        Button("Buy Credits") {
+                            coordinator.activeSheet = .paywall
+                        }
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 16)
+                        .frame(minHeight: 38)
+                        .background(Capsule().fill(Color(hex: 0x2563EB)))
+                        .buttonStyle(.plain)
                     }
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 16)
-                    .frame(minHeight: 38)
-                    .background(Capsule().fill(Color(hex: 0x2563EB)))
-                    .buttonStyle(.plain)
                 }
                 .padding(16)
 

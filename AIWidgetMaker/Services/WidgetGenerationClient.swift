@@ -17,8 +17,116 @@ public struct PublicAIConfigResponse: Codable, Sendable {
         public var defaultModel: String
         public var models: [ModelEntry]
     }
+    public struct FeaturesEntry: Codable, Sendable {
+        public var hostedAIEnabled: Bool?
+        public var hostedAISalesEnabled: Bool?
+        public var byokEnabled: Bool?
+        public var mcpEnabled: Bool?
+        public var customSourcesEnabled: Bool?
+        public var sourceInferAIEnabled: Bool?
+        public var defaultEngine: String?
+    }
+    public struct CostsEntry: Codable, Sendable {
+        public var build: Int?
+        public var edit: Int?
+    }
+    public struct PackEntry: Codable, Sendable {
+        public var id: String
+        public var productId: String
+        public var credits: Int
+        public var title: String
+        public var subtitle: String
+        public var badge: String?
+    }
+    public struct BannerEntry: Codable, Sendable, Equatable {
+        public var id: String
+        public var title: String
+        public var message: String
+        public var tone: String?
+        public var ctaLabel: String?
+        public var ctaAction: String?
+    }
+    public struct StatusEntry: Codable, Sendable {
+        public var minAppVersion: String?
+        public var recommendedAppVersion: String?
+    }
+    public struct LinksEntry: Codable, Sendable {
+        public var chatgptPluginUrl: String?
+        public var claudePluginUrl: String?
+        public var geminiPluginUrl: String?
+        public var supportUrl: String?
+    }
+
     public var format: Int
     public var providers: [ProviderEntry]
+    public var costs: CostsEntry?
+    public var starterCredits: Int?
+    public var features: FeaturesEntry?
+    public var packs: [PackEntry]?
+    public var banner: BannerEntry?
+    public var status: StatusEntry?
+    public var links: LinksEntry?
+}
+
+public struct RemoteAppConfig: Sendable {
+    public var hostedAIEnabled: Bool = true
+    public var hostedAISalesEnabled: Bool = true
+    public var byokEnabled: Bool = true
+    public var mcpEnabled: Bool = true
+    public var customSourcesEnabled: Bool = true
+    public var defaultEngine: String = "hosted"
+    public var buildCost: Int = CreditCost.newBuild
+    public var editCost: Int = CreditCost.edit
+    public var starterCredits: Int = CreditCost.starterGrant
+    public var packs: [StoreKitCreditsManager.Pack] = StoreKitCreditsManager.fallbackPacks
+    public var banner: PublicAIConfigResponse.BannerEntry?
+    public var minAppVersion: String?
+    public var recommendedAppVersion: String?
+    public var chatgptPluginUrl: String = MCPImportService.chatgptConnectURL
+    public var claudePluginUrl: String = MCPImportService.claudeConnectURL
+    public var geminiPluginUrl: String = MCPImportService.geminiConnectURL
+    public var supportUrl: String = "https://aiwidgetmaker.app/support"
+
+    public static let `default` = RemoteAppConfig()
+
+    public init() {}
+
+    public init(from cfg: PublicAIConfigResponse) {
+        let f = cfg.features
+        let hosted = f?.hostedAIEnabled ?? true
+        hostedAIEnabled = hosted
+        hostedAISalesEnabled = hosted && (f?.hostedAISalesEnabled ?? true)
+        byokEnabled = f?.byokEnabled ?? true
+        mcpEnabled = f?.mcpEnabled ?? true
+        customSourcesEnabled = f?.customSourcesEnabled ?? true
+        defaultEngine = f?.defaultEngine ?? (hosted ? "hosted" : "byok")
+        buildCost = max(1, cfg.costs?.build ?? CreditCost.newBuild)
+        editCost = max(1, cfg.costs?.edit ?? CreditCost.edit)
+        starterCredits = max(0, cfg.starterCredits ?? CreditCost.starterGrant)
+
+        if let remotePacks = cfg.packs, !remotePacks.isEmpty {
+            let fallbackPrices = Dictionary(uniqueKeysWithValues: StoreKitCreditsManager.fallbackPacks.map { ($0.productID, $0.priceLabel) })
+            packs = remotePacks.map { p in
+                StoreKitCreditsManager.Pack(
+                    id: p.id,
+                    productID: p.productId,
+                    credits: p.credits,
+                    title: p.title,
+                    subtitle: p.subtitle,
+                    priceLabel: fallbackPrices[p.productId] ?? "",
+                    badge: p.badge
+                )
+            }
+        }
+
+        banner = cfg.banner
+        minAppVersion = cfg.status?.minAppVersion
+        recommendedAppVersion = cfg.status?.recommendedAppVersion
+        if let u = cfg.links?.chatgptPluginUrl, !u.isEmpty { chatgptPluginUrl = u }
+        if let u = cfg.links?.claudePluginUrl, !u.isEmpty { claudePluginUrl = u }
+        if let u = cfg.links?.geminiPluginUrl, !u.isEmpty { geminiPluginUrl = u }
+        if let u = cfg.links?.supportUrl, !u.isEmpty { supportUrl = u }
+    }
 }
 
 public struct GeneratedWidgetResult: Sendable {
@@ -342,6 +450,10 @@ public struct WidgetGenerationClient: Sendable {
         }
         struct ErrResp: Decodable { var error: String?; var detail: String?; var message: String? }
         if let err = try? JSONDecoder().decode(ErrResp.self, from: data) {
+            if err.error == "hosted_ai_disabled" {
+                let msg = err.detail ?? "Hosted Widget AI is temporarily paused. Connect your own API key (BYOK) or use ChatGPT, Claude, or Gemini MCP."
+                throw AIServiceError.generationFailed(msg)
+            }
             let detail = [err.message, err.detail, err.error].compactMap { $0 }.first
             throw AIServiceError.httpStatus(status, detail: detail)
         }

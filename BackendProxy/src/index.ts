@@ -23,6 +23,7 @@ import {
   SCHEMA_VERSION,
   STARTER_CREDITS,
   resolveAIConfig,
+  resolveRemoteConfig,
   type Env,
   type ExecutionContext,
 } from "./types";
@@ -455,6 +456,15 @@ export default {
           return json({ error: "userPrompt required" }, 400);
         }
         if (!env.AI) return json({ error: "workers_ai_not_bound" }, 501);
+        if (!resolveRemoteConfig(env).features.hostedAIEnabled) {
+          return json(
+            {
+              error: "hosted_ai_disabled",
+              detail: "Hosted Widget AI is temporarily paused. Update the app to use your own API key (BYOK) or MCP.",
+            },
+            503
+          );
+        }
 
         const balance = account.balance;
         if (cost > 0 && balance < cost) {

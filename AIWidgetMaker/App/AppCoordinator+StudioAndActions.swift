@@ -49,6 +49,19 @@ extension AppCoordinator {
             return
         }
 
+        if mode == .credits && !remoteConfig.hostedAIEnabled {
+            mode = .byok
+            appendStudioMessage(ChatMsg(role: "user", text: text))
+            studioPrompt = ""
+            appendStudioMessage(ChatMsg(
+                role: "assistant",
+                text: "Hosted Widget AI is temporarily paused. Connect your own API key in Settings → AI Provider, or build widgets for free with ChatGPT, Claude, or Gemini MCP.",
+                kind: "offline",
+                widgetId: draftWidgetId
+            ))
+            return
+        }
+
         if mode == .byok && !hasConnectedBYOK() {
             toast = "Add an API key in Settings first"
             path.append(.byokProvider(providerId: "openai"))
@@ -57,11 +70,11 @@ extension AppCoordinator {
 
         let currentWidget = draftWidgetId.flatMap { wid in widgets.first(where: { $0.id == wid }) }
         let isEditingDraft = currentWidget != nil && currentWidget?.isLegacyFormat1 == false
-        let requiredCredits = CreditCost.cost(tier: .builder, mode: .credits, isEdit: isEditingDraft)
+        let requiredCredits = isEditingDraft ? remoteConfig.editCost : remoteConfig.buildCost
         if mode == .credits && credits < requiredCredits {
             let costNote = isEditingDraft
-                ? "editing uses \(CreditCost.edit) credit"
-                : "building a new widget uses \(CreditCost.newBuild) credits (edits use \(CreditCost.edit) credit)"
+                ? "editing uses \(remoteConfig.editCost) \(remoteConfig.editCost == 1 ? "credit" : "credits")"
+                : "building a new widget uses \(remoteConfig.buildCost) credits (edits use \(remoteConfig.editCost) \(remoteConfig.editCost == 1 ? "credit" : "credits"))"
             appendStudioMessage(ChatMsg(
                 role: "assistant",
                 text: "You have \(credits) Widget AI \(credits == 1 ? "credit" : "credits") remaining — \(costNote). Buy a credit pack or connect your own API key to continue.",

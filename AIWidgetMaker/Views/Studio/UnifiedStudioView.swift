@@ -6,6 +6,7 @@ struct UnifiedStudioView: View {
     @Environment(AppCoordinator.self) private var coordinator
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.openURL) private var openURL
     @FocusState private var focused: Bool
 
     private var draft: StudioWidget? { coordinator.draftWidgetId.flatMap { id in coordinator.widgets.first(where: { $0.id == id }) } }
@@ -19,6 +20,7 @@ struct UnifiedStudioView: View {
         @Bindable var c = coordinator
         VStack(spacing: 0) {
             header
+            remoteConfigBanner
             if let w = draft {
                 pinnedPreviewStage(w)
             }
@@ -77,6 +79,101 @@ struct UnifiedStudioView: View {
         }
         .background(Color(uiColor: .systemGroupedBackground).ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
+    }
+
+    @ViewBuilder
+    private var remoteConfigBanner: some View {
+        if let banner = coordinator.remoteConfig.banner,
+           banner.id != coordinator.dismissedBannerId {
+            let isWarning = banner.tone == "warning"
+            let tint = isWarning ? Color(hex: 0xD97706) : Color(hex: 0x2563EB)
+            HStack(alignment: .top, spacing: 10) {
+                Image(systemName: isWarning ? "exclamationmark.triangle.fill" : "info.circle.fill")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(tint)
+                    .padding(.top, 2)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(banner.title)
+                        .font(.system(size: 13.5, weight: .semibold))
+                        .foregroundStyle(Color.primary)
+                    Text(banner.message)
+                        .font(.system(size: 12.5))
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if let label = banner.ctaLabel, !label.isEmpty {
+                        Button(label) {
+                            handleBannerAction(banner.ctaAction)
+                        }
+                        .font(.system(size: 12.5, weight: .semibold))
+                        .foregroundStyle(tint)
+                        .padding(.top, 2)
+                        .buttonStyle(.plain)
+                    }
+                }
+                Spacer(minLength: 4)
+                Button {
+                    coordinator.dismissedBannerId = banner.id
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 24, height: 24)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Dismiss notice")
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
+            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(tint.opacity(0.10)))
+            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(tint.opacity(0.22), lineWidth: 0.5))
+            .padding(.horizontal, 20)
+            .padding(.top, 6)
+            .readableContentWidth(700)
+        } else if !coordinator.remoteConfig.hostedAIEnabled && !coordinator.hasConnectedBYOK() {
+            HStack(alignment: .top, spacing: 10) {
+                Image(systemName: "sparkles")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(Color(hex: 0x2563EB))
+                    .padding(.top, 2)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Use your own API key or MCP")
+                        .font(.system(size: 13.5, weight: .semibold))
+                    Text("Hosted Widget AI is temporarily paused. Connect an API key or build with ChatGPT, Claude, or Gemini.")
+                        .font(.system(size: 12.5))
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Button("Open AI Provider Settings") {
+                        coordinator.activeView = .settings
+                        coordinator.settingsPath = [.aiProvider]
+                    }
+                    .font(.system(size: 12.5, weight: .semibold))
+                    .foregroundStyle(Color(hex: 0x2563EB))
+                    .padding(.top, 2)
+                    .buttonStyle(.plain)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
+            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color(hex: 0x2563EB).opacity(0.10)))
+            .padding(.horizontal, 20)
+            .padding(.top, 6)
+            .readableContentWidth(700)
+        }
+    }
+
+    private func handleBannerAction(_ action: String?) {
+        switch action {
+        case "byok", "mcp":
+            coordinator.activeView = .settings
+            coordinator.settingsPath = [.aiProvider]
+        case "support":
+            if let url = URL(string: coordinator.remoteConfig.supportUrl) { openURL(url) }
+        case "update":
+            if let url = URL(string: "https://apps.apple.com/app/id6847517404") { openURL(url) }
+        default:
+            break
+        }
     }
 
     private func pinnedPreviewStage(_ w: StudioWidget) -> some View {

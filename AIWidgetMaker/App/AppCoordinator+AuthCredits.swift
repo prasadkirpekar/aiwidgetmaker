@@ -44,6 +44,12 @@ extension AppCoordinator {
     }
 
     func applyServerAIConfig(_ cfg: PublicAIConfigResponse) {
+        remoteConfig = RemoteAppConfig(from: cfg)
+        if !remoteConfig.hostedAIEnabled && mode == .credits {
+            mode = .byok
+        } else if remoteConfig.defaultEngine == "byok" && Self.defaults.string(forKey: "aiMode") == nil {
+            mode = .byok
+        }
         for entry in cfg.providers {
             guard let i = providers.firstIndex(where: { $0.providerId == entry.id }) else { continue }
             let options = entry.models.map {

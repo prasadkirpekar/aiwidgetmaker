@@ -334,6 +334,24 @@ export async function handleGenerateRoute(
 
   const engine = (body.engine ?? { kind: "hosted" }) as Record<string, unknown>;
   const engineKind = engine.kind === "byok" ? "byok" : "hosted";
+  const { resolveRemoteConfig } = await import("../types");
+  const { features } = resolveRemoteConfig(env);
+
+  if (engineKind === "byok" && !features.byokEnabled) {
+    return jsonResp(
+      { error: "byok_disabled", detail: "Own API Key mode is temporarily unavailable." },
+      503
+    );
+  }
+  if (engineKind === "hosted" && !features.hostedAIEnabled) {
+    return jsonResp(
+      {
+        error: "hosted_ai_disabled",
+        detail: "Hosted Widget AI is temporarily paused. Connect your own API key (BYOK) or use ChatGPT, Claude, or Gemini MCP instead.",
+      },
+      503
+    );
+  }
 
   if (engineKind === "byok") {
     const provider = String(engine.provider || "").trim().toLowerCase() as ProviderID;

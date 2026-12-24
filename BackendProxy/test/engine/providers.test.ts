@@ -251,4 +251,44 @@ describe("BYOK provider relay security & formatting", () => {
     expect(res.model).toBe("openai/gpt-5.4");
     expect(calls[0].input.response_format).toEqual({ type: "json_object" });
   });
+
+  it("buildPublicAIConfig exposes remote config flags, packs, links, banner, and enforces HOSTED_AI_ENABLED=false", () => {
+    const def = buildPublicAIConfig({} as Env, "ios");
+    expect(def.features).toEqual({
+      hostedAIEnabled: true,
+      hostedAISalesEnabled: true,
+      byokEnabled: true,
+      mcpEnabled: true,
+      customSourcesEnabled: true,
+      sourceInferAIEnabled: true,
+      defaultEngine: "hosted",
+    });
+    expect(def.packs.length).toBe(3);
+    expect(def.banner).toBeNull();
+    expect(def.links.chatgptPluginUrl).toContain("connect/chatgpt");
+    expect(def.links.claudePluginUrl).toContain("connect/claude");
+    expect(def.links.geminiPluginUrl).toContain("connect/gemini");
+    expect(def.links.supportUrl).toBe("https://aiwidgetmaker.app/support");
+
+    const disabledEnv = {
+      HOSTED_AI_ENABLED: "false",
+      REMOTE_BANNER_JSON: JSON.stringify({
+        id: "pause-2026-12",
+        title: "Widget AI paused",
+        message: "Use your own API key or MCP.",
+        tone: "warning",
+        ctaLabel: "Connect Key",
+        ctaAction: "byok",
+      }),
+      MIN_APP_VERSION: "2.0",
+    } as unknown as Env;
+    const paused = buildPublicAIConfig(disabledEnv, "ios");
+    expect(paused.features.hostedAIEnabled).toBe(false);
+    expect(paused.features.hostedAISalesEnabled).toBe(false);
+    expect(paused.features.defaultEngine).toBe("byok");
+    expect(paused.status.minAppVersion).toBe("2.0");
+    expect(paused.banner?.id).toBe("pause-2026-12");
+    expect(paused.banner?.tone).toBe("warning");
+    expect(paused.banner?.ctaAction).toBe("byok");
+  });
 });

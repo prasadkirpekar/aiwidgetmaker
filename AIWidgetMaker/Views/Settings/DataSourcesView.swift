@@ -17,7 +17,7 @@ struct DataSourcesView: View {
             VStack(alignment: .leading, spacing: 18) {
                 builtInSection
 
-                if FeatureFlags.remoteDataSourcesAndMCP {
+                if FeatureFlags.remoteDataSourcesAndMCP && coordinator.remoteConfig.customSourcesEnabled {
                     if !coordinator.remoteEndpoints.isEmpty {
                         connectedSourcesSection
                     }
@@ -37,7 +37,7 @@ struct DataSourcesView: View {
         .navigationTitle("Data Sources")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            if FeatureFlags.remoteDataSourcesAndMCP {
+            if FeatureFlags.remoteDataSourcesAndMCP && coordinator.remoteConfig.customSourcesEnabled {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu("Add") {
                         Button("REST API", systemImage: "curlybraces") {

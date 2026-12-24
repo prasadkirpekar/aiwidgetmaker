@@ -1,6 +1,6 @@
 import fontsRegistry from "../../../shared/fonts.json";
 import { BUILTIN_SOURCE_MANIFESTS } from "../sources/manifests";
-import { COST, STARTER_CREDITS, type Env } from "../types";
+import { COST, STARTER_CREDITS, resolveRemoteConfig, type Env } from "../types";
 import { ICONS_REGISTRY } from "./schema";
 import type { ProviderID, ProviderRelayRequest } from "./providers";
 
@@ -101,16 +101,22 @@ const PROVIDERS: ProviderConfigEntry[] = [
   },
 ];
 
-export function buildPublicAIConfig(_env: Env, platform?: "ios" | "android") {
+export function buildPublicAIConfig(env: Env, platform?: "ios" | "android") {
   const sources = platform
     ? BUILTIN_SOURCE_MANIFESTS.filter((m) => m.platforms.includes(platform))
     : BUILTIN_SOURCE_MANIFESTS;
+  const remote = resolveRemoteConfig(env);
 
   return {
     format: 2,
     schemaVersion: "v2",
     costs: { build: COST.build, edit: COST.edit },
     starterCredits: STARTER_CREDITS,
+    features: remote.features,
+    packs: remote.packs,
+    banner: remote.banner,
+    status: remote.status,
+    links: remote.links,
     limits: {
       maxStateKeys: 24,
       maxDerivedKeys: 12,

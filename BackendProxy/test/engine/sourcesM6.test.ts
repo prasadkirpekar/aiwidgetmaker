@@ -415,4 +415,28 @@ describe("M6 custom source confirmWrite & eval cases schema", () => {
     expect(res.suggestedName).toBe("Bing Wallpaper");
     expect(res.fields.some((f) => f.name === "imageUrl")).toBe(true);
   });
+
+  it("inferSourceSchema skips AI when SOURCE_INFER_AI_ENABLED is false", async () => {
+    let aiCalled = false;
+    const { env } = makeMockEnv();
+    env.SOURCE_INFER_AI_ENABLED = "false";
+    env.AI = {
+      async run() {
+        aiCalled = true;
+        return {};
+      },
+    };
+    const res = await inferSourceSchema(
+      {
+        kind: "rest",
+        name: "Test",
+        sample: JSON.stringify({ temp: 22 }),
+        useAI: true,
+      },
+      env
+    );
+    expect(aiCalled).toBe(false);
+    expect(res.ok).toBe(true);
+    expect(res.fields.length).toBeGreaterThan(0);
+  });
 });

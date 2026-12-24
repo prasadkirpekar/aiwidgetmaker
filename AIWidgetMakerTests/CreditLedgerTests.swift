@@ -38,4 +38,82 @@ final class CreditLedgerTests: XCTestCase {
             "app.aiwidgetmaker.credits.300", "app.aiwidgetmaker.credits.1200", "app.aiwidgetmaker.credits.4000",
         ])
     }
+
+    func testRemoteConfigDecodingAndLegacyFallback() throws {
+        let fullJSON = """
+        {
+          "format": 2,
+          "costs": { "build": 4, "edit": 2 },
+          "starterCredits": 6,
+          "features": {
+            "hostedAIEnabled": false,
+            "hostedAISalesEnabled": true,
+            "byokEnabled": true,
+            "mcpEnabled": true,
+            "customSourcesEnabled": false,
+            "defaultEngine": "byok"
+          },
+          "packs": [
+            { "id": "pack-300", "productId": "app.aiwidgetmaker.credits.300", "credits": 30, "title": "Starter", "subtitle": "7 builds", "badge": null }
+          ],
+          "banner": {
+            "id": "pause-1",
+            "title": "Widget AI paused",
+            "message": "Use BYOK or MCP.",
+            "tone": "warning",
+            "ctaLabel": "Open Settings",
+            "ctaAction": "byok"
+          },
+          "links": {
+            "chatgptPluginUrl": "https://chatgpt.example/plugin"
+          },
+          "providers": []
+        }
+        """.data(using: .utf8)!
+        let decoded = try JSONDecoder().decode(PublicAIConfigResponse.self, from: fullJSON)
+        let rc = RemoteAppConfig(from: decoded)
+        XCTAssertFalse(rc.hostedAIEnabled)
+        XCTAssertFalse(rc.hostedAISalesEnabled)
+        XCTAssertTrue(rc.byokEnabled)
+        XCTAssertFalse(rc.customSourcesEnabled)
+        XCTAssertEqual(rc.buildCost, 4)
+        XCTAssertEqual(rc.editCost, 2)
+        XCTAssertEqual(rc.starterCredits, 6)
+        XCTAssertEqual(rc.packs.count, 1)
+        XCTAssertEqual(rc.packs[0].credits, 30)
+        XCTAssertEqual(rc.banner?.id, "pause-1")
+        XCTAssertEqual(rc.chatgptPluginUrl, "https://chatgpt.example/plugin")
+
+        let legacyJSON = """
+        { "format": 2, "providers": [] }
+        """.data(using: .utf8)!
+        let legacyDecoded = try JSONDecoder().decode(PublicAIConfigResponse.self, from: legacyJSON)
+        let legacyRC = RemoteAppConfig(from: legacyDecoded)
+        XCTAssertTrue(legacyRC.hostedAIEnabled)
+        XCTAssertTrue(legacyRC.hostedAISalesEnabled)
+        XCTAssertEqual(legacyRC.buildCost, CreditCost.newBuild)
+        XCTAssertEqual(legacyRC.packs.count, 3)
+    }
+
+    @MainActor
+    func testCoordinatorSwitchesToBYOKWhenHostedDisabled() {
+        let coord = AppCoordinator()
+        coord.mode = .credits
+        let cfg = PublicAIConfigResponse(
+            format: 2,
+            providers: [],
+            features: .init(
+                hostedAIEnabled: false,
+                hostedAISalesEnabled: false,
+                byokEnabled: true,
+                mcpEnabled: true,
+                customSourcesEnabled: true,
+                defaultEngine: "byok"
+            )
+        )
+        coord.applyServerAIConfig(cfg)
+        XCTAssertFalse(coord.remoteConfig.hostedAIEnabled)
+        XCTAssertFalse(coord.remoteConfig.hostedAISalesEnabled)
+        XCTAssertEqual(coord.mode, .byok)
+    }
 }

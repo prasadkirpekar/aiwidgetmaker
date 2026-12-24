@@ -19,8 +19,12 @@ struct AIProviderSettingsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 engineSection
-                externalAISection
-                apiKeysSection
+                if coordinator.remoteConfig.mcpEnabled {
+                    externalAISection
+                }
+                if coordinator.remoteConfig.byokEnabled {
+                    apiKeysSection
+                }
             }
             .padding(.horizontal, 20)
             .padding(.top, 12)
@@ -39,19 +43,19 @@ struct AIProviderSettingsView: View {
                 externalAIRow(
                     title: "Add to ChatGPT",
                     subtitle: "Build widgets right inside ChatGPT",
-                    urlString: MCPImportService.chatgptConnectURL
+                    urlString: coordinator.remoteConfig.chatgptPluginUrl
                 )
                 Divider().padding(.leading, 16)
                 externalAIRow(
                     title: "Add to Claude",
                     subtitle: "Build widgets right inside Claude",
-                    urlString: MCPImportService.claudeConnectURL
+                    urlString: coordinator.remoteConfig.claudePluginUrl
                 )
                 Divider().padding(.leading, 16)
                 externalAIRow(
                     title: "Add to Gemini",
                     subtitle: "Build widgets right inside Google Gemini",
-                    urlString: MCPImportService.geminiConnectURL
+                    urlString: coordinator.remoteConfig.geminiPluginUrl
                 )
             }
             .settingsCard(stroke: cardStrokeColor)
@@ -93,22 +97,28 @@ struct AIProviderSettingsView: View {
         VStack(alignment: .leading, spacing: 8) {
             SectionLabel(text: "Engine")
             VStack(spacing: 0) {
-                engineRow(
-                    title: "Widget AI (Recommended)",
-                    subtitle: "Built-in AI using credits — no setup needed",
-                    isSelected: coordinator.mode == .credits
-                ) {
-                    coordinator.mode = .credits
+                if coordinator.remoteConfig.hostedAIEnabled {
+                    engineRow(
+                        title: "Widget AI (Recommended)",
+                        subtitle: "Built-in AI using credits — no setup needed",
+                        isSelected: coordinator.mode == .credits
+                    ) {
+                        coordinator.mode = .credits
+                    }
+                    if coordinator.remoteConfig.byokEnabled {
+                        Divider().padding(.leading, 16)
+                    }
                 }
-                Divider().padding(.leading, 16)
-                engineRow(
-                    title: "Own API Key",
-                    subtitle: FeatureFlags.customLocalLLM
-                        ? "Connect OpenAI, Anthropic, Gemini, or Ollama"
-                        : "Connect OpenAI, Anthropic, or Google Gemini",
-                    isSelected: coordinator.mode == .byok
-                ) {
-                    coordinator.mode = .byok
+                if coordinator.remoteConfig.byokEnabled {
+                    engineRow(
+                        title: "Own API Key",
+                        subtitle: FeatureFlags.customLocalLLM
+                            ? "Connect OpenAI, Anthropic, Gemini, or Ollama"
+                            : "Connect OpenAI, Anthropic, or Google Gemini",
+                        isSelected: coordinator.mode == .byok
+                    ) {
+                        coordinator.mode = .byok
+                    }
                 }
             }
             .settingsCard(stroke: cardStrokeColor)

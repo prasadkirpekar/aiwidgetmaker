@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { runHostedV2Model } from "../engine/providers";
 import { KEY_PATTERN, type StateType } from "../engine/schema";
-import { resolveAIConfig, type Env } from "../types";
+import { resolveAIConfig, resolveRemoteConfig, type Env } from "../types";
 
 export const MAX_INFER_SAMPLE_BYTES = 8_192;
 export const MAX_INFER_PER_HOUR = 30;
@@ -349,7 +349,12 @@ export async function inferSourceSchema(
   let suggestedName = input.name?.trim() || undefined;
   let fields = deterministic.fields;
 
-  const canUseAI = input.useAI !== false && fields.length > 0 && input.kind !== "rss" && (Boolean(options?.runAI) || Boolean(env.AI));
+  const canUseAI =
+    input.useAI !== false &&
+    resolveRemoteConfig(env).features.sourceInferAIEnabled &&
+    fields.length > 0 &&
+    input.kind !== "rss" &&
+    (Boolean(options?.runAI) || Boolean(env.AI));
   if (canUseAI) {
     try {
       const systemPrompt =
