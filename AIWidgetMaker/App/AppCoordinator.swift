@@ -79,6 +79,11 @@ public final class AppCoordinator {
 
     public var providers: [AIProviderConfig] = SeedProviders.defaults()
     public var nativeSources: [NativeSource] = []
+    public var weatherDefaultPlace: String = "" {
+        didSet {
+            Self.defaults.set(weatherDefaultPlace.trimmingCharacters(in: .whitespacesAndNewlines), forKey: "weatherDefaultPlace")
+        }
+    }
     public var remoteEndpoints: [RemoteEndpoint] = []
     public var ledger: [LedgerEntry] = []
     public var toast: String?
@@ -137,6 +142,7 @@ public final class AppCoordinator {
         isSignedInWithApple = HostedCreditsAIClient.isSignedIn
         credits = isSignedInWithApple ? d.integer(forKey: "credits.balance") : 0
         starterGrantedPendingLedger = false
+        weatherDefaultPlace = d.string(forKey: "weatherDefaultPlace") ?? "Tokyo"
         var builtSources: [NativeSource] = [
             NativeSource(id: "ns-cal", name: "Apple Calendar & Reminders", tech: "Read-only", enabled: true),
         ]
@@ -146,6 +152,8 @@ public final class AppCoordinator {
         if FeatureFlags.locationWeather {
             builtSources.append(NativeSource(id: "ns-loc", name: "Location Services", tech: "Weather only · ~1 km", enabled: false))
             builtSources.append(NativeSource(id: "ns-weather", name: "Weather Forecast", tech: "Free · Hourly forecast", enabled: true))
+        } else if FeatureFlags.serverWeather {
+            builtSources.append(NativeSource(id: "ns-weather", name: "Weather Forecast", tech: "Server · Open-Meteo (city or prompt)", enabled: d.object(forKey: "nativeSource.weather.enabled") == nil ? true : d.bool(forKey: "nativeSource.weather.enabled")))
         }
         nativeSources = builtSources
         remoteEndpoints = []

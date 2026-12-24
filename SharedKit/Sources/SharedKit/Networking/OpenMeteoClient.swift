@@ -91,6 +91,51 @@ public struct OpenMeteoClient: Sendable {
         return try Self.parse(data)
     }
 
+    public func geocode(place: String) async throws -> (lat: Double, lon: Double, resolvedName: String) {
+        let trimmed = place.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            throw MCPError.transport("Place name is empty")
+        }
+        var comps = URLComponents(string: "https://geocoding-api.open-meteo.com/v1/search")
+        comps?.queryItems = [
+            URLQueryItem(name: "name", value: trimmed),
+            URLQueryItem(name: "count", value: "1"),
+            URLQueryItem(name: "language", value: "en"),
+            URLQueryItem(name: "format", value: "json"),
+        ]
+        guard let url = comps?.url else {
+            throw MCPError.transport("Invalid geocoding URL")
+        }
+        var req = URLRequest(url: url, timeoutInterval: 8)
+        req.setValue("application/json", forHTTPHeaderField: "Accept")
+        let (data, response) = try await session.data(for: req)
+        if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
+            throw MCPError.httpStatus(http.statusCode)
+        }
+        struct GeoResp: Decodable {
+            struct Item: Decodable {
+                var name: String?
+                var country: String?
+                var latitude: Double?
+                var longitude: Double?
+            }
+            var results: [Item]?
+        }
+        let decoded = try JSONDecoder().decode(GeoResp.self, from: data)
+        guard let first = decoded.results?.first,
+              let lat = first.latitude,
+              let lon = first.longitude else {
+            throw MCPError.transport("Location '\(trimmed)' not found")
+        }
+        let resolved = [first.name, first.country].compactMap { $0 }.joined(separator: ", ")
+        return (Self.rounded(lat), Self.rounded(lon), resolved.isEmpty ? trimmed : resolved)
+    }
+
+    public func fetch(place: String) async throws -> Forecast {
+        let geo = try await geocode(place: place)
+        return try await fetch(latitude: geo.lat, longitude: geo.lon)
+    }
+
     public static func parse(_ data: Data) throws -> Forecast {
         struct Resp: Decodable {
             struct Current: Decodable { var temperature_2m: Double?; var wind_speed_10m: Double?; var weather_code: Int? }
@@ -158,13 +203,40 @@ public struct RESTTokenClient: Sendable {
     public var session: URLSession
     public init(session: URLSession = .shared) { self.session = session }
 
-    public func fetchData(urlString: String, authHeader: String, token: String?) async throws -> (status: Int, data: Data) {
-        guard let url = URL(string: urlString) else { throw MCPError.transport("Invalid URL") }
-        var req = URLRequest(url: url, timeoutInterval: 8)
+    /// Builds a read-only GET URLRequest enforcing HTTPS. Supports:
+    /// - `""` / `"Authorization: Bearer"` / `"Bearer"` -> `Authorization: Bearer <token>`
+    /// - `"Header: Scheme"` -> `<Header>: <Scheme> <token>`
+    /// - `"Header"` -> `<Header>: <token>`
+    /// - `"query:<paramName>"` (case-insensitive) -> appends `<paramName>=<token>` via URLComponents in-memory
+    public static func buildRequest(urlString: String, authHeader: String, token: String?) throws -> URLRequest {
+        let trimmedURL = urlString.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let initialURL = URL(string: trimmedURL),
+              initialURL.scheme?.lowercased() == "https",
+              initialURL.host?.isEmpty == false else {
+            throw MCPError.transport("Endpoint URL must start with https://")
+        }
+
+        var finalURL = initialURL
+        let trimmedAuth = authHeader.trimmingCharacters(in: .whitespacesAndNewlines)
+        let isQueryAuth = trimmedAuth.lowercased().hasPrefix("query:")
+
+        if isQueryAuth, let token, !token.isEmpty {
+            let paramName = String(trimmedAuth.dropFirst("query:".count)).trimmingCharacters(in: .whitespacesAndNewlines)
+            if !paramName.isEmpty, var comps = URLComponents(url: initialURL, resolvingAgainstBaseURL: false) {
+                var items = comps.queryItems ?? []
+                items.removeAll { $0.name == paramName }
+                items.append(URLQueryItem(name: paramName, value: token))
+                comps.queryItems = items
+                if let built = comps.url {
+                    finalURL = built
+                }
+            }
+        }
+
+        var req = URLRequest(url: finalURL, timeoutInterval: 8)
         req.httpMethod = "GET"
         req.setValue("application/json, application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9, */*;q=0.8", forHTTPHeaderField: "Accept")
-        if let token, !token.isEmpty {
-            let trimmedAuth = authHeader.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !isQueryAuth, let token, !token.isEmpty {
             if trimmedAuth.isEmpty || trimmedAuth.lowercased() == "authorization: bearer" || trimmedAuth.lowercased() == "bearer" {
                 req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
             } else if trimmedAuth.contains(":") {
@@ -177,6 +249,11 @@ public struct RESTTokenClient: Sendable {
                 req.setValue(token, forHTTPHeaderField: trimmedAuth)
             }
         }
+        return req
+    }
+
+    public func fetchData(urlString: String, authHeader: String, token: String?) async throws -> (status: Int, data: Data) {
+        let req = try Self.buildRequest(urlString: urlString, authHeader: authHeader, token: token)
         let (data, response) = try await session.data(for: req)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         return (status, data)

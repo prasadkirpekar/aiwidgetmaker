@@ -59,6 +59,7 @@ public final class AppGroupStore: @unchecked Sendable {
     public func stateURL(widgetId: String) -> URL { snapshotsDir.appendingPathComponent("\(widgetId)-v2-state.json") }
     public func legacySnapshotURL(widgetId: String) -> URL { snapshotsDir.appendingPathComponent("\(widgetId).json") }
     public func specURL(widgetId: String) -> URL { snapshotsDir.appendingPathComponent("\(widgetId)-spec.json") }
+    public func shortcutPayloadURL(sourceId: String) -> URL { snapshotsDir.appendingPathComponent("shortcut-\(sourceId).json") }
     public func imageURL(forKey key: String) -> URL { imagesDir.appendingPathComponent("\(key).img") }
 
     public static func mediaCacheKey(for identifier: String) -> String {
@@ -132,6 +133,21 @@ public final class AppGroupStore: @unchecked Sendable {
 
     public func loadSources() -> [SharedDataSourceConfig] {
         queue.sync { load([SharedDataSourceConfig].self, from: sourcesIndexURL) ?? [] }
+    }
+
+    public func saveShortcutPayload(sourceId: String, data: Data) {
+        let safe = WidgetDataRefresher.capabilityId(for: sourceId)
+        queue.sync { writeAtomic(data, to: shortcutPayloadURL(sourceId: safe)) }
+    }
+
+    public func loadShortcutPayload(sourceId: String) -> Data? {
+        let safe = WidgetDataRefresher.capabilityId(for: sourceId)
+        return queue.sync { try? Data(contentsOf: shortcutPayloadURL(sourceId: safe)) }
+    }
+
+    public func deleteShortcutPayload(sourceId: String) {
+        let safe = WidgetDataRefresher.capabilityId(for: sourceId)
+        queue.sync { try? FileManager.default.removeItem(at: shortcutPayloadURL(sourceId: safe)) }
     }
 
     public func saveImageData(_ data: Data, forKey key: String) {

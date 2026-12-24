@@ -27,7 +27,11 @@ export function buildCapabilitiesPromptBlock(capabilities?: Capabilities): strin
 
   const customSources = (capabilities?.custom ?? []).map((c) => {
     const fields = c.fields.map((f) => `${f.name}:${f.type}`).join(", ");
-    return `- kind="${c.id}" (custom ${c.kind}, name="${c.name}") | fields: [${fields}]`;
+    const writes =
+      (c.writes?.length ?? 0) > 0
+        ? ` | writes: ${c.writes!.map((w) => w.name).join(", ")}`
+        : "";
+    return `- kind="${c.id}" (custom ${c.kind}, name="${c.name}") | fields: [${fields}]${writes}`;
   });
 
   const lines = [
@@ -42,6 +46,7 @@ export function buildCapabilitiesPromptBlock(capabilities?: Capabilities): strin
     `Strict capability & honesty rules:`,
     `- Bind "calendar" or "reminders" ONLY when the user explicitly asks about calendar, meetings, schedule, agenda, events, or reminders AND it is listed above.`,
     `- When binding a source, declare it in spec.sources with an instance id, then bind state entries with from:{source:"<instanceId>",field:"<exactFieldName>"} using the EXACT field type listed above.`,
+    `- For custom sources with writes, invoke them ONLY via action {"type":"confirmWrite","source":"<instanceId>","write":"<exactWriteName>"}.`,
     `- NEVER invent source kinds or field names not listed above.`,
     `- NEVER add a refresh action ({"type":"refresh"}) when spec.sources is empty.`,
     `- If the user asks for live external data that is NOT available above (e.g. train/transit delays without a custom transit source, live stock prices, sports scores, flight status, or a denied/unavailable source): set spec.sources to [], design an honest interactive manual tracker (stepper, quickAddRow, toggleButton, statePicker, or checklist), and set top-level "notice" to a friendly 1-sentence note explaining live data isn't connected yet and how to log updates manually (or connect a custom REST/MCP source).`,

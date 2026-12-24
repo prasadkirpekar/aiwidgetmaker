@@ -175,6 +175,16 @@ export function checkCapabilities(
               message: `Source '${src.kind}' does not declare write tool '${action.write}'.`,
               hint: "Only invoke write tools declared in the source manifest.",
             });
+          } else {
+            const custom = customById.get(src.kind);
+            if (custom && !(custom.writes ?? []).some((w) => w.name === action.write)) {
+              errors.push({
+                path: `${path}.write`,
+                code: "unknown_field",
+                message: `Custom source '${src.kind}' does not allow write tool '${action.write}'.`,
+                hint: "Only use write tools listed in capabilities, or remove confirmWrite when read-only is enabled.",
+              });
+            }
           }
         }
         break;

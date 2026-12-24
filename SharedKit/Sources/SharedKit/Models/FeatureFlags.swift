@@ -9,7 +9,8 @@ public enum FeatureFlags {
     // v1.2 — Additional permissions, remote sources & custom local servers
     public static let healthKit = false
     public static let locationWeather = false
-    public static let remoteDataSourcesAndMCP = false
+    public static let serverWeather = true
+    public static let remoteDataSourcesAndMCP = true
     public static let customLocalLLM = false
     public static let jsonImportExport = false
 

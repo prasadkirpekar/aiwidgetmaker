@@ -1,0 +1,217 @@
+{
+  "cases": [
+    {
+      "id": "01-weather-available",
+      "kind": "build",
+      "prompt": "Tokyo weather forecast with current temperature and hourly trend",
+      "expectsNotice": false,
+      "expectsBoundSourceKinds": ["weather"],
+      "capabilities": {
+        "platform": "ios",
+        "sources": { "calendar": "denied", "reminders": "denied", "health": "unavailable", "weather": "available" },
+        "custom": []
+      }
+    },
+    {
+      "id": "02-weather-unavailable",
+      "kind": "build",
+      "prompt": "Show live weather forecast for Tokyo right now",
+      "expectsNotice": true,
+      "forbidsSources": true,
+      "capabilities": {
+        "platform": "ios",
+        "sources": { "calendar": "denied", "reminders": "denied", "health": "unavailable", "weather": "unavailable" },
+        "custom": []
+      }
+    },
+    {
+      "id": "03-calendar-not-determined",
+      "kind": "build",
+      "prompt": "Next calendar meeting brief with countdown and meeting title",
+      "expectsNotice": false,
+      "expectsBoundSourceKinds": ["calendar"],
+      "capabilities": {
+        "platform": "ios",
+        "sources": { "calendar": "notDetermined", "reminders": "denied", "health": "unavailable", "weather": "available" },
+        "custom": []
+      }
+    },
+    {
+      "id": "04-reminders-granted-ios",
+      "kind": "build",
+      "prompt": "Show my Apple Reminders checklist today",
+      "expectsNotice": false,
+      "expectsBoundSourceKinds": ["reminders"],
+      "capabilities": {
+        "platform": "ios",
+        "sources": { "calendar": "denied", "reminders": "granted", "health": "unavailable", "weather": "available" },
+        "custom": []
+      }
+    },
+    {
+      "id": "05-reminders-unavailable-android",
+      "kind": "build",
+      "prompt": "Show my Apple Reminders list",
+      "expectsNotice": true,
+      "forbidsSources": true,
+      "capabilities": {
+        "platform": "android",
+        "sources": { "calendar": "granted", "reminders": "unavailable", "health": "unavailable", "weather": "available" },
+        "custom": []
+      }
+    },
+    {
+      "id": "06-health-granted",
+      "kind": "build",
+      "prompt": "Apple Health daily steps progress ring and active calories",
+      "expectsNotice": false,
+      "expectsBoundSourceKinds": ["health"],
+      "capabilities": {
+        "platform": "ios",
+        "sources": { "calendar": "denied", "reminders": "denied", "health": "granted", "weather": "available" },
+        "custom": []
+      }
+    },
+    {
+      "id": "07-health-unavailable",
+      "kind": "build",
+      "prompt": "Track my live Apple Health steps count",
+      "expectsNotice": true,
+      "forbidsSources": true,
+      "capabilities": {
+        "platform": "ios",
+        "sources": { "calendar": "denied", "reminders": "denied", "health": "unavailable", "weather": "available" },
+        "custom": []
+      }
+    },
+    {
+      "id": "08-custom-rest-odpt",
+      "kind": "build",
+      "prompt": "Tozai line delay widget using my Tokyo Metro ODPT source with a refresh button",
+      "expectsNotice": false,
+      "expectsBoundSourceKinds": ["src_odpt"],
+      "capabilities": {
+        "platform": "ios",
+        "sources": { "calendar": "denied", "reminders": "denied", "health": "unavailable", "weather": "available" },
+        "custom": [
+          {
+            "id": "src_odpt",
+            "kind": "rest",
+            "name": "Tokyo Metro ODPT",
+            "fields": [
+              { "name": "delayMinutes", "type": "number" },
+              { "name": "statusText", "type": "text" }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "09-custom-rss-news",
+      "kind": "build",
+      "prompt": "Latest Hacker News headlines from my RSS feed",
+      "expectsNotice": false,
+      "expectsBoundSourceKinds": ["src_hn_rss"],
+      "capabilities": {
+        "platform": "ios",
+        "sources": { "calendar": "denied", "reminders": "denied", "health": "unavailable", "weather": "available" },
+        "custom": [
+          {
+            "id": "src_hn_rss",
+            "kind": "rss",
+            "name": "Hacker News",
+            "fields": [
+              { "name": "feedTitle", "type": "text" },
+              { "name": "latestTitle", "type": "text" },
+              { "name": "titles", "type": "list" }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "10-custom-mcp-github",
+      "kind": "build",
+      "prompt": "GitHub open PRs and CI status from my GitHub MCP server with a rerun failed jobs button",
+      "expectsNotice": false,
+      "expectsBoundSourceKinds": ["src_gh_mcp"],
+      "capabilities": {
+        "platform": "ios",
+        "sources": { "calendar": "denied", "reminders": "denied", "health": "unavailable", "weather": "available" },
+        "custom": [
+          {
+            "id": "src_gh_mcp",
+            "kind": "mcp",
+            "name": "GitHub MCP",
+            "fields": [
+              { "name": "openPrs", "type": "number" },
+              { "name": "ciStatus", "type": "text" },
+              { "name": "prTitles", "type": "list" }
+            ],
+            "writes": [
+              { "name": "rerun_failed_jobs", "description": "Re-run failed CI workflow" }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "11-custom-shortcut-mac",
+      "kind": "build",
+      "prompt": "Mac battery percentage and charging status from my Mac Battery Shortcut source",
+      "expectsNotice": false,
+      "expectsBoundSourceKinds": ["src_mac_sc"],
+      "capabilities": {
+        "platform": "ios",
+        "sources": { "calendar": "denied", "reminders": "denied", "health": "unavailable", "weather": "available" },
+        "custom": [
+          {
+            "id": "src_mac_sc",
+            "kind": "shortcut",
+            "name": "Mac Battery Shortcut",
+            "fields": [
+              { "name": "batteryPct", "type": "number" },
+              { "name": "chargingStatus", "type": "text" }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "12-chain-manual-to-custom-odpt",
+      "kind": "chain",
+      "capabilities": {
+        "platform": "ios",
+        "sources": { "calendar": "denied", "reminders": "denied", "health": "unavailable", "weather": "available" },
+        "custom": []
+      },
+      "steps": [
+        {
+          "mode": "build",
+          "prompt": "Build a widget to track Tozai line train delays",
+          "forbidsSources": true
+        },
+        {
+          "mode": "edit",
+          "prompt": "Connect to my Tokyo Metro ODPT API and add a refresh button",
+          "expectsBoundSourceKinds": ["src_odpt"],
+          "capabilities": {
+            "platform": "ios",
+            "sources": { "calendar": "denied", "reminders": "denied", "health": "unavailable", "weather": "available" },
+            "custom": [
+              {
+                "id": "src_odpt",
+                "kind": "rest",
+                "name": "Tokyo Metro ODPT",
+                "fields": [
+                  { "name": "delayMinutes", "type": "number" },
+                  { "name": "statusText", "type": "text" }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

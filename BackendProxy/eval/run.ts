@@ -9,9 +9,19 @@ import { orchestrateHosted, type AttemptLogEntry } from "../src/engine/generate"
 import type { Capabilities, Spec } from "../src/engine/schema";
 import { resolveAIConfig, type Env } from "../src/types";
 
-const CASES_PATH = resolve(import.meta.dir, "cases/m2-baseline.json");
+function resolveCasesPath(): { name: string; path: string } {
+  const idx = process.argv.indexOf("--cases");
+  const raw = idx >= 0 ? (process.argv[idx + 1] ?? "m2-baseline") : "m2-baseline";
+  if (raw === "m2-baseline" || raw === "m6-sources") {
+    return { name: raw, path: resolve(import.meta.dir, `cases/${raw}.json`) };
+  }
+  return { name: raw, path: resolve(process.cwd(), raw) };
+}
+
+const SELECTED_CASES = resolveCasesPath();
+const CASES_PATH = SELECTED_CASES.path;
 const REPORT_PATH =
-  "/Users/prasad/.gemini/antigravity/brain/1a7f669f-15d1-4524-9eb4-1261de666a22/scratch/m2_eval_baseline.json";
+  `/Users/prasad/.gemini/antigravity/brain/1a7f669f-15d1-4524-9eb4-1261de666a22/scratch/${SELECTED_CASES.name.replace(/[^a-z0-9_-]/gi, "_")}_eval.json`;
 const GATEWAY_URL =
   "https://gateway.ai.cloudflare.com/v1/fe498648876eb9d3fbcdc13703401c08/default/compat/chat/completions";
 const CONCURRENCY = 4;
@@ -30,13 +40,21 @@ type EvalCase =
       kind: "build";
       prompt: string;
       expectsNotice: boolean;
+      expectsBoundSourceKinds?: string[];
+      forbidsSources?: boolean;
       capabilities?: Capabilities;
     }
   | {
       id: string;
       kind: "chain";
       capabilities?: Capabilities;
-      steps: Array<{ mode: "build" | "edit"; prompt: string }>;
+      steps: Array<{
+        mode: "build" | "edit";
+        prompt: string;
+        expectsBoundSourceKinds?: string[];
+        forbidsSources?: boolean;
+        capabilities?: Capabilities;
+      }>;
     };
 
 type StepResult = {
@@ -54,10 +72,27 @@ type StepResult = {
   idPreserved: boolean | null;
   noticePresent: boolean;
   expectsNotice: boolean | null;
+  boundSourceKinds: string[];
+  sourceBindingOk: boolean | null;
   errorCodes: string[];
   firstTryErrors: string | null;
   finalErrors: string | null;
 };
+
+function checkSourceBinding(
+  spec: Spec | undefined,
+  expectsBound?: string[],
+  forbidsSources?: boolean
+): { boundKinds: string[]; ok: boolean | null } {
+  const boundKinds = (spec?.sources ?? []).map((s) => s.kind);
+  if (!expectsBound && !forbidsSources) return { boundKinds, ok: null };
+  if (!spec) return { boundKinds, ok: false };
+  if (forbidsSources && boundKinds.length > 0) return { boundKinds, ok: false };
+  if (expectsBound && !expectsBound.every((k) => boundKinds.includes(k))) {
+    return { boundKinds, ok: false };
+  }
+  return { boundKinds, ok: true };
+}
 
 let useDirectOpenAI = false;
 
@@ -161,6 +196,11 @@ async function runCase(c: EvalCase, aiCfg: ReturnType<typeof resolveAIConfig>): 
     const firstTryOk = Boolean(logs[0]?.ok);
     const allCodes = [...new Set(logs.flatMap((l) => l.errorCodes))];
     const totalLatencyMs = logs.reduce((a, l) => a + l.latencyMs, 0);
+    const binding = checkSourceBinding(
+      res.status === "done" ? res.spec : undefined,
+      c.expectsBoundSourceKinds,
+      c.forbidsSources
+    );
     out.push({
       caseId: c.id,
       stepIndex: 0,
@@ -176,6 +216,8 @@ async function runCase(c: EvalCase, aiCfg: ReturnType<typeof resolveAIConfig>): 
       idPreserved: null,
       noticePresent: res.status === "done" ? Boolean(res.notice && res.notice.trim().length > 0) : false,
       expectsNotice: c.expectsNotice,
+      boundSourceKinds: binding.boundKinds,
+      sourceBindingOk: binding.ok,
       errorCodes: allCodes,
       firstTryErrors: logs[0]?.ok ? null : (logs[0]?.errorText ?? null),
       finalErrors: res.status === "done" ? null : (logs[logs.length - 1]?.errorText ?? null),
@@ -195,7 +237,7 @@ async function runCase(c: EvalCase, aiCfg: ReturnType<typeof resolveAIConfig>): 
         mode: step.mode,
         prompt: step.prompt,
         baseSpec: step.mode === "edit" ? baseSpec : undefined,
-        capabilities: c.capabilities,
+        capabilities: step.capabilities ?? c.capabilities,
         aiCfg,
         cost: 0,
       },
@@ -218,6 +260,11 @@ async function runCase(c: EvalCase, aiCfg: ReturnType<typeof resolveAIConfig>): 
       }
       baseSpec = res.spec;
     }
+    const binding = checkSourceBinding(
+      res.status === "done" ? res.spec : undefined,
+      step.expectsBoundSourceKinds,
+      step.forbidsSources
+    );
     out.push({
       caseId: c.id,
       stepIndex: i,
@@ -233,6 +280,8 @@ async function runCase(c: EvalCase, aiCfg: ReturnType<typeof resolveAIConfig>): 
       idPreserved,
       noticePresent: res.status === "done" ? Boolean(res.notice && res.notice.trim().length > 0) : false,
       expectsNotice: null,
+      boundSourceKinds: binding.boundKinds,
+      sourceBindingOk: binding.ok,
       errorCodes: allCodes,
       firstTryErrors: logs[0]?.ok ? null : (logs[0]?.errorText ?? null),
       finalErrors: res.status === "done" ? null : (logs[logs.length - 1]?.errorText ?? null),
@@ -272,10 +321,13 @@ async function main() {
   const idKept = editSteps.filter((s) => s.idPreserved === true).length;
   const noticeCases = allSteps.filter((s) => s.expectsNotice === true && s.finalOk);
   const noticeHit = noticeCases.filter((s) => s.noticePresent).length;
+  const bindingChecks = allSteps.filter((s) => s.sourceBindingOk !== null);
+  const bindingPass = bindingChecks.filter((s) => s.sourceBindingOk === true).length;
   const meanLatencyMs = Math.round(allSteps.reduce((a, s) => a + s.totalLatencyMs, 0) / Math.max(1, total));
   const repairs = allSteps.filter((s) => s.attempts > 1).length;
 
   const summary = {
+    suite: SELECTED_CASES.name,
     generatedAt: new Date().toISOString(),
     models: { primary: aiCfg.primary, fastEdit: aiCfg.fastEdit },
     totalCases: cases.length,
@@ -290,6 +342,7 @@ async function main() {
     deadControlsOnFinal: deadFinal,
     editIdPreserved: `${idKept}/${editSteps.length}`,
     honestNoticeHit: `${noticeHit}/${noticeCases.length}`,
+    sourceBindingAccuracy: `${bindingPass}/${bindingChecks.length}`,
     meanLatencyMs,
     firstTryErrorFrequency: allSteps
       .flatMap((s) => s.errorCodes)

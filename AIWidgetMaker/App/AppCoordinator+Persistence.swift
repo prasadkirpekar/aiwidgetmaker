@@ -86,7 +86,9 @@ extension AppCoordinator {
                     toolDescriptors: [],
                     sampleResponse: cached?.sampleResponse,
                     sampleSchema: cached?.sampleSchema ?? [],
-                    sampleCapturedAt: cached?.sampleCapturedAt
+                    sampleCapturedAt: cached?.sampleCapturedAt,
+                    fields: cached?.fields ?? [],
+                    writes: cached?.writes ?? []
                 )
             }
             loadedEndpoints.append(contentsOf: mcpSources.map { r in
@@ -107,9 +109,32 @@ extension AppCoordinator {
                     toolDescriptors: cached?.tools ?? tools.map { MCPToolDescriptor(name: $0) },
                     sampleResponse: cached?.sampleResponse,
                     sampleSchema: cached?.sampleSchema ?? [],
-                    sampleCapturedAt: cached?.sampleCapturedAt
+                    sampleCapturedAt: cached?.sampleCapturedAt,
+                    fields: cached?.fields ?? [],
+                    writes: cached?.writes ?? []
                 )
             })
+            // Merge any Apple Shortcut sources pushed via PushWidgetSourceDataIntent
+            for sc in store.loadSources() where sc.kind == .shortcut {
+                loadedEndpoints.append(RemoteEndpoint(
+                    id: sc.id,
+                    name: sc.name,
+                    url: "",
+                    authHeader: "",
+                    tokenMask: "On-device Shortcut",
+                    readOnly: true,
+                    enabled: sc.enabled,
+                    tools: [],
+                    testStatus: "Updated via Shortcuts",
+                    kind: .shortcut,
+                    toolDescriptors: [],
+                    sampleResponse: sc.sampleResponse,
+                    sampleSchema: sc.sampleSchema,
+                    sampleCapturedAt: sc.sampleCapturedAt,
+                    fields: sc.fields,
+                    writes: []
+                ))
+            }
             remoteEndpoints = loadedEndpoints
             syncSourcesIndex()
             syncIndex()
@@ -158,21 +183,7 @@ extension AppCoordinator {
     }
 
     public func syncSourcesIndex() {
-        store.saveSources(remoteEndpoints.map { ep in
-            SharedDataSourceConfig(
-                id: ep.id,
-                kind: ep.kind,
-                name: ep.name,
-                url: ep.url,
-                authHeader: ep.authHeader,
-                readOnly: ep.readOnly,
-                enabled: ep.enabled,
-                tools: ep.toolDescriptors.isEmpty ? ep.tools.map { MCPToolDescriptor(name: $0) } : ep.toolDescriptors,
-                sampleResponse: ep.sampleResponse,
-                sampleSchema: ep.sampleSchema,
-                sampleCapturedAt: ep.sampleCapturedAt
-            )
-        })
+        store.saveSources(remoteEndpoints.map { $0.toSharedConfig() })
     }
 
     public func reloadWidgets() {
@@ -182,9 +193,40 @@ extension AppCoordinator {
 
     public func touchAppOpen() {
         AppGroupStore.touchLastAppOpen()
+        syncShortcutSourcesFromAppGroup()
         syncStatesFromAppGroup()
         detectHomeScreenWidgets()
         Task { await refreshAllBoundWidgets() }
+    }
+
+    public func syncShortcutSourcesFromAppGroup() {
+        let onDisk = store.loadSources().filter { $0.kind == .shortcut }
+        guard !onDisk.isEmpty else { return }
+        for sc in onDisk {
+            let ep = RemoteEndpoint(
+                id: sc.id,
+                name: sc.name,
+                url: "",
+                authHeader: "",
+                tokenMask: "On-device Shortcut",
+                readOnly: true,
+                enabled: sc.enabled,
+                tools: [],
+                testStatus: "Updated via Shortcuts",
+                kind: .shortcut,
+                toolDescriptors: [],
+                sampleResponse: sc.sampleResponse,
+                sampleSchema: sc.sampleSchema,
+                sampleCapturedAt: sc.sampleCapturedAt,
+                fields: sc.fields,
+                writes: []
+            )
+            if let idx = remoteEndpoints.firstIndex(where: { $0.id == sc.id }) {
+                remoteEndpoints[idx] = ep
+            } else {
+                remoteEndpoints.append(ep)
+            }
+        }
     }
 
     public func syncStatesFromAppGroup() {

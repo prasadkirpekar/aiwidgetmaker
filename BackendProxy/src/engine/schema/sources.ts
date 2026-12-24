@@ -71,6 +71,7 @@ export const CustomSourceCapabilitySchema = z.object({
   kind: z.enum(["rest", "rss", "mcp", "shortcut"]),
   name: z.string().min(1).max(64),
   fields: z.array(SourceManifestFieldSchema),
+  writes: z.array(SourceManifestWriteSchema).optional(),
 });
 
 export const CapabilitiesSchema = z

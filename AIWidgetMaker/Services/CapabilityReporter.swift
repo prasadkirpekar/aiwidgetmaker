@@ -2,7 +2,8 @@ import Foundation
 import SharedKit
 
 /// Reports the device's real platform capabilities & source permissions to `/v1/generate`.
-/// Never sends private data values — only availability status, custom source IDs, field names, and types.
+/// Never sends private data values, URLs, or credentials — only availability status,
+/// custom source IDs, field names/types, and allowed write tool names.
 public enum CapabilityReporter {
     public static func current(
         nativeSources: [NativeSource],
@@ -28,8 +29,11 @@ public enum CapabilityReporter {
             sources["health"] = "unavailable"
         }
 
-        if FeatureFlags.locationWeather, !excludedSourceIds.contains("ns-weather"),
-           nativeSources.first(where: { $0.id == "ns-weather" })?.enabled == true {
+        if FeatureFlags.serverWeather && !excludedSourceIds.contains("ns-weather") &&
+            (nativeSources.first(where: { $0.id == "ns-weather" })?.enabled ?? true) {
+            sources["weather"] = "available"
+        } else if FeatureFlags.locationWeather, !excludedSourceIds.contains("ns-weather"),
+                  nativeSources.first(where: { $0.id == "ns-weather" })?.enabled == true {
             sources["weather"] = LocationReader.storedRoundedCoordinate != nil ? "available" : "notDetermined"
         } else {
             sources["weather"] = "unavailable"
@@ -43,13 +47,24 @@ public enum CapabilityReporter {
                 case .restAPI: kindStr = "rest"
                 case .rss: kindStr = "rss"
                 case .remoteMCP: kindStr = "mcp"
+                case .shortcut: kindStr = "shortcut"
                 }
-                let fields = parseFields(from: ep)
+                let fields: [SourceManifestField]
+                if !ep.fields.isEmpty {
+                    fields = ep.fields
+                        .filter(\.enabled)
+                        .prefix(16)
+                        .map { SourceManifestField(name: CustomSourceFieldMapping.sanitizeKeyName($0.name), type: $0.type) }
+                } else {
+                    fields = parseFields(from: ep)
+                }
+                let allowedWrites: [SourceManifestWrite]? = (ep.readOnly || ep.writes.isEmpty) ? nil : ep.writes
                 custom.append(CustomSourceCapability(
                     id: WidgetDataRefresher.capabilityId(for: ep.id),
                     kind: kindStr,
                     name: ep.name.isEmpty ? ep.kind.rawValue : ep.name,
-                    fields: fields
+                    fields: fields,
+                    writes: allowedWrites
                 ))
             }
         }
@@ -61,10 +76,11 @@ public enum CapabilityReporter {
         var result: [SourceManifestField] = []
         var seen = Set<String>()
         for raw in ep.sampleSchema.prefix(16) {
-            // Formats: "$.bitcoin.usd (number: 94000)" or "rss.latestTitle (text)"
             let parts = raw.split(separator: "(", maxSplits: 1)
             let namePart = String(parts[0]).trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !namePart.isEmpty, seen.insert(namePart).inserted else { continue }
+            guard !namePart.isEmpty else { continue }
+            let sanitized = CustomSourceFieldMapping.sanitizeKeyName(namePart, fallbackIndex: result.count + 1)
+            guard seen.insert(sanitized).inserted else { continue }
             let typeHint = parts.count > 1 ? parts[1].lowercased() : ""
             let stateType: WidgetStateType
             if typeHint.contains("series") || typeHint.contains("numberarray") {
@@ -78,7 +94,7 @@ public enum CapabilityReporter {
             } else {
                 stateType = .text
             }
-            result.append(SourceManifestField(name: String(namePart.prefix(64)), type: stateType))
+            result.append(SourceManifestField(name: sanitized, type: stateType))
         }
         return result
     }

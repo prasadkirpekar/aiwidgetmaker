@@ -107,14 +107,7 @@ extension AppCoordinator {
         guard let idx = widgets.firstIndex(where: { $0.id == widgetId }) else { return }
         let w = widgets[idx]
         guard !w.isLegacyFormat1 else { return }
-        let sourcesSnapshot = remoteEndpoints.map { ep in
-            SharedDataSourceConfig(
-                id: ep.id, kind: ep.kind, name: ep.name, url: ep.url, authHeader: ep.authHeader,
-                readOnly: ep.readOnly, enabled: ep.enabled,
-                tools: ep.toolDescriptors.isEmpty ? ep.tools.map { MCPToolDescriptor(name: $0) } : ep.toolDescriptors,
-                sampleResponse: ep.sampleResponse, sampleSchema: ep.sampleSchema, sampleCapturedAt: ep.sampleCapturedAt
-            )
-        }
+        let sourcesSnapshot = remoteEndpoints.map { $0.toSharedConfig() }
         let refreshed = await WidgetDataRefresher().refresh(spec: w.spec, state: w.state, isWidgetExtension: false, sources: sourcesSnapshot)
         if refreshed.state != w.state {
             applyState(refreshed.state, toWidgetId: w.id)

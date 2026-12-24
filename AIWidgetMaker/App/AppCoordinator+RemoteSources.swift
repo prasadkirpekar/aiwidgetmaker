@@ -118,7 +118,9 @@ extension AppCoordinator {
             toolDescriptors: ep.toolDescriptors,
             sampleResponse: ep.sampleResponse,
             sampleSchema: ep.sampleSchema,
-            sampleCapturedAt: ep.sampleCapturedAt
+            sampleCapturedAt: ep.sampleCapturedAt,
+            fields: ep.fields,
+            writes: ep.writes
         )
         activeSheet = .addSource(kind: ep.kind)
     }
@@ -142,15 +144,19 @@ extension AppCoordinator {
         remoteEndpoints[i].sampleResponse = nil
         remoteEndpoints[i].sampleSchema = []
         remoteEndpoints[i].sampleCapturedAt = nil
+        remoteEndpoints[i].fields = []
+        remoteEndpoints[i].writes = []
         syncSourcesIndex()
         toast = "Saved data cleared"
     }
 
     public func removeRemoteEndpoint(id: String) {
+        let wasShortcut = remoteEndpoints.first(where: { $0.id == id })?.kind == .shortcut
         remoteEndpoints.removeAll { $0.id == id }
         studioExcludedSourceIds.remove(id)
         KeychainStore.delete(key: "source.secret.\(id)")
         Self.defaults.removeObject(forKey: "mcpURL_\(id)")
+        if wasShortcut { store.deleteShortcutPayload(sourceId: id) }
         syncSourcesIndex()
         guard let ctx = modelContext else { return }
         if let ds = try? ctx.fetch(FetchDescriptor<DataSourceRecord>(predicate: #Predicate { $0.id == id })).first {
@@ -183,32 +189,47 @@ extension AppCoordinator {
 
     public func testRemoteEndpoint(id: String) async {
         guard let ep = remoteEndpoints.first(where: { $0.id == id }) else { return }
+        if ep.kind == .shortcut {
+            if let data = store.loadShortcutPayload(sourceId: ep.id) {
+                let inferred = DataSourceFieldInferrer.inferLocally(kind: .shortcut, data: data, rssFeed: nil, tools: [], readOnly: true)
+                if let i = remoteEndpoints.firstIndex(where: { $0.id == id }) {
+                    remoteEndpoints[i].sampleResponse = inferred.compactSample
+                    remoteEndpoints[i].fields = inferred.fields
+                    remoteEndpoints[i].sampleSchema = inferred.fields.map { "\($0.name) (\($0.type.rawValue))" }
+                    remoteEndpoints[i].testStatus = "Updated · \(inferred.fields.count) fields"
+                    syncSourcesIndex()
+                }
+            }
+            return
+        }
         let token = KeychainStore.read(key: "source.secret.\(id)")
         do {
             switch ep.kind {
             case .remoteMCP:
                 let client = StreamableMCPClient()
                 let tools = try await client.listTools(serverURL: ep.url, token: token)
-                var sampleText: String?
-                var samplePaths: [String] = []
+                var rawSampleData: Data?
                 if let firstReadOnly = tools.first(where: { !$0.isWrite }) ?? tools.first,
                    let output = try? await client.callTool(descriptor: firstReadOnly, serverURL: ep.url, token: token, readOnly: ep.readOnly),
-                   let data = output.data(using: .utf8),
-                   let unwrapped = JSONPathExtractor.unwrapPayload(data: data),
-                   let unwrappedData = try? JSONSerialization.data(withJSONObject: unwrapped),
-                   let compacted = JSONSampleCompactor.compactAndDescribe(data: unwrappedData) {
-                    sampleText = compacted.sample
-                    samplePaths = compacted.paths
+                   let data = output.data(using: .utf8) {
+                    rawSampleData = data
                 }
+                let inferred = DataSourceFieldInferrer.inferLocally(
+                    kind: .remoteMCP,
+                    data: rawSampleData,
+                    rssFeed: nil,
+                    tools: tools,
+                    readOnly: ep.readOnly
+                )
                 if let i = remoteEndpoints.firstIndex(where: { $0.id == id }) {
                     remoteEndpoints[i].tools = tools.map(\.name)
                     remoteEndpoints[i].toolDescriptors = tools
-                    if let sampleText {
-                        remoteEndpoints[i].sampleResponse = sampleText
-                        remoteEndpoints[i].sampleSchema = samplePaths
-                        remoteEndpoints[i].sampleCapturedAt = Date()
-                    }
-                    remoteEndpoints[i].testStatus = "Connected · \(tools.count) tools"
+                    remoteEndpoints[i].sampleResponse = inferred.compactSample.isEmpty ? nil : inferred.compactSample
+                    remoteEndpoints[i].fields = inferred.fields
+                    remoteEndpoints[i].writes = inferred.writes
+                    remoteEndpoints[i].sampleSchema = inferred.fields.map { "\($0.name) (\($0.type.rawValue))" }
+                    remoteEndpoints[i].sampleCapturedAt = Date()
+                    remoteEndpoints[i].testStatus = "Connected · \(tools.count) tools · \(inferred.fields.count) fields"
                     persistRemoteEndpointState(remoteEndpoints[i])
                     syncSourcesIndex()
                 }
@@ -217,13 +238,17 @@ extension AppCoordinator {
                 if let i = remoteEndpoints.firstIndex(where: { $0.id == id }) {
                     if status == 401 || status == 403 {
                         remoteEndpoints[i].testStatus = "HTTP \(status) · Check the Keychain token and try again."
-                    } else if let compacted = JSONSampleCompactor.compactAndDescribe(data: data) {
-                        remoteEndpoints[i].sampleResponse = compacted.sample
-                        remoteEndpoints[i].sampleSchema = compacted.paths
-                        remoteEndpoints[i].sampleCapturedAt = Date()
-                        remoteEndpoints[i].testStatus = "HTTP \(status) · Sampled \(compacted.paths.count) JSON fields"
                     } else {
-                        remoteEndpoints[i].testStatus = "HTTP \(status) · Response received (\(data.count) bytes · read-only GET)"
+                        let inferred = DataSourceFieldInferrer.inferLocally(kind: .restAPI, data: data, rssFeed: nil, tools: [], readOnly: ep.readOnly)
+                        if !inferred.fields.isEmpty {
+                            remoteEndpoints[i].sampleResponse = inferred.compactSample
+                            remoteEndpoints[i].fields = inferred.fields
+                            remoteEndpoints[i].sampleSchema = inferred.fields.map { "\($0.name) (\($0.type.rawValue))" }
+                            remoteEndpoints[i].sampleCapturedAt = Date()
+                            remoteEndpoints[i].testStatus = "HTTP \(status) · Sampled \(inferred.fields.count) fields"
+                        } else {
+                            remoteEndpoints[i].testStatus = "HTTP \(status) · Response received (\(data.count) bytes · read-only GET)"
+                        }
                     }
                     persistRemoteEndpointState(remoteEndpoints[i])
                     syncSourcesIndex()
@@ -234,9 +259,10 @@ extension AppCoordinator {
                     if status == 401 || status == 403 {
                         remoteEndpoints[i].testStatus = "HTTP \(status) · Check the Keychain token and try again."
                     } else if let feed = RSSFeedParser.parse(data: data) {
-                        let summarized = RSSFeedParser.summarize(feed)
-                        remoteEndpoints[i].sampleResponse = summarized.summary
-                        remoteEndpoints[i].sampleSchema = summarized.schema
+                        let inferred = DataSourceFieldInferrer.inferLocally(kind: .rss, data: data, rssFeed: feed, tools: [], readOnly: true)
+                        remoteEndpoints[i].sampleResponse = inferred.compactSample
+                        remoteEndpoints[i].fields = inferred.fields
+                        remoteEndpoints[i].sampleSchema = inferred.fields.map { "\($0.name) (\($0.type.rawValue))" }
                         remoteEndpoints[i].sampleCapturedAt = Date()
                         remoteEndpoints[i].testStatus = "HTTP \(status) · Parsed \(feed.items.count) RSS/Atom items"
                     } else {
@@ -245,6 +271,8 @@ extension AppCoordinator {
                     persistRemoteEndpointState(remoteEndpoints[i])
                     syncSourcesIndex()
                 }
+            case .shortcut:
+                break
             }
         } catch {
             if let i = remoteEndpoints.firstIndex(where: { $0.id == id }) {
@@ -260,6 +288,11 @@ extension AppCoordinator {
         let url = f.url.trimmingCharacters(in: .whitespacesAndNewlines)
         let resolvedLabel = label.isEmpty ? f.kind.rawValue : label
         let readOnly = f.kind == .rss ? true : f.readOnly
+        let cleanedFields = CustomSourceFieldMapping.dedupe(f.fields)
+        let cleanedWrites: [SourceManifestWrite] = readOnly ? [] : f.writes
+        let schemaSummary = cleanedFields.isEmpty
+            ? f.sampleSchema
+            : cleanedFields.filter(\.enabled).map { "\($0.name) (\($0.type.rawValue))" }
 
         if let editId = f.editingId, let idx = remoteEndpoints.firstIndex(where: { $0.id == editId }) {
             if !f.token.isEmpty { KeychainStore.save(key: "source.secret.\(editId)", value: f.token) }
@@ -273,8 +306,10 @@ extension AppCoordinator {
             remoteEndpoints[idx].toolDescriptors = f.toolDescriptors
             remoteEndpoints[idx].testStatus = f.testResult
             remoteEndpoints[idx].sampleResponse = f.sampleResponse
-            remoteEndpoints[idx].sampleSchema = f.sampleSchema
+            remoteEndpoints[idx].sampleSchema = schemaSummary
             remoteEndpoints[idx].sampleCapturedAt = f.sampleCapturedAt
+            remoteEndpoints[idx].fields = cleanedFields
+            remoteEndpoints[idx].writes = cleanedWrites
             if f.kind == .remoteMCP { Self.defaults.set(url, forKey: "mcpURL_\(editId)") }
             if let ctx = modelContext {
                 if f.kind == .remoteMCP,
@@ -315,8 +350,10 @@ extension AppCoordinator {
             kind: f.kind,
             toolDescriptors: f.toolDescriptors,
             sampleResponse: f.sampleResponse,
-            sampleSchema: f.sampleSchema,
-            sampleCapturedAt: f.sampleCapturedAt
+            sampleSchema: schemaSummary,
+            sampleCapturedAt: f.sampleCapturedAt,
+            fields: cleanedFields,
+            writes: cleanedWrites
         ))
         if f.kind == .remoteMCP { Self.defaults.set(url, forKey: "mcpURL_\(id)") }
         if let ctx = modelContext {
@@ -343,45 +380,116 @@ extension AppCoordinator {
                 let client = StreamableMCPClient()
                 let tools = try await client.listTools(serverURL: url, token: token)
                 addSourceForm.toolDescriptors = tools
+                var rawData: Data?
                 if let firstReadOnly = tools.first(where: { !$0.isWrite }) ?? tools.first,
                    let output = try? await client.callTool(descriptor: firstReadOnly, serverURL: url, token: token, readOnly: f.readOnly),
-                   let data = output.data(using: .utf8),
-                   let unwrapped = JSONPathExtractor.unwrapPayload(data: data),
-                   let unwrappedData = try? JSONSerialization.data(withJSONObject: unwrapped),
-                   let compacted = JSONSampleCompactor.compactAndDescribe(data: unwrappedData) {
-                    addSourceForm.sampleResponse = compacted.sample
-                    addSourceForm.sampleSchema = compacted.paths
-                    addSourceForm.sampleCapturedAt = Date()
+                   let data = output.data(using: .utf8) {
+                    rawData = data
                 }
-                addSourceForm.testResult = "Connected · \(tools.count) tools"
+                let inferred = DataSourceFieldInferrer.inferLocally(
+                    kind: .remoteMCP,
+                    data: rawData,
+                    rssFeed: nil,
+                    tools: tools,
+                    readOnly: f.readOnly
+                )
+                addSourceForm.sampleResponse = inferred.compactSample.isEmpty ? nil : inferred.compactSample
+                addSourceForm.fields = inferred.fields
+                addSourceForm.writes = inferred.writes
+                addSourceForm.sampleSchema = inferred.fields.map { "\($0.name) (\($0.type.rawValue))" }
+                addSourceForm.sampleCapturedAt = Date()
+                addSourceForm.testResult = "Connected · \(tools.count) tools · \(inferred.fields.count) fields"
+                if aiConsentAccepted && HostedCreditsAIClient.isSignedIn && !inferred.compactSample.isEmpty {
+                    await refineAddSourceFieldsWithAI(silent: true)
+                }
             case .restAPI:
                 let (status, data) = try await RESTTokenClient().fetchData(urlString: url, authHeader: f.authHeader, token: token)
                 if status == 401 || status == 403 {
                     addSourceForm.testResult = "HTTP \(status) · Check the Keychain token and try again."
-                } else if let compacted = JSONSampleCompactor.compactAndDescribe(data: data) {
-                    addSourceForm.sampleResponse = compacted.sample
-                    addSourceForm.sampleSchema = compacted.paths
-                    addSourceForm.sampleCapturedAt = Date()
-                    addSourceForm.testResult = "HTTP \(status) · Sampled \(compacted.paths.count) JSON fields"
                 } else {
-                    addSourceForm.testResult = "HTTP \(status) · Response received (\(data.count) bytes · read-only GET)"
+                    let inferred = DataSourceFieldInferrer.inferLocally(kind: .restAPI, data: data, rssFeed: nil, tools: [], readOnly: f.readOnly)
+                    if !inferred.fields.isEmpty {
+                        addSourceForm.sampleResponse = inferred.compactSample
+                        addSourceForm.fields = inferred.fields
+                        addSourceForm.writes = []
+                        addSourceForm.sampleSchema = inferred.fields.map { "\($0.name) (\($0.type.rawValue))" }
+                        addSourceForm.sampleCapturedAt = Date()
+                        addSourceForm.testResult = "HTTP \(status) · Sampled \(inferred.fields.count) fields"
+                        if aiConsentAccepted && HostedCreditsAIClient.isSignedIn && !inferred.compactSample.isEmpty {
+                            await refineAddSourceFieldsWithAI(silent: true)
+                        }
+                    } else {
+                        addSourceForm.testResult = "HTTP \(status) · Response received (\(data.count) bytes · read-only GET)"
+                    }
                 }
             case .rss:
                 let (status, data) = try await RESTTokenClient().fetchData(urlString: url, authHeader: f.authHeader, token: token)
                 if status == 401 || status == 403 {
                     addSourceForm.testResult = "HTTP \(status) · Check the Keychain token and try again."
                 } else if let feed = RSSFeedParser.parse(data: data) {
-                    let summarized = RSSFeedParser.summarize(feed)
-                    addSourceForm.sampleResponse = summarized.summary
-                    addSourceForm.sampleSchema = summarized.schema
+                    let inferred = DataSourceFieldInferrer.inferLocally(kind: .rss, data: data, rssFeed: feed, tools: [], readOnly: true)
+                    addSourceForm.sampleResponse = inferred.compactSample
+                    addSourceForm.fields = inferred.fields
+                    addSourceForm.writes = []
+                    addSourceForm.sampleSchema = inferred.fields.map { "\($0.name) (\($0.type.rawValue))" }
                     addSourceForm.sampleCapturedAt = Date()
                     addSourceForm.testResult = "HTTP \(status) · Parsed \(feed.items.count) RSS/Atom items"
                 } else {
                     addSourceForm.testResult = "HTTP \(status) · Fetched (\(data.count) bytes — verify feed XML)"
                 }
+            case .shortcut:
+                break
             }
         } catch {
             addSourceForm.testResult = "Couldn't reach endpoint: \(FriendlyError.message(for: error)). Check URL, token, and network."
+        }
+    }
+
+    @MainActor
+    public func refineAddSourceFieldsWithAI(silent: Bool = false) async {
+        if !aiConsentAccepted {
+            if !silent { activeSheet = .consent }
+            return
+        }
+        guard HostedCreditsAIClient.isSignedIn else {
+            if !silent { toast = "Sign in with Apple to auto-name fields with AI." }
+            return
+        }
+        let sample = addSourceForm.sampleResponse ?? ""
+        guard !sample.isEmpty || !addSourceForm.toolDescriptors.isEmpty else {
+            if !silent { toast = "Test the endpoint first to capture a sample." }
+            return
+        }
+        do {
+            let inferred = try await WidgetGenerationClient().inferSource(
+                kind: addSourceForm.kind,
+                name: addSourceForm.label,
+                sample: sample,
+                tools: addSourceForm.toolDescriptors,
+                readOnly: addSourceForm.readOnly
+            )
+            if !inferred.fields.isEmpty {
+                let enabledByPath = Dictionary(uniqueKeysWithValues: addSourceForm.fields.map { ($0.path, $0.enabled) })
+                addSourceForm.fields = CustomSourceFieldMapping.dedupe(inferred.fields.map { f in
+                    CustomSourceFieldMapping(
+                        name: f.name,
+                        type: f.type,
+                        path: f.path,
+                        tool: f.tool,
+                        samplePreview: f.samplePreview,
+                        enabled: enabledByPath[f.path] ?? true
+                    )
+                })
+                addSourceForm.writes = addSourceForm.readOnly ? [] : inferred.writes
+                addSourceForm.sampleSchema = addSourceForm.fields.filter(\.enabled).map { "\($0.name) (\($0.type.rawValue))" }
+                if let suggested = inferred.suggestedName, !suggested.isEmpty,
+                   (addSourceForm.label.isEmpty || addSourceForm.label.hasPrefix("My ")) {
+                    addSourceForm.label = suggested
+                }
+                if !silent { toast = "Renamed \(addSourceForm.fields.count) fields with AI" }
+            }
+        } catch {
+            if !silent { toast = "Couldn't reach AI — keeping local field names." }
         }
     }
 

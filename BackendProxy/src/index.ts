@@ -69,7 +69,9 @@ import {
   handleGenerateContinueRoute,
   handleGenerateRoute,
   handleGetAIConfig,
+  handleGetDataRoute,
   handleGetTemplatesV2,
+  handleInferSourceRoute,
 } from "./engine/v2Routes";
 
 function json(obj: unknown, status = 200, extraHeaders: Record<string, string> = {}): Response {
@@ -214,6 +216,13 @@ export default {
     }
     if (req.method === "POST" && url.pathname === "/v1/generate/continue") {
       return handleGenerateContinueRoute(req, env, ctx);
+    }
+    if (req.method === "POST" && url.pathname === "/v1/sources/infer") {
+      return handleInferSourceRoute(req, env, ctx);
+    }
+    if (req.method === "GET" && url.pathname.startsWith("/v1/data/")) {
+      const kind = decodeURIComponent(url.pathname.slice("/v1/data/".length)).replace(/\/+$/, "");
+      return handleGetDataRoute(req, env, ctx, kind);
     }
 
     // Public: Draft 2020-12 JSON Schema & runtime capability manifest

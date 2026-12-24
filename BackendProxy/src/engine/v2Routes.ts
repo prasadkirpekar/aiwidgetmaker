@@ -20,6 +20,17 @@ import {
 } from "./generate";
 import { buildRepairPrompts } from "./prompts";
 import { runHostedV2Model, type ProviderID } from "./providers";
+import {
+  AdapterInputError,
+  AdapterUpstreamError,
+  executeServerAdapter,
+} from "../sources/adapters";
+import {
+  InferSourceRequestSchema,
+  MAX_INFER_PER_HOUR,
+  MAX_INFER_SAMPLE_BYTES,
+  inferSourceSchema,
+} from "../sources/infer";
 import { CapabilitiesSchema, SpecSchema, type Capabilities, type Spec } from "./schema";
 
 const MAX_BYOK_SESSIONS_PER_HOUR = 60;
@@ -653,6 +664,99 @@ export async function handleConvertV1Route(
       ...compiled.warnings,
     ],
   });
+}
+
+export async function handleGetDataRoute(
+  req: Request,
+  env: Env,
+  ctx: ExecutionContext | undefined,
+  kind: string,
+  fetchImpl?: typeof fetch
+): Promise<Response> {
+  try {
+    await resolveAccountFromSession(env, req);
+  } catch (err) {
+    return jsonResp({ error: "unauthorized", detail: String((err as Error).message || err) }, 401);
+  }
+
+  const url = new URL(req.url);
+  try {
+    const data = await executeServerAdapter(kind, url.searchParams, env, ctx, fetchImpl);
+    return jsonResp(data, 200, {
+      "cache-control": "private, max-age=300",
+      "x-edge-cache": data.cached ? "HIT" : "MISS",
+    });
+  } catch (err) {
+    if (err instanceof AdapterInputError) {
+      return jsonResp({ error: "adapter_input_error", detail: err.message }, err.status);
+    }
+    if (err instanceof AdapterUpstreamError) {
+      return jsonResp({ error: "adapter_upstream_error", detail: err.message }, err.status);
+    }
+    return jsonResp({ error: "adapter_error", detail: String((err as Error).message || err) }, 502);
+  }
+}
+
+export async function handleInferSourceRoute(
+  req: Request,
+  env: Env,
+  ctx?: ExecutionContext,
+  options?: {
+    runAI?: (args: { systemPrompt: string; userPrompt: string }) => Promise<{ content: string }>;
+  }
+): Promise<Response> {
+  let account;
+  try {
+    account = await resolveAccountFromSession(env, req);
+  } catch (err) {
+    return jsonResp({ error: "unauthorized", detail: String((err as Error).message || err) }, 401);
+  }
+
+  const rate = await env.DB.prepare(
+    "SELECT COUNT(*) AS c FROM ai_generation_logs WHERE user_hash = ? AND mode = 'infer' AND created_at >= datetime('now', '-1 hour')"
+  )
+    .bind(account.userHash)
+    .first<{ c: number }>();
+  if (Number(rate?.c ?? 0) >= MAX_INFER_PER_HOUR) {
+    return jsonResp({ error: "rate_limit_exceeded", detail: "Hourly source inference limit reached." }, 429);
+  }
+
+  const rawBody = await req.text();
+  if (new TextEncoder().encode(rawBody).length > MAX_INFER_SAMPLE_BYTES + 4_096) {
+    return jsonResp({ error: "sample_too_large", detail: "Sample must be 8 KB or smaller." }, 413);
+  }
+
+  let parsedBody: unknown;
+  try {
+    parsedBody = JSON.parse(rawBody);
+  } catch {
+    return jsonResp({ error: "invalid_json", detail: "Request body must be valid JSON." }, 400);
+  }
+
+  const checked = InferSourceRequestSchema.safeParse(parsedBody);
+  if (!checked.success) {
+    return jsonResp({ error: "invalid_request", detail: checked.error.issues[0]?.message }, 400);
+  }
+
+  if (checked.data.sample && new TextEncoder().encode(checked.data.sample).length > MAX_INFER_SAMPLE_BYTES) {
+    return jsonResp({ error: "sample_too_large", detail: "Sample must be 8 KB or smaller." }, 413);
+  }
+
+  const result = await inferSourceSchema(checked.data, env, options);
+
+  // Store only an anonymized counter row — never user sample data.
+  const logPromise = env.DB.prepare(
+    `INSERT INTO ai_generation_logs
+      (user_hash, mode, model, cache_hit, is_repair, prompt, response_json, latency_ms, schema_version, session_id, engine, attempt, format, error_codes, error_text)
+     SELECT ?, 'infer', 'infer', 0, 0, '[infer-redacted]', '{}', 0, 'v2', ?, 'infer', 1, 2, NULL, NULL
+     WHERE EXISTS (SELECT 1 FROM accounts WHERE id = ?)`
+  )
+    .bind(account.userHash, newSessionId(), account.accountId)
+    .run()
+    .catch(() => {});
+  if (ctx?.waitUntil) ctx.waitUntil(logPromise);
+
+  return jsonResp(result, 200);
 }
 
 export { addAccountPurchase, deductAccountCredits, resolveAccountFromSession, upsertIdentityAccount };

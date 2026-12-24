@@ -37,6 +37,20 @@ public struct CompiledWidgetResult: Sendable {
     public var notice: String?
 }
 
+public struct InferredSourceResponse: Decodable, Sendable {
+    public struct InferredField: Decodable, Sendable {
+        public var name: String
+        public var type: WidgetStateType
+        public var path: String
+        public var tool: String?
+        public var samplePreview: String?
+    }
+    public var ok: Bool
+    public var suggestedName: String?
+    public var fields: [InferredField]
+    public var writes: [SourceManifestWrite]
+}
+
 public enum WidgetGenerationEngine: Sendable {
     case hosted
     case byok(provider: AIProviderID, model: String, customEndpoint: String?)
@@ -215,6 +229,47 @@ public struct WidgetGenerationClient: Sendable {
         }
         let data = try await postJSON(urlString: base + "/v1/convert", token: token, body: body, timeout: 20)
         return try decodeCompiledResult(data)
+    }
+
+    // MARK: - POST /v1/sources/infer ("Connect Any API")
+
+    public func inferSource(
+        kind: RemoteSourceKind,
+        name: String,
+        sample: String,
+        tools: [MCPToolDescriptor],
+        readOnly: Bool
+    ) async throws -> InferredSourceResponse {
+        let base = try requireBaseURL()
+        let token = try requireSessionToken()
+        let wireKind: String
+        switch kind {
+        case .restAPI: wireKind = "rest"
+        case .rss: wireKind = "rss"
+        case .remoteMCP: wireKind = "mcp"
+        case .shortcut: wireKind = "rest"
+        }
+        let truncated = DataSourceFieldInferrer.truncateUTF8(sample, maxBytes: 8_000)
+        var body: [String: Any] = [
+            "kind": wireKind,
+            "name": String(name.prefix(64)),
+            "readOnly": readOnly,
+            "useAI": true,
+        ]
+        if !truncated.isEmpty {
+            body["sample"] = truncated
+        }
+        if !tools.isEmpty {
+            body["tools"] = tools.prefix(40).map { t in
+                [
+                    "name": t.name,
+                    "description": String((t.description ?? "").prefix(240)),
+                    "isWrite": t.isWrite,
+                ] as [String: Any]
+            }
+        }
+        let data = try await postJSON(urlString: base + "/v1/sources/infer", token: token, body: body, timeout: 15)
+        return try JSONDecoder().decode(InferredSourceResponse.self, from: data)
     }
 
     // MARK: - Helpers

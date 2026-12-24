@@ -43,6 +43,8 @@ extension AppCoordinator {
         if !enabled {
             if id == "ns-health" {
                 Self.defaults.set(false, forKey: "nativeSource.health.enabled")
+            } else if id == "ns-weather" {
+                Self.defaults.set(false, forKey: "nativeSource.weather.enabled")
             }
             setNativeEnabled(id, false)
             return
@@ -110,6 +112,14 @@ extension AppCoordinator {
             toastMessage("Location weather is coming in a future update")
             #endif
         case "ns-weather":
+            if FeatureFlags.serverWeather {
+                Self.defaults.set(true, forKey: "nativeSource.weather.enabled")
+                setNativeEnabled(id, true)
+                await refreshWeatherWidgets()
+                let place = weatherDefaultPlace.isEmpty ? "Tokyo" : weatherDefaultPlace
+                toastMessage("Weather connected · \(place)")
+                return
+            }
             guard FeatureFlags.locationWeather else { setNativeEnabled(id, false); return }
             if LocationReader.storedRoundedCoordinate != nil {
                 await refreshWeatherWidgets()

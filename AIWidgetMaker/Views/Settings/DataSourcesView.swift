@@ -29,6 +29,21 @@ struct DataSourcesView: View {
                             .accessibilityLabel(src.name)
                         }
                         .padding(.horizontal, 14).frame(minHeight: 56)
+                        if src.id == "ns-weather" && FeatureFlags.serverWeather && src.enabled {
+                            HStack(spacing: 10) {
+                                Text("Default City")
+                                    .font(.system(size: 13))
+                                    .foregroundStyle(.secondary)
+                                TextField("Tokyo", text: Binding(
+                                    get: { coordinator.weatherDefaultPlace },
+                                    set: { coordinator.weatherDefaultPlace = $0 }
+                                ))
+                                .font(.system(size: 14))
+                                .multilineTextAlignment(.trailing)
+                                .autocorrectionDisabled()
+                            }
+                            .padding(.horizontal, 14).padding(.bottom, 10)
+                        }
                         if idx < coordinator.nativeSources.count - 1 { Divider().padding(.leading, 58) }
                     }
                 }.groupedCard()
@@ -63,6 +78,8 @@ struct DataSourcesView: View {
                         icon: "server.rack",
                         tint: Color(hex: 0x7C3AED)
                     )
+
+                    shortcutSourcesSection
                 }
 
                 Text(FeatureFlags.remoteDataSourcesAndMCP
@@ -150,6 +167,7 @@ struct DataSourcesView: View {
         case .restAPI: "blue"
         case .rss: "amber"
         case .remoteMCP: "purple"
+        case .shortcut: "green"
         }
         return VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 12) {
@@ -203,7 +221,12 @@ struct DataSourcesView: View {
                         .padding(11)
                         .background(RoundedRectangle(cornerRadius: 12).fill((ok ? Color(hex: 0x16A34A) : Color(hex: 0xD97706)).opacity(0.12)))
                     }
-                    if !ep.sampleSchema.isEmpty {
+                    if !ep.fields.isEmpty {
+                        Text("Confirmed Fields for AI (\(ep.fields.filter(\.enabled).count))")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(.secondary)
+                        FlexiblePills(items: ep.fields.filter(\.enabled).prefix(10).map { "\($0.name): \($0.type.rawValue)" })
+                    } else if !ep.sampleSchema.isEmpty {
                         Text("Detected Schema for AI")
                             .font(.system(size: 13, weight: .semibold))
                             .foregroundStyle(.secondary)
@@ -244,6 +267,22 @@ struct DataSourcesView: View {
                 }
                 .padding(14)
                 .background(Color.secondary.opacity(0.06))
+            }
+        }
+    }
+    private var shortcutSourcesSection: some View {
+        let items = coordinator.remoteEndpoints.filter { $0.kind == .shortcut }
+        return Group {
+            if !items.isEmpty {
+                VStack(alignment: .leading, spacing: 8) {
+                    SectionLabel(text: "Apple Shortcuts Outputs")
+                    VStack(spacing: 0) {
+                        ForEach(Array(items.enumerated()), id: \.element.id) { idx, ep in
+                            endpointRow(ep, icon: "square.stack.3d.up.fill", tint: Color(hex: 0x16A34A))
+                            if idx < items.count - 1 { Divider().padding(.leading, 58) }
+                        }
+                    }.groupedCard()
+                }
             }
         }
     }

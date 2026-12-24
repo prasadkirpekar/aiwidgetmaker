@@ -116,6 +116,26 @@ public struct RemoteEndpoint: Identifiable, Equatable, Sendable {
     public var sampleResponse: String? = nil
     public var sampleSchema: [String] = []
     public var sampleCapturedAt: Date? = nil
+    public var fields: [CustomSourceFieldMapping] = []
+    public var writes: [SourceManifestWrite] = []
+
+    public func toSharedConfig() -> SharedDataSourceConfig {
+        SharedDataSourceConfig(
+            id: id,
+            kind: kind,
+            name: name,
+            url: url,
+            authHeader: authHeader,
+            readOnly: readOnly,
+            enabled: enabled,
+            tools: toolDescriptors.isEmpty ? tools.map { MCPToolDescriptor(name: $0) } : toolDescriptors,
+            sampleResponse: sampleResponse,
+            sampleSchema: sampleSchema,
+            sampleCapturedAt: sampleCapturedAt,
+            fields: fields,
+            writes: writes
+        )
+    }
 }
 
 public struct AddSourceFormData: Equatable, Sendable {
@@ -131,6 +151,8 @@ public struct AddSourceFormData: Equatable, Sendable {
     public var sampleResponse: String? = nil
     public var sampleSchema: [String] = []
     public var sampleCapturedAt: Date? = nil
+    public var fields: [CustomSourceFieldMapping] = []
+    public var writes: [SourceManifestWrite] = []
 
     public static func defaults(for kind: RemoteSourceKind) -> AddSourceFormData {
         switch kind {
@@ -140,6 +162,8 @@ public struct AddSourceFormData: Equatable, Sendable {
             return AddSourceFormData(kind: .rss, label: "My RSS Feed", url: "https://example.com/feed.xml", authHeader: "", token: "", readOnly: true, testResult: nil)
         case .remoteMCP:
             return AddSourceFormData(kind: .remoteMCP, label: "My MCP Server", url: "https://mcp.example.com/mcp", authHeader: "Authorization: Bearer", token: "", readOnly: true, testResult: nil)
+        case .shortcut:
+            return AddSourceFormData(kind: .shortcut, label: "My Shortcut", url: "", authHeader: "", token: "", readOnly: true, testResult: nil)
         }
     }
 }

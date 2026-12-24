@@ -210,14 +210,37 @@ public enum JSONPathExtractor {
             } else if ch == "[" {
                 flushBuffer()
                 let nextIdx = path.index(after: i)
-                if let close = path[nextIdx...].firstIndex(of: "]") {
+                var closeIdx: String.Index?
+                var quote: Character?
+                var scan = nextIdx
+                while scan < path.endIndex {
+                    let sc = path[scan]
+                    if let q = quote {
+                        if sc == "\\" {
+                            scan = path.index(after: scan)
+                            if scan < path.endIndex { scan = path.index(after: scan) }
+                            continue
+                        }
+                        if sc == q { quote = nil }
+                    } else if sc == "'" || sc == "\"" {
+                        quote = sc
+                    } else if sc == "]" {
+                        closeIdx = scan
+                        break
+                    }
+                    scan = path.index(after: scan)
+                }
+                if let close = closeIdx {
                     let inner = path[nextIdx..<close].trimmingCharacters(in: .whitespacesAndNewlines)
                     if inner == "*" {
                         segments.append(.wildcard)
                     } else if let idx = Int(inner) {
                         segments.append(.index(idx))
                     } else {
-                        let clean = inner.trimmingCharacters(in: CharacterSet(charactersIn: "\"'"))
+                        let clean = inner
+                            .trimmingCharacters(in: CharacterSet(charactersIn: "\"'"))
+                            .replacingOccurrences(of: "\\'", with: "'")
+                            .replacingOccurrences(of: "\\\"", with: "\"")
                         if !clean.isEmpty { segments.append(.key(clean)) }
                     }
                     i = path.index(after: close)
@@ -253,6 +276,202 @@ public enum JSONPathExtractor {
             return WidgetRuntime.formatRuntimeNumber(num.doubleValue)
         }
         return nil
+    }
+}
+
+// MARK: - Local Deterministic Field & Write Inference ("Connect Any API")
+
+public enum DataSourceFieldInferrer {
+    private static let sensitiveKeyFragments = ["token", "secret", "password", "authorization", "api_key", "apikey", "consumerkey", "consumer_key", "cookie"]
+    private static let maxSampleBytes = 8_000
+    private static let maxFields = 16
+
+    public static func inferLocally(
+        kind: RemoteSourceKind,
+        data: Data?,
+        rssFeed: RSSFeedResult?,
+        tools: [MCPToolDescriptor],
+        readOnly: Bool
+    ) -> (fields: [CustomSourceFieldMapping], writes: [SourceManifestWrite], compactSample: String) {
+        if kind == .rss {
+            let feed = rssFeed ?? data.flatMap { RSSFeedParser.parse(data: $0) }
+            let previewTitle = feed?.feedTitle
+            let fields: [CustomSourceFieldMapping] = [
+                CustomSourceFieldMapping(name: "feedTitle", type: .text, path: "feedTitle", samplePreview: previewTitle),
+                CustomSourceFieldMapping(name: "latestTitle", type: .text, path: "latestTitle", samplePreview: feed?.items.first?.title),
+                CustomSourceFieldMapping(name: "latestDate", type: .text, path: "latestDate", samplePreview: feed?.items.first?.dateText),
+                CustomSourceFieldMapping(name: "latestLink", type: .text, path: "latestLink", samplePreview: feed?.items.first?.link),
+                CustomSourceFieldMapping(name: "latestImage", type: .text, path: "latestImage"),
+                CustomSourceFieldMapping(name: "titles", type: .list, path: "titles"),
+                CustomSourceFieldMapping(name: "count", type: .number, path: "count", samplePreview: feed.map { "\($0.items.count)" }),
+            ]
+            let sample = feed.map { RSSFeedParser.summarize($0).summary } ?? ""
+            return (fields, [], truncateUTF8(sample, maxBytes: maxSampleBytes))
+        }
+
+        var fields: [CustomSourceFieldMapping] = []
+        var writes: [SourceManifestWrite] = []
+        var compactSample = ""
+
+        let readTools = tools.filter { !$0.isWrite }
+        let writeTools = tools.filter { $0.isWrite }
+        let primaryTool = kind == .remoteMCP ? readTools.first?.name : nil
+
+        if let data, let root = JSONPathExtractor.unwrapPayload(data: data) {
+            let scrubbed = scrubAndCompact(root, depth: 0)
+            if let serialized = try? JSONSerialization.data(withJSONObject: scrubbed, options: [.sortedKeys]),
+               let str = String(data: serialized, encoding: .utf8) {
+                compactSample = truncateUTF8(str, maxBytes: maxSampleBytes)
+            }
+            collectMappings(root, path: "$", lastKey: "", depth: 0, tool: primaryTool, into: &fields)
+        }
+
+        if kind == .remoteMCP && fields.isEmpty {
+            for tool in readTools.prefix(maxFields) {
+                let desc = tool.description ?? ""
+                fields.append(CustomSourceFieldMapping(
+                    name: CustomSourceFieldMapping.sanitizeKeyName(tool.name, fallbackIndex: fields.count + 1),
+                    type: .text,
+                    path: "$",
+                    tool: tool.name,
+                    samplePreview: desc.isEmpty ? nil : String(desc.prefix(48))
+                ))
+            }
+        }
+
+        if kind == .remoteMCP && !readOnly {
+            writes = writeTools.prefix(8).map {
+                let desc = $0.description ?? ""
+                return SourceManifestWrite(
+                    name: $0.name,
+                    description: desc.isEmpty ? "Run \($0.name)" : String(desc.prefix(200))
+                )
+            }
+        }
+
+        return (CustomSourceFieldMapping.dedupe(fields), writes, compactSample)
+    }
+
+    public static func truncateUTF8(_ string: String, maxBytes: Int) -> String {
+        let data = Data(string.utf8)
+        if data.count <= maxBytes { return string }
+        var end = maxBytes
+        while end > 0, String(data: data.prefix(end), encoding: .utf8) == nil {
+            end -= 1
+        }
+        return String(data: data.prefix(end), encoding: .utf8) ?? ""
+    }
+
+    private static func formatKeySegment(_ key: String) -> String {
+        let isSimple = !key.isEmpty && key.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "_") } && (key.first?.isLetter == true || key.first == "_")
+        if isSimple { return ".\(key)" }
+        let escaped = key.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "'", with: "\\'")
+        return "['\(escaped)']"
+    }
+
+    private static func collectMappings(
+        _ value: Any,
+        path: String,
+        lastKey: String,
+        depth: Int,
+        tool: String?,
+        into out: inout [CustomSourceFieldMapping]
+    ) {
+        guard out.count < maxFields, depth <= 5 else { return }
+
+        if let dict = value as? [String: Any] {
+            for key in dict.keys.sorted().prefix(20) {
+                guard out.count < maxFields else { break }
+                let lower = key.lowercased()
+                if sensitiveKeyFragments.contains(where: { lower.contains($0) }) { continue }
+                let childPath = path == "$" ? "$\(formatKeySegment(key))" : "\(path)\(formatKeySegment(key))"
+                if let child = dict[key] {
+                    collectMappings(child, path: childPath, lastKey: key, depth: depth + 1, tool: tool, into: &out)
+                }
+            }
+            return
+        }
+
+        if let arr = value as? [Any] {
+            guard let first = arr.first else { return }
+            let nums = arr.compactMap { v -> Double? in
+                if let n = v as? NSNumber, CFGetTypeID(n as CFTypeRef) != CFBooleanGetTypeID() { return n.doubleValue }
+                return nil
+            }
+            if nums.count == arr.count && !nums.isEmpty {
+                out.append(CustomSourceFieldMapping(
+                    name: CustomSourceFieldMapping.sanitizeKeyName(lastKey.isEmpty ? "values" : lastKey, fallbackIndex: out.count + 1),
+                    type: .series,
+                    path: path,
+                    tool: tool,
+                    samplePreview: "[\(nums.prefix(3).map { WidgetRuntime.formatRuntimeNumber($0) }.joined(separator: ", "))]"
+                ))
+                return
+            }
+            let strs = arr.compactMap { $0 as? String }
+            if strs.count == arr.count && !strs.isEmpty {
+                out.append(CustomSourceFieldMapping(
+                    name: CustomSourceFieldMapping.sanitizeKeyName(lastKey.isEmpty ? "items" : lastKey, fallbackIndex: out.count + 1),
+                    type: .list,
+                    path: path,
+                    tool: tool,
+                    samplePreview: "[\(strs.prefix(2).map { String($0.prefix(16)) }.joined(separator: ", "))]"
+                ))
+                return
+            }
+            if first is [String: Any] {
+                collectMappings(first, path: "\(path)[0]", lastKey: lastKey, depth: depth + 1, tool: tool, into: &out)
+            }
+            return
+        }
+
+        if let num = value as? NSNumber {
+            let isBool = CFGetTypeID(num as CFTypeRef) == CFBooleanGetTypeID()
+            out.append(CustomSourceFieldMapping(
+                name: CustomSourceFieldMapping.sanitizeKeyName(lastKey.isEmpty ? (isBool ? "flag" : "value") : lastKey, fallbackIndex: out.count + 1),
+                type: isBool ? .flag : .number,
+                path: path,
+                tool: tool,
+                samplePreview: isBool ? (num.boolValue ? "true" : "false") : WidgetRuntime.formatRuntimeNumber(num.doubleValue)
+            ))
+            return
+        }
+
+        if let str = value as? String {
+            let trimmed = str.trimmingCharacters(in: .whitespacesAndNewlines)
+            let isISO = WidgetRuntime.parseISODate(trimmed) != nil && trimmed.count >= 10 && trimmed.contains("-")
+            let preview = trimmed.count > 48 ? String(trimmed.prefix(48)) + "…" : trimmed
+            out.append(CustomSourceFieldMapping(
+                name: CustomSourceFieldMapping.sanitizeKeyName(lastKey.isEmpty ? "text" : lastKey, fallbackIndex: out.count + 1),
+                type: isISO ? .date : .text,
+                path: path,
+                tool: tool,
+                samplePreview: preview
+            ))
+        }
+    }
+
+    private static func scrubAndCompact(_ value: Any, depth: Int) -> Any {
+        guard depth < 6 else { return "…" }
+        if let dict = value as? [String: Any] {
+            var out: [String: Any] = [:]
+            for key in dict.keys.sorted().prefix(20) {
+                let lower = key.lowercased()
+                if sensitiveKeyFragments.contains(where: { lower.contains($0) }) {
+                    out[key] = "***"
+                } else if let child = dict[key] {
+                    out[key] = scrubAndCompact(child, depth: depth + 1)
+                }
+            }
+            return out
+        }
+        if let arr = value as? [Any] {
+            return Array(arr.prefix(2)).map { scrubAndCompact($0, depth: depth + 1) }
+        }
+        if let str = value as? String {
+            return str.count > 120 ? String(str.prefix(120)) + "…" : str
+        }
+        return value
     }
 }
 

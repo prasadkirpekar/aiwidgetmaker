@@ -578,17 +578,35 @@ public struct SourceManifestField: Codable, Equatable, Sendable {
     }
 }
 
+public struct SourceManifestWrite: Codable, Equatable, Sendable {
+    public var name: String
+    public var description: String
+
+    public init(name: String, description: String) {
+        self.name = name
+        self.description = description
+    }
+}
+
 public struct CustomSourceCapability: Codable, Equatable, Sendable {
     public var id: String
     public var kind: String // rest | rss | mcp | shortcut
     public var name: String
     public var fields: [SourceManifestField]
+    public var writes: [SourceManifestWrite]?
 
-    public init(id: String, kind: String, name: String, fields: [SourceManifestField]) {
+    public init(
+        id: String,
+        kind: String,
+        name: String,
+        fields: [SourceManifestField],
+        writes: [SourceManifestWrite]? = nil
+    ) {
         self.id = id
         self.kind = kind
         self.name = name
         self.fields = fields
+        self.writes = (writes?.isEmpty == false) ? writes : nil
     }
 }
 
