@@ -1,0 +1,23 @@
+{
+  "kind": "calendar",
+  "version": 1,
+  "title": "Calendar",
+  "runsOn": "device",
+  "platforms": ["ios", "android"],
+  "permission": "calendar",
+  "params": [],
+  "fields": [
+    { "name": "eventCount", "type": "number" },
+    { "name": "meetingTitle", "type": "text" },
+    { "name": "meetingTime", "type": "text" },
+    { "name": "meetingLocation", "type": "text" },
+    { "name": "inMinutes", "type": "text" },
+    { "name": "meetingTimestamp", "type": "date" },
+    { "name": "eventTitles", "type": "list" },
+    { "name": "headline", "type": "text" },
+    { "name": "kicker", "type": "text" },
+    { "name": "bullets", "type": "list" }
+  ],
+  "refresh": { "min": "15min", "default": "15min" },
+  "writes": []
+}

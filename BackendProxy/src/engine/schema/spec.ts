@@ -1,0 +1,124 @@
+import { z } from "zod";
+import { DerivedDeclSchema } from "./expr";
+import { IconNameSchema } from "./icons";
+import { NodeSchema } from "./nodes";
+import { SourceDeclSchema } from "./sources";
+import { StateDeclSchema } from "./state";
+import {
+  BorderStyleSchema,
+  ColorTokenSchema,
+  FamilySchema,
+  FontTokenSchema,
+  GradientDirectionSchema,
+  HexColorSchema,
+  PatternTokenSchema,
+  ShellSchema,
+  SPEC_ID_PATTERN,
+  ThemeTokenSchema,
+  TypeScaleSchema,
+} from "./tokens";
+
+export const CustomPaletteSchema = z
+  .object({
+    bg: HexColorSchema.optional().describe("Custom background start hex color."),
+    bgEnd: HexColorSchema.optional().describe("Custom background end hex color."),
+    ink: HexColorSchema.optional().describe("Custom primary ink hex color."),
+  })
+  .describe("Optional custom palette hex overrides.");
+
+export const StyleSchema = z
+  .object({
+    theme: ThemeTokenSchema,
+    gradientTo: ThemeTokenSchema.optional().describe("Optional secondary gradient theme."),
+    gradientDirection: GradientDirectionSchema.optional(),
+    accent: ColorTokenSchema.optional().describe("Primary accent color token."),
+    font: FontTokenSchema.optional().describe("Cross-platform semantic font style."),
+    custom: CustomPaletteSchema.optional(),
+    border: BorderStyleSchema.optional(),
+    pattern: PatternTokenSchema.optional(),
+    typeScale: TypeScaleSchema.optional(),
+  })
+  .describe("Visual theme, typography, gradient, and border styling.");
+
+export const LayoutSlotsSchema = z
+  .object({
+    header: NodeSchema.optional().describe("Top row (kicker, icon chip, status badge, or Undo pill)."),
+    primary: NodeSchema.describe("Primary content node (required). For shell 'stack', put the full tree here."),
+    secondary: NodeSchema.optional().describe("Secondary band (ring, chart, calendar, or dotMatrix)."),
+    actions: NodeSchema.optional().describe("Interactive control row (stepper, quickAddRow, actionButton, statePicker)."),
+    footer: NodeSchema.optional().describe("Optional subtle footer line."),
+  })
+  .describe("Named content slots placed by the layout shell.");
+
+export const LayoutSchema = z
+  .object({
+    shell: ShellSchema,
+    slots: LayoutSlotsSchema,
+  })
+  .describe("Single unified widget layout model.");
+
+export const AccessorySchema = z
+  .object({
+    title: z.string().min(1).max(40).describe("Lock-screen accessory title; supports {key}."),
+    subtitle: z.string().max(40).optional().describe("Optional accessory subtitle; supports {key}."),
+    icon: IconNameSchema.optional(),
+  })
+  .describe("Optional iOS lock-screen accessory summary (ignored on Android).");
+
+export const SpecSchema = z
+  .object({
+    format: z.literal(2).describe("Widget spec format version (always 2)."),
+    id: z
+      .string()
+      .regex(SPEC_ID_PATTERN)
+      .optional()
+      .describe("Widget identifier (assigned/pinned by server on build/edit)."),
+    title: z.string().min(1).max(32).describe("Human-readable widget title (1..32 chars)."),
+    family: FamilySchema,
+    style: StyleSchema,
+    state: z
+      .array(StateDeclSchema)
+      .max(24)
+      .describe("All typed widget state declarations (max 24)."),
+    derived: z
+      .array(DerivedDeclSchema)
+      .max(12)
+      .optional()
+      .describe("Optional reactive derived expressions (max 12, acyclic)."),
+    sources: z
+      .array(SourceDeclSchema)
+      .max(4)
+      .optional()
+      .describe("Optional live data sources (empty for manual widgets)."),
+    layout: LayoutSchema,
+    accessory: AccessorySchema.optional(),
+  })
+  .describe("Canonical Widget Engine v2 specification.");
+
+export const DesignBriefSchema = z
+  .object({
+    palette: z.string().min(1).max(200).describe("Chosen palette and contrast rationale."),
+    voice: z.string().min(1).max(120).describe("Chosen typography voice and tone."),
+    hero: z.string().min(1).max(200).describe("Primary visual focal element."),
+    interaction: z.string().min(1).max(200).describe("Primary user tap interaction."),
+  })
+  .describe("Art-direction rationale generated before the spec.");
+
+export const ModelEnvelopeSchema = z
+  .object({
+    designBrief: DesignBriefSchema,
+    notice: z
+      .string()
+      .max(240)
+      .nullable()
+      .describe("Honest user-facing note when requested live data is unavailable, else null."),
+    spec: SpecSchema,
+  })
+  .describe("Structured JSON envelope returned by the AI model.");
+
+export type Spec = z.infer<typeof SpecSchema>;
+export type Style = z.infer<typeof StyleSchema>;
+export type Layout = z.infer<typeof LayoutSchema>;
+export type LayoutSlots = z.infer<typeof LayoutSlotsSchema>;
+export type DesignBrief = z.infer<typeof DesignBriefSchema>;
+export type ModelEnvelope = z.infer<typeof ModelEnvelopeSchema>;

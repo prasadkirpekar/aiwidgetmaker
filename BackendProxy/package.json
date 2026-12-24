@@ -1,0 +1,13 @@
+{
+  "name": "aiwidgetmaker-api",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "bun test",
+    "build": "bun build src/index.ts --outfile dist/worker.min.js --target browser --format esm --minify",
+    "export-schema": "bun scripts/export-schema.ts"
+  },
+  "dependencies": {
+    "zod": "^4"
+  }
+}

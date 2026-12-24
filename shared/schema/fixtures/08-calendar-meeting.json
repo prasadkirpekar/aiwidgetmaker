@@ -1,0 +1,144 @@
+{
+  "spec": {
+    "format": 2,
+    "id": "w-meeting-v2",
+    "title": "Meeting Prep",
+    "family": "medium",
+    "style": {
+      "theme": "cobalt",
+      "gradientTo": "slate",
+      "gradientDirection": "diagonal",
+      "accent": "cyan",
+      "font": "grotesk"
+    },
+    "state": [
+      {
+        "key": "meetingTitle",
+        "type": "text",
+        "initial": "Design Review",
+        "from": {
+          "source": "cal",
+          "field": "meetingTitle"
+        }
+      },
+      {
+        "key": "inMinutes",
+        "type": "text",
+        "initial": "In 18m",
+        "from": {
+          "source": "cal",
+          "field": "inMinutes"
+        }
+      },
+      {
+        "key": "meetingTime",
+        "type": "text",
+        "initial": "10:00 AM",
+        "from": {
+          "source": "cal",
+          "field": "meetingTime"
+        }
+      },
+      {
+        "key": "eventCount",
+        "type": "number",
+        "initial": 3,
+        "from": {
+          "source": "cal",
+          "field": "eventCount"
+        }
+      }
+    ],
+    "sources": [
+      {
+        "id": "cal",
+        "kind": "calendar",
+        "refresh": "15min"
+      }
+    ],
+    "layout": {
+      "shell": "heroMetric",
+      "slots": {
+        "header": {
+          "type": "hStack",
+          "spacing": 6,
+          "children": [
+            {
+              "type": "icon",
+              "name": "calendar",
+              "size": 13,
+              "color": "cyan",
+              "chip": true
+            },
+            {
+              "type": "text",
+              "content": "{inMinutes}",
+              "style": "kicker",
+              "color": "cyan"
+            },
+            {
+              "type": "spacer"
+            },
+            {
+              "type": "badge",
+              "label": "{eventCount} today",
+              "color": "cyan"
+            }
+          ]
+        },
+        "primary": {
+          "type": "vStack",
+          "spacing": 2,
+          "align": "leading",
+          "children": [
+            {
+              "type": "text",
+              "content": "{meetingTitle}",
+              "style": "headline",
+              "maxLines": 1
+            },
+            {
+              "type": "text",
+              "content": "{meetingTime}",
+              "style": "caption",
+              "maxLines": 1,
+              "color": "muted"
+            }
+          ]
+        },
+        "actions": {
+          "type": "hStack",
+          "spacing": 6,
+          "children": [
+            {
+              "type": "actionButton",
+              "label": "Refresh",
+              "tone": "subtle",
+              "action": {
+                "type": "refresh"
+              }
+            },
+            {
+              "type": "actionButton",
+              "label": "Join",
+              "tone": "primary",
+              "action": {
+                "type": "openURL",
+                "url": "https://meet.google.com/new"
+              }
+            }
+          ]
+        }
+      }
+    }
+  },
+  "expectedInitialState": {
+    "values": {
+      "meetingTitle": "Design Review",
+      "inMinutes": "In 18m",
+      "meetingTime": "10:00 AM",
+      "eventCount": 3
+    },
+    "undo": []
+  }
+}

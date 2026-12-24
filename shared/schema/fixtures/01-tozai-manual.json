@@ -1,0 +1,95 @@
+{
+  "spec": {
+    "format": 2,
+    "id": "w-tozai",
+    "title": "Tozai Line Delay",
+    "family": "medium",
+    "style": {
+      "theme": "cobalt",
+      "gradientTo": "plum",
+      "gradientDirection": "diagonal",
+      "accent": "amber",
+      "font": "geometric",
+      "border": "thin"
+    },
+    "state": [
+      {
+        "key": "delayMin",
+        "type": "number",
+        "initial": 0,
+        "min": 0,
+        "max": 60
+      }
+    ],
+    "derived": [
+      {
+        "key": "status",
+        "expr": {
+          "op": "if",
+          "args": [
+            {
+              "op": "gte",
+              "args": [
+                {
+                  "ref": "delayMin"
+                },
+                1
+              ]
+            },
+            "Delayed",
+            "On time"
+          ]
+        }
+      }
+    ],
+    "sources": [],
+    "layout": {
+      "shell": "heroMetric",
+      "slots": {
+        "header": {
+          "type": "hStack",
+          "children": [
+            {
+              "type": "icon",
+              "name": "train",
+              "color": "amber",
+              "chip": true
+            },
+            {
+              "type": "text",
+              "content": "TOZAI LINE",
+              "style": "kicker",
+              "color": "amber"
+            },
+            {
+              "type": "spacer"
+            },
+            {
+              "type": "badge",
+              "label": "{status}",
+              "color": "amber"
+            }
+          ]
+        },
+        "primary": {
+          "type": "text",
+          "content": "{delayMin} min",
+          "style": "metric"
+        },
+        "actions": {
+          "type": "stepper",
+          "value": "delayMin",
+          "step": 1,
+          "unit": "min",
+          "color": "amber"
+        }
+      }
+    }
+  },
+  "expectedInitialState": {
+    "values": {
+      "delayMin": 0
+    },
+    "undo": []
+  }
+}

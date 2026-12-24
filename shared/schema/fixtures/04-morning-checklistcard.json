@@ -1,0 +1,135 @@
+{
+  "spec": {
+    "format": 2,
+    "id": "w-morning-v2",
+    "title": "Morning Ritual",
+    "family": "medium",
+    "style": {
+      "theme": "cream",
+      "gradientDirection": "vertical",
+      "accent": "teal",
+      "font": "rounded",
+      "custom": {
+        "bg": "#FBF7EE",
+        "bgEnd": "#F2EAD7",
+        "ink": "#1C1917"
+      },
+      "border": "inset"
+    },
+    "state": [
+      {
+        "key": "habits",
+        "type": "checklist",
+        "initial": [
+          {
+            "label": "Hydrate",
+            "done": true
+          },
+          {
+            "label": "Mobility",
+            "done": true
+          },
+          {
+            "label": "Meditate",
+            "done": false
+          },
+          {
+            "label": "Top 3 Plan",
+            "done": false
+          }
+        ]
+      }
+    ],
+    "derived": [
+      {
+        "key": "doneCount",
+        "expr": {
+          "op": "countDone",
+          "args": [
+            {
+              "ref": "habits"
+            }
+          ]
+        }
+      },
+      {
+        "key": "totalCount",
+        "expr": {
+          "op": "length",
+          "args": [
+            {
+              "ref": "habits"
+            }
+          ]
+        }
+      }
+    ],
+    "layout": {
+      "shell": "checklistCard",
+      "slots": {
+        "header": {
+          "type": "hStack",
+          "spacing": 6,
+          "children": [
+            {
+              "type": "icon",
+              "name": "sun",
+              "size": 13,
+              "color": "amber",
+              "chip": true
+            },
+            {
+              "type": "text",
+              "content": "MORNING RITUAL",
+              "style": "kicker",
+              "color": "teal"
+            },
+            {
+              "type": "spacer"
+            },
+            {
+              "type": "badge",
+              "label": "{doneCount} of {totalCount}",
+              "color": "teal"
+            }
+          ]
+        },
+        "primary": {
+          "type": "checklist",
+          "items": "habits",
+          "checkedColor": "teal"
+        },
+        "secondary": {
+          "type": "dotMatrix",
+          "dots": 4,
+          "value": "doneCount",
+          "goal": "totalCount",
+          "color": "teal"
+        }
+      }
+    }
+  },
+  "expectedInitialState": {
+    "values": {
+      "habits": [
+        {
+          "label": "Hydrate",
+          "done": true
+        },
+        {
+          "label": "Mobility",
+          "done": true
+        },
+        {
+          "label": "Meditate",
+          "done": false
+        },
+        {
+          "label": "Top 3 Plan",
+          "done": false
+        }
+      ]
+    },
+    "undo": []
+  }
+}

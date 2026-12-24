@@ -1,0 +1,219 @@
+[
+  {
+    "name": "integer-number",
+    "input": {
+      "template": "{ml} ml",
+      "values": {
+        "ml": 1250
+      },
+      "derived": {}
+    },
+    "expected": "1250 ml"
+  },
+  {
+    "name": "one-decimal-number",
+    "input": {
+      "template": "{ratio}x",
+      "values": {
+        "ratio": 1.5
+      },
+      "derived": {}
+    },
+    "expected": "1.5x"
+  },
+  {
+    "name": "whole-float-as-int",
+    "input": {
+      "template": "{ratio}x",
+      "values": {
+        "ratio": 2
+      },
+      "derived": {}
+    },
+    "expected": "2x"
+  },
+  {
+    "name": "rounded-two-decimals",
+    "input": {
+      "template": "{ratio}x",
+      "values": {
+        "ratio": 3.14159
+      },
+      "derived": {}
+    },
+    "expected": "3.14x"
+  },
+  {
+    "name": "iso-date-formatted",
+    "input": {
+      "template": "Due {d}",
+      "values": {
+        "d": "2027-01-14T00:00:00.000Z"
+      },
+      "derived": {},
+      "stateTypes": {
+        "d": "date"
+      }
+    },
+    "expected": "Due Jan 14"
+  },
+  {
+    "name": "null-date-dash",
+    "input": {
+      "template": "Due {d}",
+      "values": {
+        "d": null
+      },
+      "derived": {},
+      "stateTypes": {
+        "d": "date"
+      }
+    },
+    "expected": "Due —"
+  },
+  {
+    "name": "list-comma-joined",
+    "input": {
+      "template": "Tags: {tags}",
+      "values": {
+        "tags": [
+          "Work",
+          "Urgent",
+          "iOS"
+        ]
+      },
+      "derived": {}
+    },
+    "expected": "Tags: Work, Urgent, iOS"
+  },
+  {
+    "name": "checklist-ratio",
+    "input": {
+      "template": "Done {tasks}",
+      "values": {
+        "tasks": [
+          {
+            "label": "A",
+            "done": true
+          },
+          {
+            "label": "B",
+            "done": false
+          },
+          {
+            "label": "C",
+            "done": true
+          }
+        ]
+      },
+      "derived": {}
+    },
+    "expected": "Done 2/3"
+  },
+  {
+    "name": "flag-on",
+    "input": {
+      "template": "Mode: {active}",
+      "values": {
+        "active": true
+      },
+      "derived": {}
+    },
+    "expected": "Mode: On"
+  },
+  {
+    "name": "flag-off",
+    "input": {
+      "template": "Mode: {active}",
+      "values": {
+        "active": false
+      },
+      "derived": {}
+    },
+    "expected": "Mode: Off"
+  },
+  {
+    "name": "null-value-dash",
+    "input": {
+      "template": "Note: {note}",
+      "values": {
+        "note": null
+      },
+      "derived": {}
+    },
+    "expected": "Note: —"
+  },
+  {
+    "name": "unknown-token-preserved",
+    "input": {
+      "template": "Missing {unknownKey}",
+      "values": {},
+      "derived": {}
+    },
+    "expected": "Missing {unknownKey}"
+  },
+  {
+    "name": "state-and-derived",
+    "input": {
+      "template": "{a} → {b}",
+      "values": {
+        "a": "Tozai"
+      },
+      "derived": {
+        "b": "Otemachi"
+      }
+    },
+    "expected": "Tozai → Otemachi"
+  },
+  {
+    "name": "derived-overrides-state",
+    "input": {
+      "template": "{v}",
+      "values": {
+        "v": "state"
+      },
+      "derived": {
+        "v": "derived"
+      }
+    },
+    "expected": "derived"
+  },
+  {
+    "name": "plain-literal",
+    "input": {
+      "template": "No placeholders here",
+      "values": {
+        "x": 1
+      },
+      "derived": {}
+    },
+    "expected": "No placeholders here"
+  },
+  {
+    "name": "series-comma-joined",
+    "input": {
+      "template": "{series}",
+      "values": {
+        "series": [
+          1,
+          2.5,
+          3
+        ]
+      },
+      "derived": {}
+    },
+    "expected": "1, 2.5, 3"
+  },
+  {
+    "name": "multiple-placeholders",
+    "input": {
+      "template": "{done} of {total}",
+      "values": {},
+      "derived": {
+        "done": 2,
+        "total": 4
+      }
+    },
+    "expected": "2 of 4"
+  }
+]

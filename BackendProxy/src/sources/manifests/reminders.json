@@ -1,0 +1,16 @@
+{
+  "kind": "reminders",
+  "version": 1,
+  "title": "Reminders",
+  "runsOn": "device",
+  "platforms": ["ios"],
+  "permission": "reminders",
+  "params": [],
+  "fields": [
+    { "name": "reminderCount", "type": "number" },
+    { "name": "reminderTitles", "type": "list" },
+    { "name": "reminders", "type": "checklist" }
+  ],
+  "refresh": { "min": "15min", "default": "30min" },
+  "writes": []
+}

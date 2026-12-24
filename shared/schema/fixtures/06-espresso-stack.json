@@ -1,0 +1,144 @@
+{
+  "spec": {
+    "format": 2,
+    "id": "w-espresso-v2",
+    "title": "Espresso Dial-In",
+    "family": "medium",
+    "style": {
+      "theme": "obsidian",
+      "gradientDirection": "diagonal",
+      "accent": "amber",
+      "font": "mono",
+      "custom": {
+        "bg": "#1A1412",
+        "bgEnd": "#29201B",
+        "ink": "#FAF5F0"
+      },
+      "border": "thin"
+    },
+    "state": [
+      {
+        "key": "dose",
+        "type": "number",
+        "initial": 18,
+        "min": 14,
+        "max": 22
+      },
+      {
+        "key": "taste",
+        "type": "choice",
+        "options": [
+          "Sour",
+          "Sweet",
+          "Bitter"
+        ],
+        "initial": "Sweet"
+      }
+    ],
+    "derived": [
+      {
+        "key": "yieldG",
+        "expr": {
+          "op": "mul",
+          "args": [
+            {
+              "ref": "dose"
+            },
+            2
+          ]
+        }
+      }
+    ],
+    "layout": {
+      "shell": "stack",
+      "slots": {
+        "primary": {
+          "type": "vStack",
+          "spacing": 7,
+          "align": "leading",
+          "children": [
+            {
+              "type": "hStack",
+              "spacing": 6,
+              "children": [
+                {
+                  "type": "icon",
+                  "name": "cup",
+                  "size": 13,
+                  "color": "amber",
+                  "chip": true
+                },
+                {
+                  "type": "text",
+                  "content": "DIAL-IN LAB",
+                  "style": "kicker",
+                  "color": "amber"
+                },
+                {
+                  "type": "spacer"
+                },
+                {
+                  "type": "badge",
+                  "label": "1:2 Ratio",
+                  "color": "amber"
+                }
+              ]
+            },
+            {
+              "type": "hStack",
+              "spacing": 10,
+              "children": [
+                {
+                  "type": "vStack",
+                  "spacing": 2,
+                  "align": "leading",
+                  "surface": "amber",
+                  "children": [
+                    {
+                      "type": "text",
+                      "content": "{dose}g : {yieldG}g",
+                      "style": "headline",
+                      "maxLines": 1
+                    },
+                    {
+                      "type": "text",
+                      "content": "28s · 93°C",
+                      "style": "caption",
+                      "color": "muted"
+                    }
+                  ]
+                },
+                {
+                  "type": "vStack",
+                  "spacing": 6,
+                  "align": "leading",
+                  "children": [
+                    {
+                      "type": "stepper",
+                      "value": "dose",
+                      "step": 0.5,
+                      "unit": "g",
+                      "color": "amber"
+                    },
+                    {
+                      "type": "statePicker",
+                      "value": "taste",
+                      "color": "mint"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  },
+  "expectedInitialState": {
+    "values": {
+      "dose": 18,
+      "taste": "Sweet"
+    },
+    "undo": []
+  }
+}

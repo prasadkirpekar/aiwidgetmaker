@@ -1,0 +1,101 @@
+{
+  "spec": {
+    "format": 2,
+    "id": "w-pickleball-v2",
+    "title": "Pickleball Score",
+    "family": "medium",
+    "style": {
+      "theme": "lime",
+      "accent": "green",
+      "font": "rounded"
+    },
+    "state": [
+      {
+        "key": "wins",
+        "type": "number",
+        "initial": 4,
+        "min": 0,
+        "max": 99
+      },
+      {
+        "key": "losses",
+        "type": "number",
+        "initial": 2,
+        "min": 0,
+        "max": 99
+      }
+    ],
+    "layout": {
+      "shell": "stack",
+      "slots": {
+        "primary": {
+          "type": "vStack",
+          "spacing": 8,
+          "align": "leading",
+          "children": [
+            {
+              "type": "hStack",
+              "spacing": 6,
+              "children": [
+                {
+                  "type": "icon",
+                  "name": "pickleball",
+                  "size": 13,
+                  "color": "green",
+                  "chip": true
+                },
+                {
+                  "type": "text",
+                  "content": "PICKLEBALL",
+                  "style": "kicker",
+                  "color": "green"
+                },
+                {
+                  "type": "spacer"
+                },
+                {
+                  "type": "actionButton",
+                  "label": "Undo",
+                  "tone": "undoPill",
+                  "action": {
+                    "type": "undo"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "scoreGrid",
+              "left": {
+                "label": "Wins",
+                "value": "wins",
+                "color": "green",
+                "action": {
+                  "type": "increment",
+                  "key": "wins",
+                  "step": 1
+                }
+              },
+              "right": {
+                "label": "Losses",
+                "value": "losses",
+                "color": "coral",
+                "action": {
+                  "type": "increment",
+                  "key": "losses",
+                  "step": 1
+                }
+              }
+            }
+          ]
+        }
+      }
+    }
+  },
+  "expectedInitialState": {
+    "values": {
+      "wins": 4,
+      "losses": 2
+    },
+    "undo": []
+  }
+}

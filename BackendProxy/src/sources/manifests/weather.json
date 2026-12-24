@@ -1,0 +1,31 @@
+{
+  "kind": "weather",
+  "version": 1,
+  "title": "Weather",
+  "runsOn": "server",
+  "platforms": ["ios", "android"],
+  "permission": "location-coarse",
+  "params": [
+    { "name": "place", "type": "text", "required": false, "default": "device" }
+  ],
+  "fields": [
+    { "name": "tempC", "type": "number" },
+    { "name": "tempF", "type": "number" },
+    { "name": "windMph", "type": "number" },
+    { "name": "precipProb", "type": "number" },
+    { "name": "uvIndex", "type": "number" },
+    { "name": "condition", "type": "text" },
+    { "name": "tempLabel", "type": "text" },
+    { "name": "tempCLabel", "type": "text" },
+    { "name": "windLabel", "type": "text" },
+    { "name": "precipLabel", "type": "text" },
+    { "name": "summaryLine", "type": "text" },
+    { "name": "bestHourLabel", "type": "text" },
+    { "name": "hourlyTemps", "type": "series" },
+    { "name": "hourlyLabels", "type": "list" },
+    { "name": "headline", "type": "text" },
+    { "name": "kicker", "type": "text" }
+  ],
+  "refresh": { "min": "15min", "default": "hourly" },
+  "writes": []
+}

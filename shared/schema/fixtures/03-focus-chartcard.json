@@ -1,0 +1,113 @@
+{
+  "spec": {
+    "format": 2,
+    "id": "w-focus-chart",
+    "title": "Focus Hours",
+    "family": "medium",
+    "style": {
+      "theme": "slate",
+      "gradientTo": "obsidian",
+      "gradientDirection": "diagonal",
+      "accent": "cyan",
+      "font": "humanist",
+      "border": "thin"
+    },
+    "state": [
+      {
+        "key": "hours",
+        "type": "number",
+        "initial": 28.5,
+        "min": 0,
+        "max": 100
+      },
+      {
+        "key": "daily",
+        "type": "series",
+        "initial": [
+          3,
+          5,
+          4.5,
+          6,
+          4,
+          3.5,
+          2.5
+        ]
+      },
+      {
+        "key": "days",
+        "type": "list",
+        "initial": [
+          "M",
+          "T",
+          "W",
+          "T",
+          "F",
+          "S",
+          "S"
+        ]
+      }
+    ],
+    "layout": {
+      "shell": "chartCard",
+      "slots": {
+        "header": {
+          "type": "hStack",
+          "spacing": 6,
+          "children": [
+            {
+              "type": "icon",
+              "name": "chart-bar",
+              "size": 13,
+              "color": "cyan",
+              "chip": true
+            },
+            {
+              "type": "text",
+              "content": "WEEKLY FOCUS",
+              "style": "kicker",
+              "color": "cyan"
+            }
+          ]
+        },
+        "primary": {
+          "type": "text",
+          "content": "{hours} hrs",
+          "style": "metric",
+          "maxLines": 1
+        },
+        "secondary": {
+          "type": "barChart",
+          "values": "daily",
+          "labels": "days",
+          "maxBars": 7,
+          "color": "cyan",
+          "highlightColor": "amber"
+        }
+      }
+    }
+  },
+  "expectedInitialState": {
+    "values": {
+      "hours": 28.5,
+      "daily": [
+        3,
+        5,
+        4.5,
+        6,
+        4,
+        3.5,
+        2.5
+      ],
+      "days": [
+        "M",
+        "T",
+        "W",
+        "T",
+        "F",
+        "S",
+        "S"
+      ]
+    },
+    "undo": []
+  }
+}

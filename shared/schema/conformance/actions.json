@@ -1,0 +1,533 @@
+[
+  {
+    "name": "increment-basic",
+    "input": {
+      "state": [
+        {
+          "key": "n",
+          "type": "number",
+          "initial": 2,
+          "min": 0,
+          "max": 10
+        }
+      ],
+      "actions": [
+        {
+          "type": "increment",
+          "key": "n",
+          "step": 3
+        }
+      ]
+    },
+    "expected": {
+      "values": {
+        "n": 5
+      },
+      "undoLength": 1
+    }
+  },
+  {
+    "name": "increment-clamp-max",
+    "input": {
+      "state": [
+        {
+          "key": "n",
+          "type": "number",
+          "initial": 8,
+          "min": 0,
+          "max": 10
+        }
+      ],
+      "actions": [
+        {
+          "type": "increment",
+          "key": "n",
+          "step": 5
+        }
+      ]
+    },
+    "expected": {
+      "values": {
+        "n": 10
+      },
+      "undoLength": 1
+    }
+  },
+  {
+    "name": "increment-clamp-min",
+    "input": {
+      "state": [
+        {
+          "key": "n",
+          "type": "number",
+          "initial": 1,
+          "min": 0,
+          "max": 10
+        }
+      ],
+      "actions": [
+        {
+          "type": "increment",
+          "key": "n",
+          "step": -5
+        }
+      ]
+    },
+    "expected": {
+      "values": {
+        "n": 0
+      },
+      "undoLength": 1
+    }
+  },
+  {
+    "name": "increment-wrap-high",
+    "input": {
+      "state": [
+        {
+          "key": "n",
+          "type": "number",
+          "initial": 9,
+          "min": 0,
+          "max": 10
+        }
+      ],
+      "actions": [
+        {
+          "type": "increment",
+          "key": "n",
+          "step": 2,
+          "wrap": true
+        }
+      ]
+    },
+    "expected": {
+      "values": {
+        "n": 0
+      },
+      "undoLength": 1
+    }
+  },
+  {
+    "name": "increment-wrap-low",
+    "input": {
+      "state": [
+        {
+          "key": "n",
+          "type": "number",
+          "initial": 0,
+          "min": 0,
+          "max": 10
+        }
+      ],
+      "actions": [
+        {
+          "type": "increment",
+          "key": "n",
+          "step": -1,
+          "wrap": true
+        }
+      ]
+    },
+    "expected": {
+      "values": {
+        "n": 10
+      },
+      "undoLength": 1
+    }
+  },
+  {
+    "name": "increment-noop-at-max",
+    "input": {
+      "state": [
+        {
+          "key": "n",
+          "type": "number",
+          "initial": 10,
+          "min": 0,
+          "max": 10
+        }
+      ],
+      "actions": [
+        {
+          "type": "increment",
+          "key": "n",
+          "step": 1
+        }
+      ]
+    },
+    "expected": {
+      "values": {
+        "n": 10
+      },
+      "undoLength": 0
+    }
+  },
+  {
+    "name": "toggle-item-on",
+    "input": {
+      "state": [
+        {
+          "key": "c",
+          "type": "checklist",
+          "initial": [
+            {
+              "label": "A",
+              "done": false
+            },
+            {
+              "label": "B",
+              "done": true
+            }
+          ]
+        }
+      ],
+      "actions": [
+        {
+          "type": "toggleItem",
+          "key": "c",
+          "index": 0
+        }
+      ]
+    },
+    "expected": {
+      "values": {
+        "c": [
+          {
+            "label": "A",
+            "done": true
+          },
+          {
+            "label": "B",
+            "done": true
+          }
+        ]
+      },
+      "undoLength": 1
+    }
+  },
+  {
+    "name": "toggle-item-off",
+    "input": {
+      "state": [
+        {
+          "key": "c",
+          "type": "checklist",
+          "initial": [
+            {
+              "label": "A",
+              "done": false
+            },
+            {
+              "label": "B",
+              "done": true
+            }
+          ]
+        }
+      ],
+      "actions": [
+        {
+          "type": "toggleItem",
+          "key": "c",
+          "index": 1
+        }
+      ]
+    },
+    "expected": {
+      "values": {
+        "c": [
+          {
+            "label": "A",
+            "done": false
+          },
+          {
+            "label": "B",
+            "done": false
+          }
+        ]
+      },
+      "undoLength": 1
+    }
+  },
+  {
+    "name": "toggle-item-oob-noop",
+    "input": {
+      "state": [
+        {
+          "key": "c",
+          "type": "checklist",
+          "initial": [
+            {
+              "label": "A",
+              "done": false
+            }
+          ]
+        }
+      ],
+      "actions": [
+        {
+          "type": "toggleItem",
+          "key": "c",
+          "index": 5
+        }
+      ]
+    },
+    "expected": {
+      "values": {
+        "c": [
+          {
+            "label": "A",
+            "done": false
+          }
+        ]
+      },
+      "undoLength": 0
+    }
+  },
+  {
+    "name": "toggle-flag-true",
+    "input": {
+      "state": [
+        {
+          "key": "f",
+          "type": "flag",
+          "initial": false
+        }
+      ],
+      "actions": [
+        {
+          "type": "toggleFlag",
+          "key": "f"
+        }
+      ]
+    },
+    "expected": {
+      "values": {
+        "f": true
+      },
+      "undoLength": 1
+    }
+  },
+  {
+    "name": "toggle-flag-twice",
+    "input": {
+      "state": [
+        {
+          "key": "f",
+          "type": "flag",
+          "initial": false
+        }
+      ],
+      "actions": [
+        {
+          "type": "toggleFlag",
+          "key": "f"
+        },
+        {
+          "type": "toggleFlag",
+          "key": "f"
+        }
+      ]
+    },
+    "expected": {
+      "values": {
+        "f": false
+      },
+      "undoLength": 2
+    }
+  },
+  {
+    "name": "cycle-advance",
+    "input": {
+      "state": [
+        {
+          "key": "m",
+          "type": "choice",
+          "options": [
+            "Low",
+            "Med",
+            "High"
+          ],
+          "initial": "Low"
+        }
+      ],
+      "actions": [
+        {
+          "type": "cycle",
+          "key": "m"
+        }
+      ]
+    },
+    "expected": {
+      "values": {
+        "m": "Med"
+      },
+      "undoLength": 1
+    }
+  },
+  {
+    "name": "cycle-wrap",
+    "input": {
+      "state": [
+        {
+          "key": "m",
+          "type": "choice",
+          "options": [
+            "Low",
+            "Med",
+            "High"
+          ],
+          "initial": "High"
+        }
+      ],
+      "actions": [
+        {
+          "type": "cycle",
+          "key": "m"
+        }
+      ]
+    },
+    "expected": {
+      "values": {
+        "m": "Low"
+      },
+      "undoLength": 1
+    }
+  },
+  {
+    "name": "set-valid-option",
+    "input": {
+      "state": [
+        {
+          "key": "m",
+          "type": "choice",
+          "options": [
+            "Low",
+            "Med",
+            "High"
+          ],
+          "initial": "Low"
+        }
+      ],
+      "actions": [
+        {
+          "type": "set",
+          "key": "m",
+          "value": "High"
+        }
+      ]
+    },
+    "expected": {
+      "values": {
+        "m": "High"
+      },
+      "undoLength": 1
+    }
+  },
+  {
+    "name": "set-invalid-noop",
+    "input": {
+      "state": [
+        {
+          "key": "m",
+          "type": "choice",
+          "options": [
+            "Low",
+            "Med",
+            "High"
+          ],
+          "initial": "Low"
+        }
+      ],
+      "actions": [
+        {
+          "type": "set",
+          "key": "m",
+          "value": "Extreme"
+        }
+      ]
+    },
+    "expected": {
+      "values": {
+        "m": "Low"
+      },
+      "undoLength": 0
+    }
+  },
+  {
+    "name": "undo-reverts-increment",
+    "input": {
+      "state": [
+        {
+          "key": "n",
+          "type": "number",
+          "initial": 4,
+          "min": 0,
+          "max": 10
+        }
+      ],
+      "actions": [
+        {
+          "type": "increment",
+          "key": "n",
+          "step": 2
+        },
+        {
+          "type": "undo"
+        }
+      ]
+    },
+    "expected": {
+      "values": {
+        "n": 4
+      },
+      "undoLength": 0
+    }
+  },
+  {
+    "name": "undo-empty-noop",
+    "input": {
+      "state": [
+        {
+          "key": "n",
+          "type": "number",
+          "initial": 4
+        }
+      ],
+      "actions": [
+        {
+          "type": "undo"
+        }
+      ]
+    },
+    "expected": {
+      "values": {
+        "n": 4
+      },
+      "undoLength": 0
+    }
+  },
+  {
+    "name": "non-mutating-refresh",
+    "input": {
+      "state": [
+        {
+          "key": "n",
+          "type": "number",
+          "initial": 4
+        }
+      ],
+      "actions": [
+        {
+          "type": "refresh"
+        }
+      ]
+    },
+    "expected": {
+      "values": {
+        "n": 4
+      },
+      "undoLength": 0
+    }
+  }
+]

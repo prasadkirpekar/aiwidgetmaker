@@ -1,0 +1,22 @@
+{
+  "kind": "health",
+  "version": 1,
+  "title": "Health & Activity",
+  "runsOn": "device",
+  "platforms": ["ios", "android"],
+  "permission": "health",
+  "params": [],
+  "fields": [
+    { "name": "steps", "type": "number" },
+    { "name": "activeKcal", "type": "number" },
+    { "name": "stepGoal", "type": "number" },
+    { "name": "stepGoalPct", "type": "number" },
+    { "name": "stepsLabel", "type": "text" },
+    { "name": "kcalLabel", "type": "text" },
+    { "name": "headline", "type": "text" },
+    { "name": "kicker", "type": "text" },
+    { "name": "bullets", "type": "list" }
+  ],
+  "refresh": { "min": "15min", "default": "30min" },
+  "writes": []
+}

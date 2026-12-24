@@ -1,0 +1,167 @@
+{
+  "spec": {
+    "format": 2,
+    "id": "w-water-v2",
+    "title": "Daily Hydration",
+    "family": "medium",
+    "style": {
+      "theme": "emerald",
+      "gradientTo": "teal",
+      "gradientDirection": "vertical",
+      "accent": "mint",
+      "font": "rounded"
+    },
+    "state": [
+      {
+        "key": "ml",
+        "type": "number",
+        "initial": 1250,
+        "min": 0,
+        "max": 4000
+      },
+      {
+        "key": "goal",
+        "type": "number",
+        "initial": 2000,
+        "min": 100,
+        "max": 6000
+      }
+    ],
+    "derived": [
+      {
+        "key": "remaining",
+        "expr": {
+          "op": "max",
+          "args": [
+            0,
+            {
+              "op": "sub",
+              "args": [
+                {
+                  "ref": "goal"
+                },
+                {
+                  "ref": "ml"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "key": "statusText",
+        "expr": {
+          "op": "if",
+          "args": [
+            {
+              "op": "gte",
+              "args": [
+                {
+                  "ref": "ml"
+                },
+                {
+                  "ref": "goal"
+                }
+              ]
+            },
+            "Goal reached!",
+            {
+              "op": "concat",
+              "args": [
+                {
+                  "ref": "remaining"
+                },
+                "ml left"
+              ]
+            }
+          ]
+        }
+      }
+    ],
+    "sources": [],
+    "layout": {
+      "shell": "splitRing",
+      "slots": {
+        "header": {
+          "type": "hStack",
+          "spacing": 6,
+          "children": [
+            {
+              "type": "icon",
+              "name": "drop",
+              "size": 13,
+              "color": "mint",
+              "chip": true
+            },
+            {
+              "type": "text",
+              "content": "HYDRATION",
+              "style": "kicker",
+              "color": "mint"
+            },
+            {
+              "type": "spacer"
+            },
+            {
+              "type": "actionButton",
+              "label": "Undo",
+              "tone": "undoPill",
+              "action": {
+                "type": "undo"
+              }
+            }
+          ]
+        },
+        "primary": {
+          "type": "vStack",
+          "spacing": 2,
+          "align": "leading",
+          "children": [
+            {
+              "type": "text",
+              "content": "{ml} ml",
+              "style": "metric",
+              "maxLines": 1
+            },
+            {
+              "type": "text",
+              "content": "{statusText}",
+              "style": "caption",
+              "maxLines": 1,
+              "color": "muted"
+            }
+          ]
+        },
+        "secondary": {
+          "type": "progressRing",
+          "value": "ml",
+          "goal": "goal",
+          "unit": "ml",
+          "color": "mint"
+        },
+        "actions": {
+          "type": "quickAddRow",
+          "value": "ml",
+          "amounts": [
+            250,
+            500
+          ],
+          "unit": "ml",
+          "color": "mint"
+        }
+      }
+    },
+    "accessory": {
+      "title": "{ml} ml",
+      "subtitle": "{remaining} left",
+      "icon": "drop"
+    }
+  },
+  "expectedInitialState": {
+    "values": {
+      "ml": 1250,
+      "goal": 2000
+    },
+    "undo": []
+  }
+}

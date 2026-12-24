@@ -1,0 +1,84 @@
+{
+  "spec": {
+    "format": 2,
+    "id": "w-launch-v2",
+    "title": "Launch Countdown",
+    "family": "medium",
+    "style": {
+      "theme": "berry",
+      "gradientTo": "plum",
+      "gradientDirection": "diagonal",
+      "accent": "amber",
+      "font": "geometric"
+    },
+    "state": [
+      {
+        "key": "launchDate",
+        "type": "date",
+        "initial": "2027-01-14T00:00:00.000Z"
+      }
+    ],
+    "derived": [
+      {
+        "key": "daysLeft",
+        "expr": {
+          "op": "daysUntil",
+          "args": [
+            {
+              "ref": "launchDate"
+            }
+          ]
+        }
+      }
+    ],
+    "layout": {
+      "shell": "countdownHero",
+      "slots": {
+        "header": {
+          "type": "hStack",
+          "spacing": 6,
+          "children": [
+            {
+              "type": "icon",
+              "name": "flag",
+              "size": 13,
+              "color": "amber",
+              "chip": true
+            },
+            {
+              "type": "text",
+              "content": "SHIP DAY",
+              "style": "kicker",
+              "color": "amber"
+            },
+            {
+              "type": "spacer"
+            },
+            {
+              "type": "badge",
+              "label": "{launchDate}",
+              "color": "amber"
+            }
+          ]
+        },
+        "primary": {
+          "type": "text",
+          "content": "{daysLeft} days",
+          "style": "metric"
+        },
+        "secondary": {
+          "type": "relativeDate",
+          "date": "launchDate",
+          "style": "relative",
+          "color": "muted"
+        }
+      }
+    }
+  },
+  "expectedInitialState": {
+    "values": {
+      "launchDate": "2027-01-14T00:00:00.000Z"
+    },
+    "undo": []
+  }
+}

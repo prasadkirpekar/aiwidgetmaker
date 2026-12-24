@@ -1,0 +1,94 @@
+{
+  "spec": {
+    "format": 2,
+    "id": "w-odpt-custom",
+    "title": "Tozai Live",
+    "family": "medium",
+    "style": {
+      "theme": "sky",
+      "accent": "amber",
+      "font": "geometric"
+    },
+    "state": [
+      {
+        "key": "delayMin",
+        "type": "number",
+        "initial": 2,
+        "min": 0,
+        "max": 120,
+        "from": {
+          "source": "transit",
+          "field": "delayMin"
+        }
+      },
+      {
+        "key": "statusText",
+        "type": "text",
+        "initial": "Minor delay",
+        "from": {
+          "source": "transit",
+          "field": "statusText"
+        }
+      }
+    ],
+    "sources": [
+      {
+        "id": "transit",
+        "kind": "myOdpt",
+        "refresh": "15min"
+      }
+    ],
+    "layout": {
+      "shell": "heroMetric",
+      "slots": {
+        "header": {
+          "type": "hStack",
+          "spacing": 6,
+          "children": [
+            {
+              "type": "icon",
+              "name": "train",
+              "size": 13,
+              "color": "amber",
+              "chip": true
+            },
+            {
+              "type": "text",
+              "content": "TOZAI LIVE",
+              "style": "kicker",
+              "color": "amber"
+            },
+            {
+              "type": "spacer"
+            },
+            {
+              "type": "badge",
+              "label": "{statusText}",
+              "color": "amber"
+            }
+          ]
+        },
+        "primary": {
+          "type": "text",
+          "content": "{delayMin} min",
+          "style": "metric"
+        },
+        "actions": {
+          "type": "actionButton",
+          "label": "Refresh",
+          "tone": "subtle",
+          "action": {
+            "type": "refresh"
+          }
+        }
+      }
+    }
+  },
+  "expectedInitialState": {
+    "values": {
+      "delayMin": 2,
+      "statusText": "Minor delay"
+    },
+    "undo": []
+  }
+}

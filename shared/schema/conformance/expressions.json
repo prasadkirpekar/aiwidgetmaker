@@ -1,0 +1,959 @@
+[
+  {
+    "name": "add-integers",
+    "input": {
+      "now": "2026-12-24T00:00:00.000Z",
+      "state": [
+        {
+          "key": "a",
+          "type": "number",
+          "initial": 4
+        },
+        {
+          "key": "b",
+          "type": "number",
+          "initial": 7
+        }
+      ],
+      "derived": [
+        {
+          "key": "r",
+          "expr": {
+            "op": "add",
+            "args": [
+              {
+                "ref": "a"
+              },
+              {
+                "ref": "b"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "expected": {
+      "r": 11
+    }
+  },
+  {
+    "name": "add-variadic",
+    "input": {
+      "now": "2026-12-24T00:00:00.000Z",
+      "state": [],
+      "derived": [
+        {
+          "key": "r",
+          "expr": {
+            "op": "add",
+            "args": [
+              1,
+              2,
+              3,
+              4
+            ]
+          }
+        }
+      ]
+    },
+    "expected": {
+      "r": 10
+    }
+  },
+  {
+    "name": "sub-positive",
+    "input": {
+      "now": "2026-12-24T00:00:00.000Z",
+      "state": [
+        {
+          "key": "goal",
+          "type": "number",
+          "initial": 2000
+        },
+        {
+          "key": "ml",
+          "type": "number",
+          "initial": 1250
+        }
+      ],
+      "derived": [
+        {
+          "key": "r",
+          "expr": {
+            "op": "sub",
+            "args": [
+              {
+                "ref": "goal"
+              },
+              {
+                "ref": "ml"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "expected": {
+      "r": 750
+    }
+  },
+  {
+    "name": "mul-ratio",
+    "input": {
+      "now": "2026-12-24T00:00:00.000Z",
+      "state": [
+        {
+          "key": "dose",
+          "type": "number",
+          "initial": 18
+        }
+      ],
+      "derived": [
+        {
+          "key": "r",
+          "expr": {
+            "op": "mul",
+            "args": [
+              {
+                "ref": "dose"
+              },
+              2
+            ]
+          }
+        }
+      ]
+    },
+    "expected": {
+      "r": 36
+    }
+  },
+  {
+    "name": "div-normal",
+    "input": {
+      "now": "2026-12-24T00:00:00.000Z",
+      "state": [],
+      "derived": [
+        {
+          "key": "r",
+          "expr": {
+            "op": "div",
+            "args": [
+              10,
+              4
+            ]
+          }
+        }
+      ]
+    },
+    "expected": {
+      "r": 2.5
+    }
+  },
+  {
+    "name": "div-by-zero",
+    "input": {
+      "now": "2026-12-24T00:00:00.000Z",
+      "state": [],
+      "derived": [
+        {
+          "key": "r",
+          "expr": {
+            "op": "div",
+            "args": [
+              10,
+              0
+            ]
+          }
+        }
+      ]
+    },
+    "expected": {
+      "r": 0
+    }
+  },
+  {
+    "name": "min-values",
+    "input": {
+      "now": "2026-12-24T00:00:00.000Z",
+      "state": [],
+      "derived": [
+        {
+          "key": "r",
+          "expr": {
+            "op": "min",
+            "args": [
+              9,
+              3,
+              7
+            ]
+          }
+        }
+      ]
+    },
+    "expected": {
+      "r": 3
+    }
+  },
+  {
+    "name": "max-clamp-zero",
+    "input": {
+      "now": "2026-12-24T00:00:00.000Z",
+      "state": [],
+      "derived": [
+        {
+          "key": "r",
+          "expr": {
+            "op": "max",
+            "args": [
+              0,
+              -15
+            ]
+          }
+        }
+      ]
+    },
+    "expected": {
+      "r": 0
+    }
+  },
+  {
+    "name": "round-default",
+    "input": {
+      "now": "2026-12-24T00:00:00.000Z",
+      "state": [],
+      "derived": [
+        {
+          "key": "r",
+          "expr": {
+            "op": "round",
+            "args": [
+              3.6
+            ]
+          }
+        }
+      ]
+    },
+    "expected": {
+      "r": 4
+    }
+  },
+  {
+    "name": "round-2dp",
+    "input": {
+      "now": "2026-12-24T00:00:00.000Z",
+      "state": [],
+      "derived": [
+        {
+          "key": "r",
+          "expr": {
+            "op": "round",
+            "args": [
+              3.14159,
+              2
+            ]
+          }
+        }
+      ]
+    },
+    "expected": {
+      "r": 3.14
+    }
+  },
+  {
+    "name": "concat-mixed",
+    "input": {
+      "now": "2026-12-24T00:00:00.000Z",
+      "state": [
+        {
+          "key": "n",
+          "type": "number",
+          "initial": 750
+        }
+      ],
+      "derived": [
+        {
+          "key": "r",
+          "expr": {
+            "op": "concat",
+            "args": [
+              {
+                "ref": "n"
+              },
+              " ml left"
+            ]
+          }
+        }
+      ]
+    },
+    "expected": {
+      "r": "750 ml left"
+    }
+  },
+  {
+    "name": "concat-decimal",
+    "input": {
+      "now": "2026-12-24T00:00:00.000Z",
+      "state": [],
+      "derived": [
+        {
+          "key": "r",
+          "expr": {
+            "op": "concat",
+            "args": [
+              1.5,
+              " km"
+            ]
+          }
+        }
+      ]
+    },
+    "expected": {
+      "r": "1.5 km"
+    }
+  },
+  {
+    "name": "concat-integer-format",
+    "input": {
+      "now": "2026-12-24T00:00:00.000Z",
+      "state": [],
+      "derived": [
+        {
+          "key": "r",
+          "expr": {
+            "op": "concat",
+            "args": [
+              2,
+              " min"
+            ]
+          }
+        }
+      ]
+    },
+    "expected": {
+      "r": "2 min"
+    }
+  },
+  {
+    "name": "coalesce-first-non-empty",
+    "input": {
+      "now": "2026-12-24T00:00:00.000Z",
+      "state": [
+        {
+          "key": "a",
+          "type": "text",
+          "initial": ""
+        },
+        {
+          "key": "b",
+          "type": "text",
+          "initial": "Fallback"
+        }
+      ],
+      "derived": [
+        {
+          "key": "r",
+          "expr": {
+            "op": "coalesce",
+            "args": [
+              {
+                "ref": "a"
+              },
+              {
+                "ref": "b"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "expected": {
+      "r": "Fallback"
+    }
+  },
+  {
+    "name": "coalesce-skip-null",
+    "input": {
+      "now": "2026-12-24T00:00:00.000Z",
+      "state": [],
+      "derived": [
+        {
+          "key": "r",
+          "expr": {
+            "op": "coalesce",
+            "args": [
+              null,
+              "",
+              "OK"
+            ]
+          }
+        }
+      ]
+    },
+    "expected": {
+      "r": "OK"
+    }
+  },
+  {
+    "name": "if-true-branch",
+    "input": {
+      "now": "2026-12-24T00:00:00.000Z",
+      "state": [
+        {
+          "key": "d",
+          "type": "number",
+          "initial": 5
+        }
+      ],
+      "derived": [
+        {
+          "key": "r",
+          "expr": {
+            "op": "if",
+            "args": [
+              {
+                "op": "gte",
+                "args": [
+                  {
+                    "ref": "d"
+                  },
+                  1
+                ]
+              },
+              "Delayed",
+              "On time"
+            ]
+          }
+        }
+      ]
+    },
+    "expected": {
+      "r": "Delayed"
+    }
+  },
+  {
+    "name": "if-false-branch",
+    "input": {
+      "now": "2026-12-24T00:00:00.000Z",
+      "state": [
+        {
+          "key": "d",
+          "type": "number",
+          "initial": 0
+        }
+      ],
+      "derived": [
+        {
+          "key": "r",
+          "expr": {
+            "op": "if",
+            "args": [
+              {
+                "op": "gte",
+                "args": [
+                  {
+                    "ref": "d"
+                  },
+                  1
+                ]
+              },
+              "Delayed",
+              "On time"
+            ]
+          }
+        }
+      ]
+    },
+    "expected": {
+      "r": "On time"
+    }
+  },
+  {
+    "name": "length-checklist",
+    "input": {
+      "now": "2026-12-24T00:00:00.000Z",
+      "state": [
+        {
+          "key": "c",
+          "type": "checklist",
+          "initial": [
+            {
+              "label": "A",
+              "done": true
+            },
+            {
+              "label": "B",
+              "done": false
+            },
+            {
+              "label": "C",
+              "done": true
+            }
+          ]
+        }
+      ],
+      "derived": [
+        {
+          "key": "r",
+          "expr": {
+            "op": "length",
+            "args": [
+              {
+                "ref": "c"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "expected": {
+      "r": 3
+    }
+  },
+  {
+    "name": "length-text",
+    "input": {
+      "now": "2026-12-24T00:00:00.000Z",
+      "state": [
+        {
+          "key": "s",
+          "type": "text",
+          "initial": "Tokyo"
+        }
+      ],
+      "derived": [
+        {
+          "key": "r",
+          "expr": {
+            "op": "length",
+            "args": [
+              {
+                "ref": "s"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "expected": {
+      "r": 5
+    }
+  },
+  {
+    "name": "length-series",
+    "input": {
+      "now": "2026-12-24T00:00:00.000Z",
+      "state": [
+        {
+          "key": "arr",
+          "type": "series",
+          "initial": [
+            1,
+            2,
+            3,
+            4
+          ]
+        }
+      ],
+      "derived": [
+        {
+          "key": "r",
+          "expr": {
+            "op": "length",
+            "args": [
+              {
+                "ref": "arr"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "expected": {
+      "r": 4
+    }
+  },
+  {
+    "name": "count-done",
+    "input": {
+      "now": "2026-12-24T00:00:00.000Z",
+      "state": [
+        {
+          "key": "c",
+          "type": "checklist",
+          "initial": [
+            {
+              "label": "A",
+              "done": true
+            },
+            {
+              "label": "B",
+              "done": false
+            },
+            {
+              "label": "C",
+              "done": true
+            }
+          ]
+        }
+      ],
+      "derived": [
+        {
+          "key": "r",
+          "expr": {
+            "op": "countDone",
+            "args": [
+              {
+                "ref": "c"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "expected": {
+      "r": 2
+    }
+  },
+  {
+    "name": "eq-true",
+    "input": {
+      "now": "2026-12-24T00:00:00.000Z",
+      "state": [
+        {
+          "key": "mode",
+          "type": "text",
+          "initial": "Pro"
+        }
+      ],
+      "derived": [
+        {
+          "key": "r",
+          "expr": {
+            "op": "eq",
+            "args": [
+              {
+                "ref": "mode"
+              },
+              "Pro"
+            ]
+          }
+        }
+      ]
+    },
+    "expected": {
+      "r": true
+    }
+  },
+  {
+    "name": "eq-false",
+    "input": {
+      "now": "2026-12-24T00:00:00.000Z",
+      "state": [],
+      "derived": [
+        {
+          "key": "r",
+          "expr": {
+            "op": "eq",
+            "args": [
+              1,
+              2
+            ]
+          }
+        }
+      ]
+    },
+    "expected": {
+      "r": false
+    }
+  },
+  {
+    "name": "gte-equal",
+    "input": {
+      "now": "2026-12-24T00:00:00.000Z",
+      "state": [],
+      "derived": [
+        {
+          "key": "r",
+          "expr": {
+            "op": "gte",
+            "args": [
+              5,
+              5
+            ]
+          }
+        }
+      ]
+    },
+    "expected": {
+      "r": true
+    }
+  },
+  {
+    "name": "lte-true",
+    "input": {
+      "now": "2026-12-24T00:00:00.000Z",
+      "state": [],
+      "derived": [
+        {
+          "key": "r",
+          "expr": {
+            "op": "lte",
+            "args": [
+              3,
+              5
+            ]
+          }
+        }
+      ]
+    },
+    "expected": {
+      "r": true
+    }
+  },
+  {
+    "name": "and-true",
+    "input": {
+      "now": "2026-12-24T00:00:00.000Z",
+      "state": [],
+      "derived": [
+        {
+          "key": "r",
+          "expr": {
+            "op": "and",
+            "args": [
+              true,
+              true
+            ]
+          }
+        }
+      ]
+    },
+    "expected": {
+      "r": true
+    }
+  },
+  {
+    "name": "and-false",
+    "input": {
+      "now": "2026-12-24T00:00:00.000Z",
+      "state": [],
+      "derived": [
+        {
+          "key": "r",
+          "expr": {
+            "op": "and",
+            "args": [
+              true,
+              false
+            ]
+          }
+        }
+      ]
+    },
+    "expected": {
+      "r": false
+    }
+  },
+  {
+    "name": "or-true",
+    "input": {
+      "now": "2026-12-24T00:00:00.000Z",
+      "state": [],
+      "derived": [
+        {
+          "key": "r",
+          "expr": {
+            "op": "or",
+            "args": [
+              false,
+              true
+            ]
+          }
+        }
+      ]
+    },
+    "expected": {
+      "r": true
+    }
+  },
+  {
+    "name": "not-false",
+    "input": {
+      "now": "2026-12-24T00:00:00.000Z",
+      "state": [],
+      "derived": [
+        {
+          "key": "r",
+          "expr": {
+            "op": "not",
+            "args": [
+              false
+            ]
+          }
+        }
+      ]
+    },
+    "expected": {
+      "r": true
+    }
+  },
+  {
+    "name": "exists-empty-string",
+    "input": {
+      "now": "2026-12-24T00:00:00.000Z",
+      "state": [
+        {
+          "key": "t",
+          "type": "text",
+          "initial": ""
+        }
+      ],
+      "derived": [
+        {
+          "key": "r",
+          "expr": {
+            "op": "exists",
+            "args": [
+              {
+                "ref": "t"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "expected": {
+      "r": false
+    }
+  },
+  {
+    "name": "exists-non-empty",
+    "input": {
+      "now": "2026-12-24T00:00:00.000Z",
+      "state": [
+        {
+          "key": "t",
+          "type": "text",
+          "initial": "Hi"
+        }
+      ],
+      "derived": [
+        {
+          "key": "r",
+          "expr": {
+            "op": "exists",
+            "args": [
+              {
+                "ref": "t"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "expected": {
+      "r": true
+    }
+  },
+  {
+    "name": "days-until-future",
+    "input": {
+      "now": "2026-12-24T00:00:00.000Z",
+      "state": [
+        {
+          "key": "d",
+          "type": "date",
+          "initial": "2027-01-14T00:00:00.000Z"
+        }
+      ],
+      "derived": [
+        {
+          "key": "r",
+          "expr": {
+            "op": "daysUntil",
+            "args": [
+              {
+                "ref": "d"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "expected": {
+      "r": 21
+    }
+  },
+  {
+    "name": "days-until-past",
+    "input": {
+      "now": "2026-12-24T00:00:00.000Z",
+      "state": [
+        {
+          "key": "d",
+          "type": "date",
+          "initial": "2026-12-20T00:00:00.000Z"
+        }
+      ],
+      "derived": [
+        {
+          "key": "r",
+          "expr": {
+            "op": "daysUntil",
+            "args": [
+              {
+                "ref": "d"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "expected": {
+      "r": -4
+    }
+  },
+  {
+    "name": "derived-dependency-order",
+    "input": {
+      "now": "2026-12-24T00:00:00.000Z",
+      "state": [
+        {
+          "key": "x",
+          "type": "number",
+          "initial": 10
+        }
+      ],
+      "derived": [
+        {
+          "key": "b",
+          "expr": {
+            "op": "mul",
+            "args": [
+              {
+                "ref": "a"
+              },
+              3
+            ]
+          }
+        },
+        {
+          "key": "a",
+          "expr": {
+            "op": "add",
+            "args": [
+              {
+                "ref": "x"
+              },
+              5
+            ]
+          }
+        }
+      ]
+    },
+    "expected": {
+      "a": 15,
+      "b": 45
+    }
+  }
+]

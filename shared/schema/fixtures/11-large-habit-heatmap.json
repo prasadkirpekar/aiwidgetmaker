@@ -1,0 +1,134 @@
+{
+  "spec": {
+    "format": 2,
+    "id": "w-streak-lg",
+    "title": "Code Streak",
+    "family": "large",
+    "style": {
+      "theme": "slate",
+      "gradientTo": "cobalt",
+      "gradientDirection": "vertical",
+      "accent": "mint",
+      "font": "mono"
+    },
+    "state": [
+      {
+        "key": "streak",
+        "type": "number",
+        "initial": 14,
+        "min": 0,
+        "max": 365
+      },
+      {
+        "key": "heat",
+        "type": "series",
+        "initial": [
+          1,
+          2,
+          0,
+          3,
+          2,
+          4,
+          3,
+          2,
+          3,
+          4,
+          1,
+          2,
+          3,
+          4
+        ]
+      },
+      {
+        "key": "tasks",
+        "type": "checklist",
+        "initial": [
+          {
+            "label": "Review PRs",
+            "done": true
+          },
+          {
+            "label": "Ship feature",
+            "done": false
+          }
+        ]
+      }
+    ],
+    "layout": {
+      "shell": "chartCard",
+      "slots": {
+        "header": {
+          "type": "hStack",
+          "spacing": 6,
+          "children": [
+            {
+              "type": "icon",
+              "name": "code",
+              "size": 14,
+              "color": "mint",
+              "chip": true
+            },
+            {
+              "type": "text",
+              "content": "CODE STREAK",
+              "style": "kicker",
+              "color": "mint"
+            },
+            {
+              "type": "spacer"
+            },
+            {
+              "type": "badge",
+              "label": "{streak}d",
+              "color": "mint"
+            }
+          ]
+        },
+        "primary": {
+          "type": "heatmap",
+          "values": "heat",
+          "columns": 7,
+          "color": "mint",
+          "maxIntensity": 4
+        },
+        "secondary": {
+          "type": "checklist",
+          "items": "tasks",
+          "checkedColor": "mint"
+        }
+      }
+    }
+  },
+  "expectedInitialState": {
+    "values": {
+      "streak": 14,
+      "heat": [
+        1,
+        2,
+        0,
+        3,
+        2,
+        4,
+        3,
+        2,
+        3,
+        4,
+        1,
+        2,
+        3,
+        4
+      ],
+      "tasks": [
+        {
+          "label": "Review PRs",
+          "done": true
+        },
+        {
+          "label": "Ship feature",
+          "done": false
+        }
+      ]
+    },
+    "undo": []
+  }
+}

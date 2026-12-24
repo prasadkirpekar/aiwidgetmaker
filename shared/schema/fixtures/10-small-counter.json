@@ -1,0 +1,67 @@
+{
+  "spec": {
+    "format": 2,
+    "id": "w-coffee-sm",
+    "title": "Espresso Counter",
+    "family": "small",
+    "style": {
+      "theme": "amber",
+      "accent": "coral",
+      "font": "rounded"
+    },
+    "state": [
+      {
+        "key": "cups",
+        "type": "number",
+        "initial": 2,
+        "min": 0,
+        "max": 12
+      }
+    ],
+    "layout": {
+      "shell": "heroMetric",
+      "slots": {
+        "header": {
+          "type": "hStack",
+          "spacing": 4,
+          "children": [
+            {
+              "type": "icon",
+              "name": "cup",
+              "size": 12,
+              "color": "coral",
+              "chip": true
+            },
+            {
+              "type": "text",
+              "content": "COFFEE",
+              "style": "kicker",
+              "color": "coral"
+            }
+          ]
+        },
+        "primary": {
+          "type": "text",
+          "content": "{cups} cups",
+          "style": "metric"
+        },
+        "actions": {
+          "type": "actionButton",
+          "label": "+1 Cup",
+          "tone": "primary",
+          "action": {
+            "type": "increment",
+            "key": "cups",
+            "step": 1
+          }
+        }
+      }
+    }
+  },
+  "expectedInitialState": {
+    "values": {
+      "cups": 2
+    },
+    "undo": []
+  }
+}
