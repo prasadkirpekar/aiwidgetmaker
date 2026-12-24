@@ -111,16 +111,14 @@ describe("BYOK provider relay security & formatting", () => {
     expect(cfg.safetyFallback).toBe("openai/gpt-5.4-mini");
   });
 
-  it("runHostedV2Model calls anthropic/ with native messages + tool_use and extracts input", async () => {
+  it("runHostedV2Model calls anthropic/ without 65KB tool schema (MCP-style raw JSON + cached system)", async () => {
     const calls: Array<{ model: string; input: Record<string, unknown> }> = [];
     const mockEnv = {
       AI: {
         async run(model: string, input: Record<string, unknown>) {
           calls.push({ model, input });
           return {
-            content: [
-              { type: "tool_use", id: "toolu_1", name: "emit_widget", input: { format: 2, ok: true } },
-            ],
+            content: [{ type: "text", text: '{"format":2,"ok":true}' }],
           };
         },
       },
@@ -137,6 +135,7 @@ describe("BYOK provider relay security & formatting", () => {
     expect(res.content).toBe('{"format":2,"ok":true}');
     expect(calls.length).toBe(1);
     expect(calls[0].model).toBe("anthropic/claude-sonnet-4-6");
+    expect(calls[0].input.temperature).toBe(0.2);
     expect(calls[0].input.system).toEqual([
       {
         type: "text",
@@ -145,11 +144,21 @@ describe("BYOK provider relay security & formatting", () => {
       },
     ]);
     expect(calls[0].input.messages).toEqual([{ role: "user", content: "user prompt" }]);
-    expect(calls[0].input.tool_choice).toEqual({ type: "tool", name: "emit_widget" });
-    expect(Array.isArray(calls[0].input.tools)).toBe(true);
-    const tool = (calls[0].input.tools as Array<{ input_schema?: unknown; cache_control?: unknown }>)[0];
-    expect(typeof tool.input_schema).toBe("object");
-    expect(tool.cache_control).toEqual({ type: "ephemeral" });
+    expect(calls[0].input.tools).toBeUndefined();
+    expect(calls[0].input.tool_choice).toBeUndefined();
+
+    const relay = buildProviderRelayRequest({
+      provider: "anthropic",
+      model: "claude-sonnet-4-6",
+      systemPrompt: "sys",
+      userPrompt: "usr",
+      useSchema: true,
+    });
+    expect(relay.body.tools).toBeUndefined();
+    expect(relay.body.tool_choice).toBeUndefined();
+    expect(relay.body.system).toEqual([
+      { type: "text", text: "sys", cache_control: { type: "ephemeral" } },
+    ]);
   });
 
   it("runHostedV2Model options-object overload forwards custom jsonSchema and falls back to openai/gpt-5.4", async () => {

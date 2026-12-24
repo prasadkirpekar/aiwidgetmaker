@@ -6,7 +6,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { modelJsonSchema } from "../src/engine/export/jsonSchema";
 import { orchestrateHosted, type AttemptLogEntry } from "../src/engine/generate";
-import { extractProviderOutput, getAnthropicInputSchema } from "../src/engine/providers";
+import { extractProviderOutput } from "../src/engine/providers";
 import type { Capabilities, Spec } from "../src/engine/schema";
 import { resolveAIConfig, type Env } from "../src/types";
 
@@ -118,6 +118,7 @@ async function callGateway(args: {
       body: JSON.stringify({
         model: cleanModel,
         max_tokens: 4096,
+        temperature: 0.2,
         system: [
           {
             type: "text",
@@ -126,15 +127,6 @@ async function callGateway(args: {
           },
         ],
         messages: [{ role: "user", content: args.userPrompt }],
-        tools: [
-          {
-            name: "emit_widget",
-            description: "Emit Widget Engine v2 envelope JSON.",
-            input_schema: getAnthropicInputSchema(),
-            cache_control: { type: "ephemeral" },
-          },
-        ],
-        tool_choice: { type: "tool", name: "emit_widget" },
       }),
     });
     const text = await resp.text();

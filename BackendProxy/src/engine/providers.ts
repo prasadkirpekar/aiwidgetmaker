@@ -1,7 +1,5 @@
-import { z } from "zod";
 import { resolveAIConfig, type Env } from "../types";
 import { modelJsonSchema } from "./export/jsonSchema";
-import { ModelEnvelopeSchema } from "./schema";
 
 export type ProviderID = "openai" | "anthropic" | "gemini" | "custom";
 
@@ -18,20 +16,10 @@ export type ProviderRelayRequest = {
 };
 
 let cachedModelSchema: Record<string, unknown> | null = null;
-let cachedAnthropicSchema: Record<string, unknown> | null = null;
 
 function getModelSchema(): Record<string, unknown> {
   if (!cachedModelSchema) cachedModelSchema = modelJsonSchema();
   return cachedModelSchema;
-}
-
-export function getAnthropicInputSchema(): Record<string, unknown> {
-  if (!cachedAnthropicSchema) {
-    cachedAnthropicSchema = z.toJSONSchema(ModelEnvelopeSchema, {
-      target: "draft-2020-12",
-    }) as Record<string, unknown>;
-  }
-  return cachedAnthropicSchema;
 }
 
 function isOpenAIReasoningModel(model: string): boolean {
@@ -98,26 +86,18 @@ export function buildProviderRelayRequest(opts: {
     const body: Record<string, unknown> = {
       model: cleanModel,
       max_tokens: 4096,
-      system: [
-        {
-          type: "text",
-          text: systemPrompt,
-          cache_control: { type: "ephemeral" },
-        },
-      ],
+      temperature: 0.2,
+      system: useSchema
+        ? [
+            {
+              type: "text",
+              text: systemPrompt,
+              cache_control: { type: "ephemeral" },
+            },
+          ]
+        : systemPrompt,
       messages: [{ role: "user", content: userPrompt }],
     };
-    if (useSchema) {
-      body.tools = [
-        {
-          name: "emit_widget",
-          description: "Emit Widget Engine v2 envelope JSON.",
-          input_schema: getAnthropicInputSchema(),
-          cache_control: { type: "ephemeral" },
-        },
-      ];
-      body.tool_choice = { type: "tool", name: "emit_widget" };
-    }
     return {
       provider: "anthropic",
       path: "/v1/messages",
@@ -262,34 +242,52 @@ async function callSingleHostedV2(
   let res: unknown;
 
   if (model.startsWith("anthropic/")) {
-    const toolPayload: Record<string, unknown> = {
-      max_tokens: 4096,
-      system: [
-        {
-          type: "text",
-          text: systemPrompt,
-          cache_control: { type: "ephemeral" },
-        },
-      ],
-      messages: [{ role: "user", content: userPrompt }],
-      tools: [
-        {
-          name: "emit_widget",
-          description: "Emit the requested structured JSON payload.",
-          input_schema: customSchema ?? getAnthropicInputSchema(),
-          cache_control: { type: "ephemeral" },
-        },
-      ],
-      tool_choice: { type: "tool", name: "emit_widget" },
-    };
-    const plainPayload: Record<string, unknown> = {
-      max_tokens: 4096,
-      system: systemPrompt,
-      messages: [{ role: "user", content: userPrompt }],
-    };
+    const cachedSystem = [
+      {
+        type: "text",
+        text: systemPrompt,
+        cache_control: { type: "ephemeral" },
+      },
+    ];
+    const attempts: Array<Record<string, unknown>> = customSchema
+      ? [
+          {
+            max_tokens: 4096,
+            system: cachedSystem,
+            messages: [{ role: "user", content: userPrompt }],
+            tools: [
+              {
+                name: "emit_widget",
+                description: "Emit the requested structured JSON payload.",
+                input_schema: customSchema,
+                cache_control: { type: "ephemeral" },
+              },
+            ],
+            tool_choice: { type: "tool", name: "emit_widget" },
+          },
+          {
+            max_tokens: 4096,
+            system: systemPrompt,
+            messages: [{ role: "user", content: userPrompt }],
+          },
+        ]
+      : [
+          {
+            max_tokens: 4096,
+            temperature: 0.2,
+            system: cachedSystem,
+            messages: [{ role: "user", content: userPrompt }],
+          },
+          {
+            max_tokens: 4096,
+            temperature: 0.2,
+            system: systemPrompt,
+            messages: [{ role: "user", content: userPrompt }],
+          },
+        ];
 
     let lastErr: unknown;
-    for (const payload of [toolPayload, plainPayload]) {
+    for (const payload of attempts) {
       try {
         res = await env.AI.run(model, payload, { gateway: { id: gatewayId } });
         lastErr = undefined;
