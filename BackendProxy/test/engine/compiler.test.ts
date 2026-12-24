@@ -336,4 +336,68 @@ describe("production regressions (D1 rows #17-#20)", () => {
     };
     expectError(s, "refresh_without_source", { pathIncludes: "layout.slots.actions.action" });
   });
+
+  it("(f) dynamic {imageUrl} and {articleUrl} placeholders pass when bound to text state keys, while http:// stays blocked", () => {
+    const caps: Capabilities = {
+      platform: "ios",
+      sources: { weather: "available" },
+      custom: [
+        {
+          id: "src_bing",
+          kind: "rest",
+          name: "Bing Wallpaper",
+          fields: [
+            { name: "imageUrl", type: "text" },
+            { name: "articleUrl", type: "text" },
+          ],
+        },
+      ],
+    };
+
+    const okSpec = baseSpec();
+    okSpec.sources = [{ id: "bing", kind: "src_bing", refresh: "hourly" }];
+    okSpec.state = [
+      { key: "imageUrl", type: "text", initial: "", from: { source: "bing", field: "imageUrl" } },
+      { key: "articleUrl", type: "text", initial: "https://www.bing.com", from: { source: "bing", field: "articleUrl" } },
+    ];
+    okSpec.derived = [];
+    okSpec.layout = {
+      shell: "stack",
+      slots: {
+        primary: {
+          type: "zStack",
+          children: [
+            { type: "image", url: "{imageUrl}", height: 116, fit: "fill" },
+            { type: "actionButton", label: "Open", action: { type: "openURL", url: "{articleUrl}" } },
+          ],
+        },
+      },
+    };
+    const okRes = compile(okSpec, { mode: "build", prompt: "Bing wallpaper", capabilities: caps });
+    expect(okRes.ok).toBe(true);
+
+    const badInitial = structuredClone(okSpec);
+    badInitial.state[0].initial = "http://insecure.example/a.png";
+    expectError(badInitial, "url_not_https", {
+      capabilities: caps,
+      prompt: "Bing wallpaper",
+      pathIncludes: "layout.slots.primary.children[0].url",
+    });
+  });
+
+  it("(g) oversized medium image gives actionable height hint", () => {
+    const s = baseSpec();
+    s.family = "medium";
+    s.layout = {
+      shell: "stack",
+      slots: {
+        primary: {
+          type: "zStack",
+          children: [{ type: "image", url: "https://example.com/pic.jpg", height: 158 }],
+        },
+      },
+    };
+    const err = expectError(s, "layout_overflow");
+    expect(err.hint).toContain("image.height");
+  });
 });

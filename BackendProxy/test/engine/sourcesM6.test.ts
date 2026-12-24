@@ -366,4 +366,53 @@ describe("M6 custom source confirmWrite & eval cases schema", () => {
       }
     }
   });
+
+  it("inferSourceSchema invokes env.AI.run via runHostedV2Model with Haiku 4.5 and AIRenameResponseSchema", async () => {
+    const calls: Array<{ model: string; input: Record<string, unknown> }> = [];
+    const { env } = makeMockEnv();
+    env.AI = {
+      async run(model: string, input: Record<string, unknown>) {
+        calls.push({ model, input });
+        return {
+          content: [
+            {
+              type: "tool_use",
+              id: "toolu_infer",
+              name: "emit_widget",
+              input: {
+                suggestedName: "Bing Wallpaper",
+                renames: [{ path: "$.images[0].url", name: "imageUrl" }],
+              },
+            },
+          ],
+        };
+      },
+    };
+
+    const res = await inferSourceSchema(
+      {
+        kind: "rest",
+        name: "Bing",
+        sample: JSON.stringify({ images: [{ url: "https://bing.com/a.jpg" }] }),
+        useAI: true,
+      },
+      env
+    );
+
+    expect(calls.length).toBe(1);
+    expect(calls[0].model).toBe("anthropic/claude-haiku-4-5");
+    const sysBlocks = calls[0].input.system as Array<{ type: string; text: string; cache_control?: unknown }>;
+    expect(Array.isArray(sysBlocks)).toBe(true);
+    expect(sysBlocks[0].type).toBe("text");
+    expect(sysBlocks[0].text.length).toBeGreaterThan(20);
+    expect(sysBlocks[0].cache_control).toEqual({ type: "ephemeral" });
+    const msgs = calls[0].input.messages as Array<{ role: string; content: string }>;
+    expect(msgs[0].role).toBe("user");
+    expect(JSON.parse(msgs[0].content).kind).toBe("rest");
+    const tool = (calls[0].input.tools as Array<{ input_schema: { required?: string[] }; cache_control?: unknown }>)[0];
+    expect(tool.input_schema.required).toEqual(["suggestedName", "renames"]);
+    expect(tool.cache_control).toEqual({ type: "ephemeral" });
+    expect(res.suggestedName).toBe("Bing Wallpaper");
+    expect(res.fields.some((f) => f.name === "imageUrl")).toBe(true);
+  });
 });

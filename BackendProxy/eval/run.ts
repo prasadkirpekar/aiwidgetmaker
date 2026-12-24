@@ -6,6 +6,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { modelJsonSchema } from "../src/engine/export/jsonSchema";
 import { orchestrateHosted, type AttemptLogEntry } from "../src/engine/generate";
+import { extractProviderOutput, getAnthropicInputSchema } from "../src/engine/providers";
 import type { Capabilities, Spec } from "../src/engine/schema";
 import { resolveAIConfig, type Env } from "../src/types";
 
@@ -24,6 +25,8 @@ const REPORT_PATH =
   `/Users/prasad/.gemini/antigravity/brain/1a7f669f-15d1-4524-9eb4-1261de666a22/scratch/${SELECTED_CASES.name.replace(/[^a-z0-9_-]/gi, "_")}_eval.json`;
 const GATEWAY_URL =
   "https://gateway.ai.cloudflare.com/v1/fe498648876eb9d3fbcdc13703401c08/default/compat/chat/completions";
+const ANTHROPIC_GATEWAY_URL =
+  "https://gateway.ai.cloudflare.com/v1/fe498648876eb9d3fbcdc13703401c08/default/anthropic/v1/messages";
 const CONCURRENCY = 4;
 
 const TOKEN = process.env.CLOUDFLARE_API_TOKEN ?? process.env.CLOUDFLARE_TOKEN ?? "";
@@ -102,6 +105,48 @@ async function callGateway(args: {
   systemPrompt: string;
   userPrompt: string;
 }): Promise<{ content: string; model: string }> {
+  if (args.model.startsWith("anthropic/")) {
+    const cleanModel = args.model.replace(/^anthropic\//i, "");
+    const resp = await fetch(ANTHROPIC_GATEWAY_URL, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "cf-aig-authorization": `Bearer ${TOKEN}`,
+        "anthropic-version": "2023-06-01",
+        "x-session-affinity": args.affinityKey,
+      },
+      body: JSON.stringify({
+        model: cleanModel,
+        max_tokens: 4096,
+        system: [
+          {
+            type: "text",
+            text: args.systemPrompt,
+            cache_control: { type: "ephemeral" },
+          },
+        ],
+        messages: [{ role: "user", content: args.userPrompt }],
+        tools: [
+          {
+            name: "emit_widget",
+            description: "Emit Widget Engine v2 envelope JSON.",
+            input_schema: getAnthropicInputSchema(),
+            cache_control: { type: "ephemeral" },
+          },
+        ],
+        tool_choice: { type: "tool", name: "emit_widget" },
+      }),
+    });
+    const text = await resp.text();
+    if (!resp.ok) {
+      throw new Error(`gateway_${resp.status}: ${text.slice(0, 300)}`);
+    }
+    const data = JSON.parse(text);
+    const content = extractProviderOutput("anthropic", data);
+    if (!content) throw new Error("empty_content");
+    return { content, model: args.model };
+  }
+
   const isReasoning =
     args.model.toLowerCase().includes("gpt-5") ||
     args.model.toLowerCase().includes("/o1") ||

@@ -14,8 +14,25 @@ function collectExprRefs(expr: Expr, out: Set<string>): void {
   for (const a of expr.args) collectExprRefs(a, out);
 }
 
-function isValidHttpsOrPlaceholder(url: string): boolean {
+function isValidHttpsOrPlaceholder(
+  url: string,
+  stateByKey: Map<string, Spec["state"][number]>,
+  derivedKeys: Set<string>
+): boolean {
   const trimmed = url.trim();
+  const purePlaceholder = trimmed.match(/^\{([a-zA-Z][a-zA-Z0-9_]{0,31})\}$/);
+  if (purePlaceholder) {
+    const key = purePlaceholder[1];
+    const decl = stateByKey.get(key);
+    if (decl) {
+      if (decl.type !== "text") return false;
+      if (typeof decl.initial === "string" && decl.initial.trim().length > 0) {
+        return decl.initial.trim().toLowerCase().startsWith("https://");
+      }
+      return true;
+    }
+    return derivedKeys.has(key);
+  }
   if (!trimmed.toLowerCase().startsWith("https://")) return false;
   const safe = trimmed.replace(/\{[a-zA-Z][a-zA-Z0-9_]{0,31}\}/g, "placeholder");
   try {
@@ -34,6 +51,8 @@ export function checkCapabilities(
   const errors: CompileError[] = [];
   const sources = spec.sources ?? [];
   const sourceById = new Map(sources.map((s) => [s.id, s]));
+  const stateByKey = new Map(spec.state.map((s) => [s.key, s]));
+  const derivedKeys = new Set((spec.derived ?? []).map((d) => d.key));
   const customById = new Map((capabilities?.custom ?? []).map((c) => [c.id, c]));
   const calendarRequested = CALENDAR_PROMPT_RE.test(prompt);
 
@@ -155,12 +174,12 @@ export function checkCapabilities(
         refreshControls.push({ path });
         break;
       case "openURL":
-        if (!isValidHttpsOrPlaceholder(action.url)) {
+        if (!isValidHttpsOrPlaceholder(action.url, stateByKey, derivedKeys)) {
           errors.push({
             path: `${path}.url`,
             code: "url_not_https",
             message: `openURL '${action.url}' must be a valid https:// URL.`,
-            hint: "Use an https:// URL (no http:// or custom schemes).",
+            hint: "Use an https:// URL or a string state placeholder like {imageUrl}.",
           });
         }
         break;
@@ -216,12 +235,12 @@ export function checkCapabilities(
         if (node.fallbackIcon !== undefined) checkIcon(node.fallbackIcon, `${path}.fallbackIcon`);
         if (typeof node.url === "string") {
           for (const k of extractPlaceholders(node.url)) directRenderedRefs.add(k);
-          if (!isValidHttpsOrPlaceholder(node.url)) {
+          if (!isValidHttpsOrPlaceholder(node.url, stateByKey, derivedKeys)) {
             errors.push({
               path: `${path}.url`,
               code: "url_not_https",
               message: `image.url '${node.url}' must be a valid https:// URL.`,
-              hint: "Use an https:// URL.",
+              hint: "Use an https:// URL or a string state placeholder like {imageUrl}.",
             });
           }
         }

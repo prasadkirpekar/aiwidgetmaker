@@ -25,7 +25,7 @@ function getModelSchema(): Record<string, unknown> {
   return cachedModelSchema;
 }
 
-function getAnthropicInputSchema(): Record<string, unknown> {
+export function getAnthropicInputSchema(): Record<string, unknown> {
   if (!cachedAnthropicSchema) {
     cachedAnthropicSchema = z.toJSONSchema(ModelEnvelopeSchema, {
       target: "draft-2020-12",
@@ -98,7 +98,13 @@ export function buildProviderRelayRequest(opts: {
     const body: Record<string, unknown> = {
       model: cleanModel,
       max_tokens: 4096,
-      system: systemPrompt,
+      system: [
+        {
+          type: "text",
+          text: systemPrompt,
+          cache_control: { type: "ephemeral" },
+        },
+      ],
       messages: [{ role: "user", content: userPrompt }],
     };
     if (useSchema) {
@@ -107,6 +113,7 @@ export function buildProviderRelayRequest(opts: {
           name: "emit_widget",
           description: "Emit Widget Engine v2 envelope JSON.",
           input_schema: getAnthropicInputSchema(),
+          cache_control: { type: "ephemeral" },
         },
       ];
       body.tool_choice = { type: "tool", name: "emit_widget" };
@@ -244,14 +251,56 @@ async function callSingleHostedV2(
   gatewayId: string,
   affinityKey: string,
   systemPrompt: string,
-  userPrompt: string
+  userPrompt: string,
+  customSchema?: Record<string, unknown>
 ): Promise<string> {
-  const schema = getModelSchema();
+  const schema = customSchema ?? getModelSchema();
   const opts = {
     gateway: { id: gatewayId },
     extraHeaders: { "x-session-affinity": affinityKey },
   };
   let res: unknown;
+
+  if (model.startsWith("anthropic/")) {
+    const toolPayload: Record<string, unknown> = {
+      max_tokens: 4096,
+      system: [
+        {
+          type: "text",
+          text: systemPrompt,
+          cache_control: { type: "ephemeral" },
+        },
+      ],
+      messages: [{ role: "user", content: userPrompt }],
+      tools: [
+        {
+          name: "emit_widget",
+          description: "Emit the requested structured JSON payload.",
+          input_schema: customSchema ?? getAnthropicInputSchema(),
+          cache_control: { type: "ephemeral" },
+        },
+      ],
+      tool_choice: { type: "tool", name: "emit_widget" },
+    };
+    const plainPayload: Record<string, unknown> = {
+      max_tokens: 4096,
+      system: systemPrompt,
+      messages: [{ role: "user", content: userPrompt }],
+    };
+
+    let lastErr: unknown;
+    for (const payload of [toolPayload, plainPayload]) {
+      try {
+        res = await env.AI.run(model, payload, { gateway: { id: gatewayId } });
+        lastErr = undefined;
+        break;
+      } catch (err) {
+        lastErr = err;
+      }
+    }
+    if (lastErr !== undefined) throw lastErr;
+    return extractProviderOutput("anthropic", res);
+  }
 
   if (model.startsWith("google/")) {
     const isGemini3 = model.includes("gemini-3");
@@ -303,7 +352,7 @@ async function callSingleHostedV2(
       {
         type: "json_schema",
         json_schema: {
-          name: "widget_v2_envelope",
+          name: customSchema ? "structured_response" : "widget_v2_envelope",
           strict: true,
           schema,
         },
@@ -342,13 +391,41 @@ async function callSingleHostedV2(
   return extractProviderOutput("custom", res);
 }
 
+export type RunHostedV2ModelOptions = {
+  model: string;
+  affinityKey: string;
+  systemPrompt: string;
+  userPrompt: string;
+  jsonSchema?: Record<string, unknown>;
+};
+
+export async function runHostedV2Model(
+  env: Env,
+  options: RunHostedV2ModelOptions
+): Promise<{ content: string; model: string }>;
 export async function runHostedV2Model(
   env: Env,
   primaryModel: string,
   affinityKey: string,
   systemPrompt: string,
-  userPrompt: string
+  userPrompt: string,
+  customSchema?: Record<string, unknown>
+): Promise<{ content: string; model: string }>;
+export async function runHostedV2Model(
+  env: Env,
+  primaryModelOrOptions: string | RunHostedV2ModelOptions,
+  affinityKeyArg?: string,
+  systemPromptArg?: string,
+  userPromptArg?: string,
+  customSchemaArg?: Record<string, unknown>
 ): Promise<{ content: string; model: string }> {
+  const isOpts = typeof primaryModelOrOptions === "object" && primaryModelOrOptions !== null;
+  const primaryModel = isOpts ? primaryModelOrOptions.model : primaryModelOrOptions;
+  const affinityKey = isOpts ? primaryModelOrOptions.affinityKey : (affinityKeyArg ?? "");
+  const systemPrompt = isOpts ? primaryModelOrOptions.systemPrompt : (systemPromptArg ?? "");
+  const userPrompt = isOpts ? primaryModelOrOptions.userPrompt : (userPromptArg ?? "");
+  const customSchema = isOpts ? primaryModelOrOptions.jsonSchema : customSchemaArg;
+
   const cfg = resolveAIConfig(env);
   const candidates = Array.from(
     new Set([primaryModel, cfg.fallback, cfg.safetyFallback].filter(Boolean))
@@ -362,7 +439,8 @@ export async function runHostedV2Model(
         cfg.gatewayId,
         affinityKey,
         systemPrompt,
-        userPrompt
+        userPrompt,
+        customSchema
       );
       if (content) return { content, model };
       lastErr = new Error("empty_model_response");

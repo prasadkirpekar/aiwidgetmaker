@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { buildPublicAIConfig } from "../../src/engine/config";
-import { buildProviderRelayRequest, extractProviderOutput } from "../../src/engine/providers";
+import { buildProviderRelayRequest, extractProviderOutput, runHostedV2Model } from "../../src/engine/providers";
 import { isStyleOnlyEdit, selectHostedModel } from "../../src/engine/routing";
 import { resolveAIConfig, type Env } from "../../src/types";
 
@@ -101,5 +101,90 @@ describe("BYOK provider relay security & formatting", () => {
     expect(androidCfg.sources.some((s) => s.kind === "calendar")).toBe(true);
     expect(Object.keys(iosCfg.icons).length).toBeGreaterThanOrEqual(200);
     expect(Object.keys(iosCfg.fonts).length).toBe(11);
+  });
+
+  it("resolveAIConfig defaults to Claude Sonnet 4.6 primary, Haiku 4.5 fastEdit, OpenAI fallbacks", () => {
+    const cfg = resolveAIConfig({} as Env);
+    expect(cfg.primary).toBe("anthropic/claude-sonnet-4-6");
+    expect(cfg.fastEdit).toBe("anthropic/claude-haiku-4-5");
+    expect(cfg.fallback).toBe("openai/gpt-5.4");
+    expect(cfg.safetyFallback).toBe("openai/gpt-5.4-mini");
+  });
+
+  it("runHostedV2Model calls anthropic/ with native messages + tool_use and extracts input", async () => {
+    const calls: Array<{ model: string; input: Record<string, unknown> }> = [];
+    const mockEnv = {
+      AI: {
+        async run(model: string, input: Record<string, unknown>) {
+          calls.push({ model, input });
+          return {
+            content: [
+              { type: "tool_use", id: "toolu_1", name: "emit_widget", input: { format: 2, ok: true } },
+            ],
+          };
+        },
+      },
+    } as unknown as Env;
+
+    const res = await runHostedV2Model(
+      mockEnv,
+      "anthropic/claude-sonnet-4-6",
+      "aff-1",
+      "sys prompt",
+      "user prompt"
+    );
+    expect(res.model).toBe("anthropic/claude-sonnet-4-6");
+    expect(res.content).toBe('{"format":2,"ok":true}');
+    expect(calls.length).toBe(1);
+    expect(calls[0].model).toBe("anthropic/claude-sonnet-4-6");
+    expect(calls[0].input.system).toEqual([
+      {
+        type: "text",
+        text: "sys prompt",
+        cache_control: { type: "ephemeral" },
+      },
+    ]);
+    expect(calls[0].input.messages).toEqual([{ role: "user", content: "user prompt" }]);
+    expect(calls[0].input.tool_choice).toEqual({ type: "tool", name: "emit_widget" });
+    expect(Array.isArray(calls[0].input.tools)).toBe(true);
+    const tool = (calls[0].input.tools as Array<{ input_schema?: unknown; cache_control?: unknown }>)[0];
+    expect(typeof tool.input_schema).toBe("object");
+    expect(tool.cache_control).toEqual({ type: "ephemeral" });
+  });
+
+  it("runHostedV2Model options-object overload forwards custom jsonSchema and falls back to openai/gpt-5.4", async () => {
+    const calls: Array<{ model: string; input: Record<string, unknown> }> = [];
+    const customSchema = {
+      type: "object",
+      additionalProperties: false,
+      required: ["ok"],
+      properties: { ok: { type: "boolean" } },
+    };
+    const mockEnv = {
+      AI: {
+        async run(model: string, input: Record<string, unknown>) {
+          calls.push({ model, input });
+          if (model.startsWith("anthropic/")) {
+            throw new Error("anthropic_unavailable");
+          }
+          return { choices: [{ message: { content: '{"ok":true}' } }] };
+        },
+      },
+    } as unknown as Env;
+
+    const res = await runHostedV2Model(mockEnv, {
+      model: "anthropic/claude-sonnet-4-6",
+      affinityKey: "aff-2",
+      systemPrompt: "sys",
+      userPrompt: "usr",
+      jsonSchema: customSchema,
+    });
+    expect(res.model).toBe("openai/gpt-5.4");
+    expect(res.content).toBe('{"ok":true}');
+    const openaiCall = calls.find((c) => c.model === "openai/gpt-5.4");
+    expect(openaiCall).toBeDefined();
+    expect(
+      (openaiCall!.input.response_format as { json_schema?: { schema?: unknown } })?.json_schema?.schema
+    ).toEqual(customSchema);
   });
 });

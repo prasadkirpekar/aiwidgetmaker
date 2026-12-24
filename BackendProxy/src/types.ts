@@ -50,9 +50,9 @@ export const PACK_CREDITS: Record<string, number> = {
 };
 
 export const DEFAULT_AI_GATEWAY_ID = "default";
-export const DEFAULT_PRIMARY_MODEL = "openai/gpt-5.4";
-export const DEFAULT_FAST_EDIT_MODEL = "openai/gpt-5.4-mini";
-export const DEFAULT_FALLBACK_MODEL = "google/gemini-3.8-flash";
+export const DEFAULT_PRIMARY_MODEL = "anthropic/claude-sonnet-4-6";
+export const DEFAULT_FAST_EDIT_MODEL = "anthropic/claude-haiku-4-5";
+export const DEFAULT_FALLBACK_MODEL = "openai/gpt-5.4";
 export const DEFAULT_SAFETY_FALLBACK_MODEL = "openai/gpt-5.4-mini";
 
 export const MAX_USER_CALLS_PER_HOUR = 15;

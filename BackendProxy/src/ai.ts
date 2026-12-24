@@ -4,6 +4,32 @@ export function extractModelText(res: unknown): string {
   if (!res || typeof res !== "object") return "";
   const obj = res as Record<string, unknown>;
 
+  // Anthropic Messages shape: content[] with tool_use or text blocks
+  if (Array.isArray(obj.content)) {
+    const toolUse = obj.content.find(
+      (b): b is { type: string; input?: unknown } =>
+        Boolean(b && typeof b === "object" && (b as Record<string, unknown>).type === "tool_use")
+    );
+    if (toolUse && toolUse.input !== undefined) {
+      return typeof toolUse.input === "string"
+        ? toolUse.input
+        : JSON.stringify(toolUse.input);
+    }
+    const texts = obj.content
+      .filter(
+        (b): b is { type: string; text: string } =>
+          Boolean(
+            b &&
+              typeof b === "object" &&
+              (b as Record<string, unknown>).type === "text" &&
+              typeof (b as Record<string, unknown>).text === "string"
+          )
+      )
+      .map((b) => b.text)
+      .join("");
+    if (texts.trim()) return texts.trim();
+  }
+
   // OpenAI chat completions shape: choices[0].message.content
   if (Array.isArray(obj.choices) && obj.choices.length > 0) {
     const first = obj.choices[0] as Record<string, unknown>;
@@ -80,6 +106,16 @@ export async function callSingleModel(
       }
     }
     if (lastGoogleErr !== undefined) throw lastGoogleErr;
+  } else if (model.startsWith("anthropic/")) {
+    res = await env.AI.run(
+      model,
+      {
+        max_tokens: 3500,
+        system: systemPrompt,
+        messages: [{ role: "user", content: userPrompt }],
+      },
+      { gateway: { id: gatewayId } }
+    );
   } else if (model.startsWith("openai/")) {
     const lower = model.toLowerCase();
     const isReasoning =

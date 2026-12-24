@@ -371,7 +371,11 @@ export async function inferSourceSchema(
             jsonSchema: AIRenameResponseSchema,
           });
 
-      const parsed = JSON.parse(aiResp.content) as {
+      const cleaned = aiResp.content
+        .trim()
+        .replace(/^```(?:json)?\s*/i, "")
+        .replace(/\s*```$/, "");
+      const parsed = JSON.parse(cleaned) as {
         suggestedName?: string;
         renames?: Array<{ path?: string; name?: string }>;
       };

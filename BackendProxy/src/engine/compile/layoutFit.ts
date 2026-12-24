@@ -317,6 +317,27 @@ export function checkLayoutFit(spec: Spec): {
   }
 
   if (estH - maxH > 4) {
+    let hasOversizedImage = false;
+    const checkOversizedImage = (node: WidgetNode): void => {
+      if (!isVisibleIn(node, family)) return;
+      if (node.type === "image" && typeof node.height === "number" && node.height > maxH) {
+        hasOversizedImage = true;
+      }
+      if (node.type === "when") {
+        checkOversizedImage(node.show as WidgetNode);
+        if (node.otherwise) checkOversizedImage(node.otherwise as WidgetNode);
+        return;
+      }
+      if (Array.isArray(node.children)) {
+        for (const c of node.children as WidgetNode[]) checkOversizedImage(c);
+      }
+    };
+    for (const node of Object.values(slots)) {
+      if (node) checkOversizedImage(node);
+    }
+    const imageHint = hasOversizedImage
+      ? "Shrink image.height to <= 120 in medium or <= 120 in small. "
+      : "";
     const slotBreakdown = Object.entries(slots)
       .filter(([, node]) => Boolean(node))
       .map(([name, node]) => `${name}=${Math.round(estimateNodeHeight(node!, family))}pt`)
@@ -333,7 +354,7 @@ export function checkLayoutFit(spec: Spec): {
       path: "layout",
       code: "layout_overflow",
       message: `Estimated content height ~${Math.round(estH)}pt exceeds ${family} budget (${maxH}pt) [slots: ${slotBreakdown}].`,
-      hint: `${surfaceHint}${shellHint}shrink rings/charts, remove a row, or choose a larger family.`,
+      hint: `${imageHint}${surfaceHint}${shellHint}shrink rings/charts, remove a row, or choose a larger family.`,
     });
   }
 
