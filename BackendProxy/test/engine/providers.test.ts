@@ -257,6 +257,7 @@ describe("BYOK provider relay security & formatting", () => {
     expect(def.features).toEqual({
       hostedAIEnabled: true,
       hostedAISalesEnabled: true,
+      showPausedBanner: false,
       byokEnabled: true,
       mcpEnabled: true,
       customSourcesEnabled: true,
@@ -272,6 +273,7 @@ describe("BYOK provider relay security & formatting", () => {
 
     const disabledEnv = {
       HOSTED_AI_ENABLED: "false",
+      SHOW_PAUSED_BANNER: "true",
       REMOTE_BANNER_JSON: JSON.stringify({
         id: "pause-2026-12",
         title: "Widget AI paused",
@@ -285,6 +287,7 @@ describe("BYOK provider relay security & formatting", () => {
     const paused = buildPublicAIConfig(disabledEnv, "ios");
     expect(paused.features.hostedAIEnabled).toBe(false);
     expect(paused.features.hostedAISalesEnabled).toBe(false);
+    expect(paused.features.showPausedBanner).toBe(true);
     expect(paused.features.defaultEngine).toBe("byok");
     expect(paused.status.minAppVersion).toBe("2.0");
     expect(paused.banner?.id).toBe("pause-2026-12");

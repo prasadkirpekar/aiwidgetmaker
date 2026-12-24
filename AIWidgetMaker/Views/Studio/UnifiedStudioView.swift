@@ -15,6 +15,9 @@ struct UnifiedStudioView: View {
     private var showQuickSuggestions: Bool {
         draft != nil && !coordinator.generating && !messages.contains(where: { $0.role == "user" })
     }
+    private var isHostedPausedWithoutKey: Bool {
+        !coordinator.remoteConfig.hostedAIEnabled && !coordinator.hasConnectedBYOK()
+    }
 
     var body: some View {
         @Bindable var c = coordinator
@@ -73,7 +76,11 @@ struct UnifiedStudioView: View {
                     if coordinator.generating { withAnimation { proxy.scrollTo("gen", anchor: .bottom) } }
                 }
                 .safeAreaInset(edge: .bottom, spacing: 0) {
-                    dock
+                    if isHostedPausedWithoutKey {
+                        pausedByokMcpDock
+                    } else {
+                        dock
+                    }
                 }
             }
         }
@@ -129,33 +136,27 @@ struct UnifiedStudioView: View {
             .padding(.horizontal, 20)
             .padding(.top, 6)
             .readableContentWidth(700)
-        } else if !coordinator.remoteConfig.hostedAIEnabled && !coordinator.hasConnectedBYOK() {
+        } else if isHostedPausedWithoutKey && coordinator.remoteConfig.showPausedBanner {
             HStack(alignment: .top, spacing: 10) {
-                Image(systemName: "sparkles")
+                Image(systemName: "exclamationmark.triangle.fill")
                     .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(Color(hex: 0x2563EB))
+                    .foregroundStyle(Color(hex: 0xD97706))
                     .padding(.top, 2)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text("Use your own API key or MCP")
+                    Text("Hosted Widget AI is paused")
                         .font(.system(size: 13.5, weight: .semibold))
-                    Text("Hosted Widget AI is temporarily paused. Connect an API key or build with ChatGPT, Claude, or Gemini.")
+                        .foregroundStyle(Color.primary)
+                    Text("Templates and saved widgets keep working. Connect a key or use ChatGPT, Claude, or Gemini.")
                         .font(.system(size: 12.5))
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
-                    Button("Open AI Provider Settings") {
-                        coordinator.activeView = .settings
-                        coordinator.settingsPath = [.aiProvider]
-                    }
-                    .font(.system(size: 12.5, weight: .semibold))
-                    .foregroundStyle(Color(hex: 0x2563EB))
-                    .padding(.top, 2)
-                    .buttonStyle(.plain)
                 }
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 10)
-            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color(hex: 0x2563EB).opacity(0.10)))
+            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color(hex: 0xD97706).opacity(0.12)))
+            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Color(hex: 0xD97706).opacity(0.35), lineWidth: 0.7))
             .padding(.horizontal, 20)
             .padding(.top, 6)
             .readableContentWidth(700)
@@ -348,15 +349,32 @@ struct UnifiedStudioView: View {
                 PillBadge(text: "No Credits Remaining", tone: "amber")
                 Text(msg.text).font(.system(size: 15))
                 HStack(spacing: 8) {
-                    Button("Buy Credits") { coordinator.activeSheet = .paywall }
+                    if coordinator.remoteConfig.hostedAISalesEnabled {
+                        Button("Buy Credits") { coordinator.activeSheet = .paywall }
+                            .font(.system(size: 14, weight: .semibold)).foregroundStyle(.white)
+                            .padding(.horizontal, 12).frame(minHeight: 44)
+                            .background(RoundedRectangle(cornerRadius: 10).fill(Color(hex: 0x2563EB)))
+                        Button("Use own API key") {
+                            coordinator.activeView = .settings
+                            coordinator.settingsPath = [.aiProvider]
+                        }
+                        .font(.system(size: 14, weight: .semibold)).padding(.horizontal, 12).frame(minHeight: 44)
+                        .background(RoundedRectangle(cornerRadius: 10).fill(Color.secondary.opacity(0.12)))
+                    } else {
+                        Button("Use own API key") {
+                            coordinator.activeView = .settings
+                            coordinator.settingsPath = [.aiProvider]
+                        }
                         .font(.system(size: 14, weight: .semibold)).foregroundStyle(.white)
                         .padding(.horizontal, 12).frame(minHeight: 44)
                         .background(RoundedRectangle(cornerRadius: 10).fill(Color(hex: 0x2563EB)))
-                    Button("Use Own API Key") {
-                        coordinator.path.append(.byokProvider(providerId: "openai"))
+                        Button("Open MCP links") {
+                            coordinator.activeView = .settings
+                            coordinator.settingsPath = [.aiProvider]
+                        }
+                        .font(.system(size: 14, weight: .semibold)).padding(.horizontal, 12).frame(minHeight: 44)
+                        .background(RoundedRectangle(cornerRadius: 10).fill(Color.secondary.opacity(0.12)))
                     }
-                    .font(.system(size: 14, weight: .semibold)).padding(.horizontal, 12).frame(minHeight: 44)
-                    .background(RoundedRectangle(cornerRadius: 10).fill(Color.secondary.opacity(0.12)))
                 }
             }.padding(14).frame(maxWidth: .infinity, alignment: .leading).groupedCard()
         } else if msg.kind == "notice" {
@@ -424,6 +442,82 @@ struct UnifiedStudioView: View {
             }
         }
         .padding(.top, 2)
+    }
+
+    private var pausedByokMcpDock: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text("Choose how to build widgets")
+                    .font(.system(size: 15, weight: .bold))
+                    .foregroundStyle(Color.primary)
+                Text("Hosted Widget AI is paused. Connect a key or use an assistant.")
+                    .font(.system(size: 12.5))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            if coordinator.remoteConfig.byokEnabled {
+                Button {
+                    coordinator.activeView = .settings
+                    coordinator.settingsPath = [.aiProvider]
+                } label: {
+                    Text("Connect own API key")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color(hex: 0x2563EB)))
+                }
+                .buttonStyle(.plain)
+            }
+
+            if coordinator.remoteConfig.mcpEnabled {
+                HStack(spacing: 8) {
+                    mcpQuickButton("ChatGPT", urlString: coordinator.remoteConfig.chatgptPluginUrl)
+                    mcpQuickButton("Claude", urlString: coordinator.remoteConfig.claudePluginUrl)
+                    mcpQuickButton("Gemini", urlString: coordinator.remoteConfig.geminiPluginUrl)
+                }
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .fill(Color(uiColor: .secondarySystemGroupedBackground))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .stroke(colorScheme == .dark ? Color.white.opacity(0.10) : Color.black.opacity(0.08), lineWidth: 0.5)
+        )
+        .padding(.horizontal, 14)
+        .padding(.top, 8)
+        .padding(.bottom, 12)
+        .readableContentWidth(700)
+        .background {
+            LinearGradient(
+                colors: [
+                    Color(uiColor: .systemGroupedBackground).opacity(0),
+                    Color(uiColor: .systemGroupedBackground).opacity(0.92),
+                    Color(uiColor: .systemGroupedBackground),
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            .ignoresSafeArea(edges: .bottom)
+            .allowsHitTesting(false)
+        }
+    }
+
+    private func mcpQuickButton(_ title: String, urlString: String) -> some View {
+        Button {
+            if let url = URL(string: urlString) { openURL(url) }
+        } label: {
+            Text(title)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(Color.primary)
+                .frame(maxWidth: .infinity, minHeight: 38)
+                .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.secondary.opacity(colorScheme == .dark ? 0.18 : 0.12)))
+        }
+        .buttonStyle(.plain)
     }
 
     private var dock: some View {

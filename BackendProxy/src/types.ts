@@ -38,6 +38,7 @@ export type Env = {
   MCP_DEFAULT_FORMAT?: string;
   HOSTED_AI_ENABLED?: string;
   HOSTED_AI_SALES_ENABLED?: string;
+  SHOW_PAUSED_BANNER?: string;
   BYOK_ENABLED?: string;
   MCP_ENABLED?: string;
   CUSTOM_SOURCES_ENABLED?: string;
@@ -119,6 +120,7 @@ export type ResolvedRemoteConfig = {
   features: {
     hostedAIEnabled: boolean;
     hostedAISalesEnabled: boolean;
+    showPausedBanner: boolean;
     byokEnabled: boolean;
     mcpEnabled: boolean;
     customSourcesEnabled: boolean;
@@ -165,6 +167,7 @@ function parseRemoteBanner(raw: string | undefined): RemoteBannerConfig | null {
 export function resolveRemoteConfig(env: Env): ResolvedRemoteConfig {
   const hostedAIEnabled = envBool(env.HOSTED_AI_ENABLED, true);
   const hostedAISalesEnabled = hostedAIEnabled && envBool(env.HOSTED_AI_SALES_ENABLED, true);
+  const showPausedBanner = envBool(env.SHOW_PAUSED_BANNER, false);
   const byokEnabled = envBool(env.BYOK_ENABLED, true);
   const mcpEnabled = envBool(env.MCP_ENABLED, true);
   const customSourcesEnabled = envBool(env.CUSTOM_SOURCES_ENABLED, true);
@@ -181,6 +184,7 @@ export function resolveRemoteConfig(env: Env): ResolvedRemoteConfig {
     features: {
       hostedAIEnabled,
       hostedAISalesEnabled,
+      showPausedBanner,
       byokEnabled,
       mcpEnabled,
       customSourcesEnabled,

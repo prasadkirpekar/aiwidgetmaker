@@ -48,6 +48,7 @@ final class CreditLedgerTests: XCTestCase {
           "features": {
             "hostedAIEnabled": false,
             "hostedAISalesEnabled": true,
+            "showPausedBanner": true,
             "byokEnabled": true,
             "mcpEnabled": true,
             "customSourcesEnabled": false,
@@ -74,6 +75,7 @@ final class CreditLedgerTests: XCTestCase {
         let rc = RemoteAppConfig(from: decoded)
         XCTAssertFalse(rc.hostedAIEnabled)
         XCTAssertFalse(rc.hostedAISalesEnabled)
+        XCTAssertTrue(rc.showPausedBanner)
         XCTAssertTrue(rc.byokEnabled)
         XCTAssertFalse(rc.customSourcesEnabled)
         XCTAssertEqual(rc.buildCost, 4)
@@ -91,6 +93,7 @@ final class CreditLedgerTests: XCTestCase {
         let legacyRC = RemoteAppConfig(from: legacyDecoded)
         XCTAssertTrue(legacyRC.hostedAIEnabled)
         XCTAssertTrue(legacyRC.hostedAISalesEnabled)
+        XCTAssertFalse(legacyRC.showPausedBanner)
         XCTAssertEqual(legacyRC.buildCost, CreditCost.newBuild)
         XCTAssertEqual(legacyRC.packs.count, 3)
     }

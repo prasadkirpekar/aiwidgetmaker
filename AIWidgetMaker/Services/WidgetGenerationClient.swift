@@ -20,6 +20,7 @@ public struct PublicAIConfigResponse: Codable, Sendable {
     public struct FeaturesEntry: Codable, Sendable {
         public var hostedAIEnabled: Bool?
         public var hostedAISalesEnabled: Bool?
+        public var showPausedBanner: Bool?
         public var byokEnabled: Bool?
         public var mcpEnabled: Bool?
         public var customSourcesEnabled: Bool?
@@ -71,6 +72,7 @@ public struct PublicAIConfigResponse: Codable, Sendable {
 public struct RemoteAppConfig: Sendable {
     public var hostedAIEnabled: Bool = true
     public var hostedAISalesEnabled: Bool = true
+    public var showPausedBanner: Bool = false
     public var byokEnabled: Bool = true
     public var mcpEnabled: Bool = true
     public var customSourcesEnabled: Bool = true
@@ -96,6 +98,7 @@ public struct RemoteAppConfig: Sendable {
         let hosted = f?.hostedAIEnabled ?? true
         hostedAIEnabled = hosted
         hostedAISalesEnabled = hosted && (f?.hostedAISalesEnabled ?? true)
+        showPausedBanner = f?.showPausedBanner ?? false
         byokEnabled = f?.byokEnabled ?? true
         mcpEnabled = f?.mcpEnabled ?? true
         customSourcesEnabled = f?.customSourcesEnabled ?? true

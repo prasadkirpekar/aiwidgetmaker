@@ -6,6 +6,10 @@ struct StudioEmptyStateView: View {
     @State private var showImportAlert = false
     @State private var importLinkInput = ""
 
+    private var isHostedPausedWithoutKey: Bool {
+        !coordinator.remoteConfig.hostedAIEnabled && !coordinator.hasConnectedBYOK()
+    }
+
     var body: some View {
         VStack(spacing: 14) {
             triptych
@@ -13,28 +17,34 @@ struct StudioEmptyStateView: View {
                 Text("What widget should we build?")
                     .font(.system(size: 26, weight: .heavy))
                     .multilineTextAlignment(.center)
-                Text("Describe any widget you want — live, fast, and interactive.")
+                Text(
+                    isHostedPausedWithoutKey
+                        ? "Import a link from your assistant or connect an API key below."
+                        : "Describe any widget you want — live, fast, and interactive."
+                )
                     .font(.system(size: 15))
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 8)
             }
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
-                starter(dot: Color(hex: 0x1D4ED8), title: "Morning meeting brief", sub: "Next calendar event, countdown & Join",
-                        prompt: "Morning meeting brief with countdown and Join button")
-                starter(dot: Color(hex: 0x9F1239), title: "Launch countdown",
-                        sub: "Days left + tappable checklist",
-                        prompt: "Launch countdown to Jan 14 with QA, Pricing page, and Press kit checklist")
-                if FeatureFlags.locationWeather {
-                    starter(dot: Color(hex: 0x16A34A), title: "Today's weather", sub: "Temperature, rain & best time to go out",
-                            prompt: "Show today's weather and the best time to go for a walk")
-                } else {
-                    starter(dot: Color(hex: 0x16A34A), title: "Pickleball scoreboard", sub: "Wins, Losses & one-tap Undo",
-                            prompt: "Build a pickleball scoreboard with Wins, Losses & Undo")
+            if !isHostedPausedWithoutKey {
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
+                    starter(dot: Color(hex: 0x1D4ED8), title: "Morning meeting brief", sub: "Next calendar event, countdown & Join",
+                            prompt: "Morning meeting brief with countdown and Join button")
+                    starter(dot: Color(hex: 0x9F1239), title: "Launch countdown",
+                            sub: "Days left + tappable checklist",
+                            prompt: "Launch countdown to Jan 14 with QA, Pricing page, and Press kit checklist")
+                    if FeatureFlags.locationWeather {
+                        starter(dot: Color(hex: 0x16A34A), title: "Today's weather", sub: "Temperature, rain & best time to go out",
+                                prompt: "Show today's weather and the best time to go for a walk")
+                    } else {
+                        starter(dot: Color(hex: 0x16A34A), title: "Pickleball scoreboard", sub: "Wins, Losses & one-tap Undo",
+                                prompt: "Build a pickleball scoreboard with Wins, Losses & Undo")
+                    }
+                    starter(dot: Color(hex: 0x2563EB), title: "Daily hydration ring",
+                            sub: "One-tap 8-cup tracker",
+                            prompt: "Daily hydration water ring with 8-cup tap tracker")
                 }
-                starter(dot: Color(hex: 0x2563EB), title: "Daily hydration ring",
-                        sub: "One-tap 8-cup tracker",
-                        prompt: "Daily hydration water ring with 8-cup tap tracker")
             }
 
             Button {
