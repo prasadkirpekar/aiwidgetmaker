@@ -21,7 +21,7 @@ const ASSISTANTS = [
       "Design widgets right inside ChatGPT, preview how they look in Small, Medium, or Large, and tap once to add them to your iPhone.",
     steps: [
       "Open Settings → Apps & Connectors (Developer Mode) in ChatGPT.",
-      "Paste https://aiwidgetmaker.app/mcp and save.",
+      "Add Name: AI Widget Maker · URL: https://aiwidgetmaker.app/mcp · Auth: None.",
       "Ask for any widget — tap the link it gives you on your iPhone.",
     ],
     href: "https://aiwidgetmaker.app/chatgpt",
@@ -35,7 +35,7 @@ const ASSISTANTS = [
       "Add AI Widget Maker to Claude on web or desktop with zero logins and zero API keys — tweak your widget in chat and the same link updates.",
     steps: [
       "Open Settings → Connectors → Add custom connector in Claude.",
-      "Paste https://aiwidgetmaker.app/mcp and save.",
+      "Add Name: AI Widget Maker · URL: https://aiwidgetmaker.app/mcp · Auth: None.",
       "Ask for a widget, then tap the link to open it on your iPhone.",
     ],
     href: "https://aiwidgetmaker.app/claude",
@@ -48,8 +48,8 @@ const ASSISTANTS = [
     summary:
       "Google doesn't have a public connector directory yet, so you can connect manually in Gemini Enterprise, Gemini CLI, or custom tool settings.",
     steps: [
-      "Copy the link: https://aiwidgetmaker.app/mcp.",
-      "Add it in Gemini CLI or Gemini Enterprise custom connections.",
+      "Copy https://aiwidgetmaker.app/mcp (Auth: None) or install the CLI extension.",
+      "Add it in ~/.gemini/settings.json or Gemini Enterprise custom connections.",
       "Ask Gemini for a widget and open the returned link on iPhone.",
     ],
     href: "https://aiwidgetmaker.app/gemini",

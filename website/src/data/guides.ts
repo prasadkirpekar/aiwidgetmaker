@@ -253,6 +253,23 @@ export const GUIDES: Guide[] = [
               { label: "Google Gemini", values: ["Custom MCP / CLI", "Gemini Enterprise or ~/.gemini/settings.json", "Manual setup (no public directory)"] },
             ],
           },
+          {
+            type: "steps",
+            steps: [
+              {
+                title: "ChatGPT (Plugin) — click-by-click setup",
+                body: "Open ChatGPT on web or desktop → go to Settings → Apps & Connectors → enable Developer Mode if prompted → click Create / Add custom MCP. Enter Name: AI Widget Maker, URL: https://aiwidgetmaker.app/mcp, Authentication: None → Save, then start a chat. Shortcut: https://aiwidgetmaker.app/chatgpt",
+              },
+              {
+                title: "Claude (Connector) — click-by-click setup",
+                body: "Open Claude on web or desktop → go to Settings → Connectors → Add custom connector. Enter Name: AI Widget Maker, URL: https://aiwidgetmaker.app/mcp, Authentication: None → Add. Shortcut (opens modal directly): https://aiwidgetmaker.app/claude",
+              },
+              {
+                title: "Google Gemini (Custom MCP / CLI)",
+                body: "Google does not offer a public connector directory yet. Run `gemini extensions install https://github.com/prasadkirpekar/aiwidgetmaker-plugin`, or add https://aiwidgetmaker.app/mcp to ~/.gemini/settings.json or Gemini Enterprise custom MCP connections. Setup page: https://aiwidgetmaker.app/gemini",
+              },
+            ],
+          },
         ],
       },
       {
@@ -880,7 +897,7 @@ export const GUIDES: Guide[] = [
             type: "callout",
             tone: "tip",
             title: "Remote MCP Endpoint",
-            body: "Paste this Streamable HTTP URL into Claude (Connector), ChatGPT (Plugin), or Gemini (Custom MCP) to design widgets directly in chat and import them in one tap.",
+            body: "Claude: Settings → Connectors → Add custom connector · ChatGPT: Settings → Apps & Connectors · Auth: None. Need click-by-click steps? See aiwidgetmaker.app/claude or aiwidgetmaker.app/chatgpt.",
             copyValue: "https://aiwidgetmaker.app/mcp",
             copyLabel: "Copy MCP URL",
           },
@@ -1081,7 +1098,7 @@ export const GUIDES: Guide[] = [
             type: "callout",
             tone: "tip",
             title: "Free Remote MCP Endpoint for Claude, ChatGPT & Gemini",
-            body: "Paste this Streamable HTTP URL into Claude (Connector), ChatGPT (Plugin), or Gemini (Custom MCP) to build widgets in chat and import them in one tap.",
+            body: "Claude: Settings → Connectors → Add custom connector · ChatGPT: Settings → Apps & Connectors · Auth: None. Need click-by-click steps? See aiwidgetmaker.app/claude or aiwidgetmaker.app/chatgpt.",
             copyValue: "https://aiwidgetmaker.app/mcp",
             copyLabel: "Copy MCP URL",
           },
