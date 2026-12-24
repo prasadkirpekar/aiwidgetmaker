@@ -8,6 +8,7 @@ import SharedKit
 struct MainShellView: View {
     @Environment(AppCoordinator.self) private var coordinator
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var isKeyboardVisible = false
 
     private var showBottomBar: Bool {
@@ -86,6 +87,7 @@ struct MainShellView: View {
             tabButton(tab: .gallery, title: "Templates", icon: "rectangle.on.rectangle", activeIcon: "rectangle.on.rectangle.fill", activeFill: activeFill)
             tabButton(tab: .settings, title: "Settings", icon: "gearshape", activeIcon: "gearshape.fill", activeFill: activeFill)
         }
+        .frame(maxWidth: horizontalSizeClass == .regular ? 560 : .infinity)
         .padding(.horizontal, 16)
         .padding(.top, 6)
         .padding(.bottom, 4)

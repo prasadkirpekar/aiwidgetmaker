@@ -89,6 +89,7 @@ struct DataSourcesView: View {
                     .frame(maxWidth: .infinity).padding(.horizontal, 8)
             }
             .padding(16)
+            .readableContentWidth(680)
         }
         .navigationTitle("Data Sources")
         .navigationBarTitleDisplayMode(.inline)

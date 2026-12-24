@@ -51,6 +51,7 @@ struct SettingsRootView: View {
                 .padding(.horizontal, 20)
                 .padding(.top, 8)
                 .padding(.bottom, 28)
+                .readableContentWidth(680)
             }
             .debugScrollOnAppear(coordinator: coordinator, proxy: proxy)
         }

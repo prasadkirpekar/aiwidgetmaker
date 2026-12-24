@@ -44,6 +44,7 @@ struct OnboardingFlowView: View {
     var body: some View {
         VStack(spacing: 0) {
             topBar
+                .readableContentWidth(760)
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     switch coordinator.obStep {
@@ -62,6 +63,7 @@ struct OnboardingFlowView: View {
             footer
                 .padding(.horizontal, 20)
                 .padding(.bottom, 16)
+                .readableContentWidth(640)
         }
         .background(Color(uiColor: .systemBackground).ignoresSafeArea())
     }

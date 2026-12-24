@@ -79,6 +79,11 @@ extension View {
             .allowsHitTesting(false)
         }
     }
+
+    func readableContentWidth(_ maxWidth: CGFloat = 680) -> some View {
+        frame(maxWidth: maxWidth)
+            .frame(maxWidth: .infinity, alignment: .center)
+    }
 }
 
 struct PillBadge: View {
@@ -113,6 +118,7 @@ private struct ScaledPreviewWidthKey: PreferenceKey {
 /// and scales it proportionally to fit the container width and optional `maxHeight`.
 struct ScaledWidgetPreview: View {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     var spec: WidgetSpec
     var state: WidgetState
     var surfaceMode: WidgetSurfaceMode = .default
@@ -126,7 +132,8 @@ struct ScaledWidgetPreview: View {
     var body: some View {
         let ref = family.referenceSize
         let availableWidth = max(120, measuredWidth)
-        let scaleW = family == .small ? min(1.0, availableWidth / ref.width) : (availableWidth / ref.width)
+        let maxScale: CGFloat = horizontalSizeClass == .regular ? 1.22 : (family == .small ? 1.0 : 1.15)
+        let scaleW = min(maxScale, availableWidth / ref.width)
         let scaleH = maxHeight.map { $0 / ref.height } ?? .infinity
         let scale = max(0.35, min(scaleW, scaleH))
         let displayW = ref.width * scale

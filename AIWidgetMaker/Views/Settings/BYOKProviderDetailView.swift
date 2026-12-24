@@ -83,6 +83,7 @@ struct BYOKProviderDetailView: View {
                 }
             }
             .padding(16)
+            .readableContentWidth(680)
         }
         .scrollDismissesKeyboard(.interactively)
         .navigationTitle("\(provider.providerId.displayName) Key & Models")

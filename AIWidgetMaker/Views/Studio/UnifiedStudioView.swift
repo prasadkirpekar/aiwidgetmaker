@@ -5,6 +5,7 @@ import SharedKit
 struct UnifiedStudioView: View {
     @Environment(AppCoordinator.self) private var coordinator
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @FocusState private var focused: Bool
 
     private var draft: StudioWidget? { coordinator.draftWidgetId.flatMap { id in coordinator.widgets.first(where: { $0.id == id }) } }
@@ -57,6 +58,7 @@ struct UnifiedStudioView: View {
                     }
                     .padding(.horizontal, 20)
                     .padding(.vertical, 14)
+                    .readableContentWidth(700)
                 }
                 .scrollDismissesKeyboard(.interactively)
                 .onChange(of: messages.count) { _, _ in
@@ -79,7 +81,7 @@ struct UnifiedStudioView: View {
 
     private func pinnedPreviewStage(_ w: StudioWidget) -> some View {
         let family = w.spec.family
-        let maxHeight: CGFloat = family == .large ? (focused ? 185 : 270) : (focused ? 155 : 195)
+        let maxHeight: CGFloat = family == .large ? (focused ? 195 : (horizontalSizeClass == .regular ? 320 : 270)) : (focused ? 155 : (horizontalSizeClass == .regular ? 225 : 195))
         return VStack(spacing: 8) {
             ZStack {
                 WidgetCardView(
@@ -143,6 +145,7 @@ struct UnifiedStudioView: View {
         .padding(.horizontal, 20)
         .padding(.top, focused ? 2 : 6)
         .padding(.bottom, focused ? 4 : 8)
+        .readableContentWidth(700)
     }
 
     private var header: some View {
@@ -302,7 +305,9 @@ struct UnifiedStudioView: View {
     }
 
     private var quickSuggestionsSection: some View {
-        let cols = [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)]
+        let cols = horizontalSizeClass == .regular
+            ? [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)]
+            : [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)]
         return VStack(alignment: .leading, spacing: 8) {
             Text("Quick tweaks")
                 .font(.system(size: 12, weight: .semibold))
@@ -395,6 +400,7 @@ struct UnifiedStudioView: View {
         .padding(.horizontal, 20)
         .padding(.top, 8)
         .padding(.bottom, 14)
+        .readableContentWidth(700)
         .background {
             LinearGradient(
                 colors: [

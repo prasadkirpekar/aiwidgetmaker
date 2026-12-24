@@ -25,6 +25,7 @@ struct AIProviderSettingsView: View {
             .padding(.horizontal, 20)
             .padding(.top, 12)
             .padding(.bottom, 28)
+            .readableContentWidth(680)
         }
         .background(Color(uiColor: .systemGroupedBackground).ignoresSafeArea())
         .navigationTitle("AI Provider")

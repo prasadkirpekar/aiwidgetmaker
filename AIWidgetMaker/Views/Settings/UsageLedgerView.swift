@@ -60,6 +60,7 @@ struct UsageLedgerView: View {
                 }.groupedCard()
             }
             .padding(16)
+            .readableContentWidth(680)
         }
         .navigationTitle("Usage & Credits")
         .navigationBarTitleDisplayMode(.inline)

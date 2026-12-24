@@ -6,6 +6,7 @@ import UIKit
 struct MyWidgetsBoardView: View {
     @Environment(AppCoordinator.self) private var coordinator
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var showImportSheet = false
     @State private var importText = ""
     @State private var importError: String?
@@ -22,6 +23,47 @@ struct MyWidgetsBoardView: View {
             case .full(let a, let fam): return "full-\(a.id)-\(fam.rawValue)"
             }
         }
+    }
+
+    private enum RegularBentoRow: Identifiable {
+        case widePair(StudioWidget, WidgetFamilySize, StudioWidget, WidgetFamilySize)
+        case smallQuad([StudioWidget])
+        case singleWide(StudioWidget, WidgetFamilySize)
+
+        var id: String {
+            switch self {
+            case .widePair(let a, let fa, let b, let fb): return "rwp-\(a.id)-\(fa.rawValue)-\(b.id)-\(fb.rawValue)"
+            case .smallQuad(let list): return "rsq-" + list.map(\.id).joined(separator: "-")
+            case .singleWide(let a, let fa): return "rsw-\(a.id)-\(fa.rawValue)"
+            }
+        }
+    }
+
+    private func regularBentoRows(from items: [StudioWidget]) -> [RegularBentoRow] {
+        var smalls = items.filter { $0.spec.family == .small && !$0.isLegacyFormat1 }
+        var wides = items.filter { $0.spec.family != .small || $0.isLegacyFormat1 }
+        var rows: [RegularBentoRow] = []
+
+        while !wides.isEmpty || !smalls.isEmpty {
+            if wides.count >= 2 {
+                let a = wides.removeFirst()
+                let b = wides.removeFirst()
+                let fa: WidgetFamilySize = (a.spec.family == .large && !a.isLegacyFormat1) ? .large : .medium
+                let fb: WidgetFamilySize = (b.spec.family == .large && !b.isLegacyFormat1) ? .large : .medium
+                rows.append(.widePair(a, fa, b, fb))
+            } else if let lone = wides.first {
+                wides.removeFirst()
+                let fa: WidgetFamilySize = (lone.spec.family == .large && !lone.isLegacyFormat1) ? .large : .medium
+                rows.append(.singleWide(lone, fa))
+            }
+            if !smalls.isEmpty {
+                let count = min(4, smalls.count)
+                let slice = Array(smalls.prefix(count))
+                smalls.removeFirst(count)
+                rows.append(.smallQuad(slice))
+            }
+        }
+        return rows
     }
 
     /// Alternating iOS Home Screen rhythm: 1 full-width (M/L) -> 1 small pair (S+S) -> repeat.
@@ -74,9 +116,9 @@ struct MyWidgetsBoardView: View {
                                     ChipButton(title: f.1, isActive: coordinator.widgetsFilter == f.0) { coordinator.widgetsFilter = f.0 }
                                 }
                             }
-                            .padding(.horizontal, 20)
+                            .padding(.horizontal, horizontalSizeClass == .regular ? 0 : 20)
                         }
-                        .padding(.horizontal, -20)
+                        .padding(.horizontal, horizontalSizeClass == .regular ? 0 : -20)
                     }
                     if coordinator.widgets.isEmpty {
                         emptyState
@@ -85,6 +127,38 @@ struct MyWidgetsBoardView: View {
                             Text("No widgets match this filter").font(.system(size: 17, weight: .bold))
                             Button("Show All Widgets") { coordinator.widgetsFilter = "all" }.buttonStyle(SecondaryButtonStyle())
                         }.frame(maxWidth: .infinity).padding(24).groupedCard()
+                    } else if horizontalSizeClass == .regular {
+                        LazyVStack(spacing: 16) {
+                            ForEach(regularBentoRows(from: filtered)) { row in
+                                switch row {
+                                case .widePair(let left, let lf, let right, let rf):
+                                    HStack(alignment: .top, spacing: 16) {
+                                        bentoTile(left, family: lf)
+                                            .frame(maxWidth: .infinity)
+                                        bentoTile(right, family: rf)
+                                            .frame(maxWidth: .infinity)
+                                    }
+                                case .smallQuad(let items):
+                                    HStack(spacing: 16) {
+                                        ForEach(0..<4, id: \.self) { i in
+                                            if i < items.count {
+                                                bentoTile(items[i], family: .small)
+                                                    .frame(maxWidth: .infinity)
+                                            } else {
+                                                Color.clear.frame(maxWidth: .infinity)
+                                            }
+                                        }
+                                    }
+                                case .singleWide(let w, let family):
+                                    HStack(spacing: 16) {
+                                        bentoTile(w, family: family)
+                                            .frame(maxWidth: .infinity)
+                                        Color.clear.frame(maxWidth: .infinity)
+                                    }
+                                }
+                            }
+                        }
+                        .padding(.top, 4)
                     } else {
                         LazyVStack(spacing: 14) {
                             ForEach(bentoRows(from: filtered)) { row in
@@ -106,6 +180,7 @@ struct MyWidgetsBoardView: View {
                 .padding(.horizontal, 20)
                 .padding(.top, 8)
                 .padding(.bottom, 28)
+                .readableContentWidth(960)
             }
             .debugScrollOnAppear(coordinator: coordinator, proxy: proxy)
         }
