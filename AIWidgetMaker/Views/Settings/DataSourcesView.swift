@@ -286,6 +286,8 @@ struct DataSourcesView: View {
                         PillBadge(text: ep.kind.rawValue, tone: kindTone)
                         if ep.kind == .rss {
                             PillBadge(text: "Read-Only Feed", tone: "green")
+                        } else if ep.kind == .restAPI {
+                            PillBadge(text: "Read-Only GET", tone: "green")
                         } else {
                             PillBadge(text: ep.readOnly ? "Read-Only Enforced" : "Read-Write", tone: ep.readOnly ? "green" : "amber")
                         }
@@ -343,7 +345,7 @@ struct DataSourcesView: View {
                                 coordinator.clearEndpointSample(id: ep.id)
                             }.smallOutlineButton()
                         }
-                        if ep.kind != .rss {
+                        if ep.kind == .remoteMCP {
                             Button(ep.readOnly ? "Read-Only: ON" : "Read-Only: OFF") {
                                 coordinator.toggleRemoteEndpointReadOnly(id: ep.id)
                             }.smallOutlineButton()
