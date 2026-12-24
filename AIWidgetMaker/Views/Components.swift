@@ -114,7 +114,7 @@ private struct ScaledPreviewWidthKey: PreferenceKey {
 struct ScaledWidgetPreview: View {
     @Environment(\.colorScheme) private var colorScheme
     var spec: WidgetSpec
-    var snapshot: WidgetSnapshot
+    var state: WidgetState
     var surfaceMode: WidgetSurfaceMode = .default
     var family: WidgetFamilySize = .medium
     var maxHeight: CGFloat? = nil
@@ -136,7 +136,7 @@ struct ScaledWidgetPreview: View {
             Spacer(minLength: 0)
             DeclarativeWidgetView(
                 spec: spec,
-                snapshot: snapshot,
+                state: state,
                 surfaceMode: surfaceMode,
                 family: family,
                 fillHeight: true,
@@ -234,10 +234,15 @@ struct WidgetCardView: View {
 
     @ViewBuilder
     private var widgetPreview: some View {
-        if constrainToWidgetFrame || maxPreviewHeight != nil {
+        if widget.isLegacyFormat1 {
+            LegacyWidgetCardView(title: widget.title, family: size) {
+                Task { await coordinator.rebuildLegacyWidget(widget.id) }
+            }
+            .frame(height: size == .large ? 220 : 158)
+        } else if constrainToWidgetFrame || maxPreviewHeight != nil {
             ScaledWidgetPreview(
                 spec: widget.spec,
-                snapshot: widget.snapshot,
+                state: widget.state,
                 surfaceMode: surface,
                 family: size,
                 maxHeight: maxPreviewHeight,
@@ -251,7 +256,7 @@ struct WidgetCardView: View {
                 .allowsHitTesting(false)
             DeclarativeWidgetView(
                 spec: widget.spec,
-                snapshot: widget.snapshot,
+                state: widget.state,
                 surfaceMode: surface,
                 family: size,
                 fillHeight: false
@@ -379,20 +384,20 @@ struct TitleTopKey: PreferenceKey {
 
 struct LockScreenAccessoryPreview: View {
     var spec: WidgetSpec
-    var snapshot: WidgetSnapshot
+    var state: WidgetState
+
+    private var derived: [String: StateValue] {
+        WidgetRuntime.evaluateDerived(spec: spec, values: state.values)
+    }
 
     private var titleText: String {
-        let raw = spec.accessorySummary.map { s in s.titleBindKey.flatMap { snapshot.strings[$0] } ?? s.title }
-            ?? (snapshot.strings["headline"] ?? snapshot.strings["meetingTitle"] ?? spec.title)
-        return SnapshotInterpolator.resolve(raw, snapshot: snapshot)
+        let raw = spec.accessory?.title ?? spec.title
+        return WidgetRuntime.interpolate(raw, values: state.values, derived: derived, stateTypes: spec.stateTypesMap)
     }
 
     private var subtitleText: String {
-        // No spec.title fallback: duplicating the title as its own subtitle
-        // looked like a rendering bug. Empty hides the subtitle row.
-        let raw = spec.accessorySummary.map { s in s.subtitleBindKey.flatMap { snapshot.strings[$0] } ?? s.subtitle }
-            ?? (snapshot.strings["kicker"] ?? snapshot.strings["inMinutes"] ?? snapshot.strings["cupsLabel"] ?? "")
-        return SnapshotInterpolator.resolve(raw, snapshot: snapshot)
+        let raw = spec.accessory?.subtitle ?? ""
+        return WidgetRuntime.interpolate(raw, values: state.values, derived: derived, stateTypes: spec.stateTypesMap)
     }
 
     private var currentTimeText: String {
@@ -407,8 +412,7 @@ struct LockScreenAccessoryPreview: View {
     }
 
     private var symbolName: String {
-        if let sym = spec.accessorySummary?.sfSymbol, !sym.isEmpty { return sym }
-        return "sparkles"
+        spec.accessory?.icon.map(IconRegistry.sfSymbol) ?? "sparkles"
     }
 
     var body: some View {

@@ -1,12 +1,11 @@
 import Foundation
 import SharedKit
 
-/// Fetches the remote template catalog from `https://api.aiwidgetmaker.app/v1/templates`,
-/// caches validated payloads on disk for instant offline startup, and validates every row
-/// through `WidgetSpecValidator` before exposing it to the Gallery.
+/// Fetches the v2 template catalog from `https://api.aiwidgetmaker.app/v2/templates`,
+/// caches on disk for fast startup, and falls back to the bundled 142-template v2 seed.
 public enum TemplateCatalogService {
-    private static let cacheFileName = "remote_templates_v1.json"
-    private static let lastFetchedKey = "templates.lastFetchedAt"
+    private static let cacheFileName = "remote_templates_v2.json"
+    private static let lastFetchedKey = "templates.v2.lastFetchedAt"
 
     private static var cacheURL: URL? {
         FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?
@@ -15,7 +14,7 @@ public enum TemplateCatalogService {
 
     public static var endpointURL: URL? {
         let base = HostedCreditsAIClient.configuredBaseURL ?? HostedCreditsAIClient.defaultBaseURL
-        return URL(string: base + "/v1/templates")
+        return URL(string: base + "/v2/templates")
     }
 
     public static func isCacheFresh(maxAge: TimeInterval = 300) -> Bool {
@@ -23,10 +22,12 @@ public enum TemplateCatalogService {
         return Date().timeIntervalSince1970 - last < maxAge
     }
 
-    public static func loadCached() -> [SeedTemplates.GalleryTemplate]? {
-        guard let url = cacheURL, let data = try? Data(contentsOf: url) else { return nil }
-        let decoded = decodeResponse(data)
-        return decoded.isEmpty ? nil : decoded
+    public static func loadCachedOrBundled() -> [SeedTemplates.GalleryTemplate] {
+        if let url = cacheURL, let data = try? Data(contentsOf: url) {
+            let decoded = decodeResponse(data)
+            if !decoded.isEmpty { return decoded }
+        }
+        return SeedTemplates.bundledV2Templates()
     }
 
     public static func fetchRemote(session: URLSession = .shared) async throws -> [SeedTemplates.GalleryTemplate] {
@@ -49,92 +50,38 @@ public enum TemplateCatalogService {
         return templates
     }
 
-    /// Decodes `{"templates": [...]}` and validates every spec through `WidgetSpecValidator`.
-    /// Supports both envelope `{"spec": ..., "initialSnapshot": ..., "showcaseFamily": ...}`
-    /// and bare `<WidgetSpec>` JSON inside each row's `spec` field.
+    private struct V2TemplatesEnvelope: Decodable {
+        struct Row: Decodable {
+            var id: String
+            var title: String
+            var category: String
+            var description: String?
+            var family: WidgetFamilySize?
+            var spec: WidgetSpec
+            var initialState: WidgetState?
+        }
+        var format: Int?
+        var templates: [Row]
+    }
+
     public static func decodeResponse(_ data: Data) -> [SeedTemplates.GalleryTemplate] {
-        guard let top = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
-              let rows = top["templates"] as? [[String: Any]] else {
+        guard let decoded = try? JSONCoders.isoDecoder.decode(V2TemplatesEnvelope.self, from: data) else {
             return []
         }
-
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = []
-
-        var result: [SeedTemplates.GalleryTemplate] = []
-        result.reserveCapacity(rows.count)
-
-        for row in rows {
-            guard let id = row["id"] as? String, !id.isEmpty,
-                  let title = row["title"] as? String, !title.isEmpty,
-                  let category = row["category"] as? String, !category.isEmpty,
-                  let specObj = row["spec"] as? [String: Any] else {
-                continue
-            }
-            let description = (row["description"] as? String) ?? ""
-
-            let specDict: [String: Any]
-            let snapDict: [String: Any]?
-            let explicitFamilyRaw: String?
-            let sourceLabel: String
-
-            if let innerSpec = specObj["spec"] as? [String: Any] {
-                specDict = innerSpec
-                snapDict = specObj["initialSnapshot"] as? [String: Any]
-                explicitFamilyRaw = specObj["showcaseFamily"] as? String
-                sourceLabel = (specObj["sourceLabel"] as? String) ?? "Local"
-            } else {
-                specDict = specObj
-                snapDict = nil
-                explicitFamilyRaw = nil
-                sourceLabel = "Local"
-            }
-
-            guard let specData = try? JSONSerialization.data(withJSONObject: specDict),
-                  let decodedSpec = try? WidgetSpecMigrator.decode(specData, using: decoder) else {
-                continue
-            }
-
-            var spec = decodedSpec
-            spec.id = id
-            let showcaseFamily = explicitFamilyRaw.flatMap(WidgetFamilySize.init(rawValue:))
-                ?? spec.preferredFamily
-                ?? .medium
-            spec.preferredFamily = showcaseFamily
-
-            guard let validSpec = try? WidgetSpecValidator.validate(spec),
-                  let validSpecData = try? encoder.encode(validSpec),
-                  let validSpecJSON = String(data: validSpecData, encoding: .utf8) else {
-                continue
-            }
-
-            var snapshot: WidgetSnapshot
-            if let snapDict,
-               let snapData = try? JSONSerialization.data(withJSONObject: snapDict),
-               let decodedSnap = try? decoder.decode(WidgetSnapshot.self, from: snapData) {
-                snapshot = decodedSnap
-            } else {
-                snapshot = WidgetSnapshot(widgetId: id)
-            }
-            snapshot.widgetId = id
-            SnapshotMutator.refreshDerivedLabels(&snapshot)
-
-            result.append(SeedTemplates.GalleryTemplate(
-                id: id,
-                title: title,
-                category: category,
-                subtitle: description,
-                sourceLabel: sourceLabel,
-                costLabel: "",
-                isLocal: true,
-                previewKind: validSpec.kind,
-                showcaseFamily: showcaseFamily,
-                specJSON: validSpecJSON,
-                snapshot: snapshot
-            ))
+        return decoded.templates.compactMap { row in
+            guard row.spec.format == 2 else { return nil }
+            var spec = row.spec
+            spec.id = row.id
+            let st = row.initialState ?? WidgetRuntime.initialState(for: spec, widgetId: row.id)
+            return SeedTemplates.GalleryTemplate(
+                id: row.id,
+                title: row.title,
+                category: row.category,
+                subtitle: row.description ?? "",
+                family: row.family ?? spec.family,
+                spec: spec,
+                initialState: st
+            )
         }
-        return result
     }
 }

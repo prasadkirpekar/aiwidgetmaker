@@ -4,8 +4,6 @@ import WidgetKit
 import SharedKit
 
 extension AppCoordinator {
-    // MARK: Persistence lifecycle
-
     public func attach(modelContext: ModelContext) {
         self.modelContext = modelContext
         loadPersistedData()
@@ -20,6 +18,7 @@ extension AppCoordinator {
         }
         storeKit.startListening()
         Task { await storeKit.loadProducts() }
+        Task { await refreshAIConfig() }
         detectHomeScreenWidgets()
         if onboarded, let pendingId = pendingImportId {
             pendingImportId = nil
@@ -38,16 +37,23 @@ extension AppCoordinator {
             let records = try ctx.fetch(FetchDescriptor<WidgetRecord>())
             var loaded: [StudioWidget] = []
             for r in records.sorted(by: { $0.createdAt > $1.createdAt }) {
-                guard let spec = try? WidgetSpecMigrator.decode(r.specJSON) else { continue }
-                if store.loadSpec(widgetId: r.id) == nil { store.saveSpec(spec) }
-                let snap: WidgetSnapshot
-                if let existingSnap = store.loadSnapshot(widgetId: r.id) {
-                    snap = existingSnap
+                if let spec = try? JSONCoders.isoDecoder.decode(WidgetSpec.self, from: r.specJSON) {
+                    if store.loadSpec(widgetId: r.id) == nil { store.saveSpec(spec) }
+                    let st = store.loadState(widgetId: r.id)?.reconciled(with: spec)
+                        ?? WidgetRuntime.initialState(for: spec, widgetId: spec.id)
+                    if store.loadState(widgetId: r.id) == nil { store.saveState(st) }
+                    loaded.append(StudioWidget(spec: spec, state: st, detectedOnHomeScreen: false))
                 } else {
-                    snap = WidgetSnapshot(widgetId: spec.id)
-                    store.saveSnapshot(snap)
+                    let legacySnap = try? Data(contentsOf: store.legacySnapshotURL(widgetId: r.id))
+                    if let legacy = LegacyV1WidgetPayload.detect(
+                        idFallback: r.id,
+                        titleFallback: r.title,
+                        specData: r.specJSON,
+                        snapshotData: legacySnap
+                    ) {
+                        loaded.append(StudioWidget.legacyPlaceholder(payload: legacy))
+                    }
                 }
-                loaded.append(StudioWidget(spec: spec, snapshot: snap, detectedOnHomeScreen: false))
             }
             widgets = loaded
             if starterGrantedPendingLedger {
@@ -55,7 +61,6 @@ extension AppCoordinator {
                 ctx.insert(entry); try? ctx.save()
                 starterGrantedPendingLedger = false
             }
-            // Ledger from SwiftData (newest first), seeding the starter row in-memory if needed.
             let entries = try ctx.fetch(FetchDescriptor<CreditLedgerRecord>(sortBy: [SortDescriptor(\CreditLedgerRecord.createdAt, order: .reverse)]))
             ledger = entries.map { LedgerEntry(id: $0.id, type: $0.eventType, title: $0.title, meta: $0.subtitle, delta: $0.deltaCredits, date: $0.createdAt) }
             if ledger.isEmpty && credits >= CreditCost.starterGrant {
@@ -110,26 +115,28 @@ extension AppCoordinator {
             syncIndex()
             reloadWidgets()
         } catch {
-            // Leave persisted state empty if the store cannot be read.
+            // Leave persisted state empty if store cannot be read.
         }
     }
 
     public func persistWidget(_ widget: StudioWidget, reload: Bool = false) {
+        guard !widget.isLegacyFormat1 else { return }
         store.saveSpec(widget.spec)
-        let savedSnapshot = store.saveSnapshot(widget.snapshot)
+        let savedState = store.saveState(widget.state)
         if let idx = widgets.firstIndex(where: { $0.id == widget.id }) {
-            widgets[idx].snapshot = savedSnapshot
+            widgets[idx].state = savedState
         }
         syncIndex()
         if let ctx = modelContext {
             let id = widget.id
+            let encoded = (try? JSONCoders.isoEncoder.encode(widget.spec)) ?? Data()
             if let record = try? ctx.fetch(FetchDescriptor<WidgetRecord>(predicate: #Predicate { $0.id == id })).first {
                 record.title = widget.spec.title
-                record.specJSON = (try? JSONEncoder().encode(widget.spec)) ?? record.specJSON
+                record.specJSON = encoded
                 record.showInWidgetPicker = true
                 record.updatedAt = Date(); record.lastOpenedAt = Date()
             } else {
-                ctx.insert(WidgetRecord(id: id, title: widget.spec.title, specJSON: (try? JSONEncoder().encode(widget.spec)) ?? Data(), showInWidgetPicker: true))
+                ctx.insert(WidgetRecord(id: id, title: widget.spec.title, specJSON: encoded, showInWidgetPicker: true))
             }
             try? ctx.save()
         }
@@ -175,17 +182,17 @@ extension AppCoordinator {
 
     public func touchAppOpen() {
         AppGroupStore.touchLastAppOpen()
-        syncSnapshotsFromAppGroup()
+        syncStatesFromAppGroup()
         detectHomeScreenWidgets()
         Task { await refreshAllBoundWidgets() }
     }
 
-    public func syncSnapshotsFromAppGroup() {
-        for i in widgets.indices {
-            if let disk = store.loadSnapshot(widgetId: widgets[i].id),
-               disk != widgets[i].snapshot,
-               disk.updatedAt >= widgets[i].snapshot.updatedAt {
-                widgets[i].snapshot = disk
+    public func syncStatesFromAppGroup() {
+        for i in widgets.indices where !widgets[i].isLegacyFormat1 {
+            if let disk = store.loadState(widgetId: widgets[i].id),
+               disk != widgets[i].state,
+               disk.updatedAt >= widgets[i].state.updatedAt {
+                widgets[i].state = disk.reconciled(with: widgets[i].spec)
             }
         }
     }
@@ -220,14 +227,13 @@ extension AppCoordinator {
     }
 
     func persistChats(widgetId: String) {
-        guard let ctx = modelContext, let record = widgets.first(where: { $0.id == widgetId }) else { return }
+        guard let ctx = modelContext, widgets.contains(where: { $0.id == widgetId }) else { return }
         let wid = widgetId
         if let rec = try? ctx.fetch(FetchDescriptor<WidgetRecord>(predicate: #Predicate { $0.id == wid })).first {
             let msgs = widgetChats[wid] ?? []
             rec.chatMessages = msgs.map { ChatMessageRecord(id: $0.id, role: $0.role, messageKind: $0.kind, text: $0.text, embeddedWidgetId: $0.widgetId, widget: rec) }
             try? ctx.save()
         }
-        _ = record
     }
 
     public func addLedger(type: String, title: String, meta: String, delta: Int) {
@@ -238,10 +244,11 @@ extension AppCoordinator {
         try? ctx.save()
     }
 
-    // MARK: Backup / reset
-
     public func clearWidgetCache() {
-        for w in widgets { store.saveSnapshot(w.snapshot); store.saveSpec(w.spec) }
+        for w in widgets where !w.isLegacyFormat1 {
+            store.saveState(w.state)
+            store.saveSpec(w.spec)
+        }
         reloadWidgets()
         toast = "Widget updated"
     }
@@ -296,9 +303,8 @@ extension AppCoordinator {
         detectedHomeWidgetIds = []
         appearance = .system
         mode = .credits
-        credits = CreditCost.starterGrant
-        Self.defaults.set(true, forKey: "credits.starter_claimed")
-        ledger = [LedgerEntry(id: "l-grant", type: "grant", title: "+\(CreditCost.starterGrant) Free Starter Credits", meta: "Install · Welcome Bonus", delta: CreditCost.starterGrant, date: Date())]
+        credits = 0
+        ledger = []
         DailyCallTracker.clearAll(defaults: Self.defaults)
         dailyCallsUsed = 0
         dailyCallCap = 20

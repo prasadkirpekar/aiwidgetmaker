@@ -1,8 +1,6 @@
 import Foundation
 import SharedKit
 
-// MARK: - DTOs (mirror htmlUI state; SwiftData records are the durable layer)
-
 public enum AppTab: String, Sendable { case studio, widgets, gallery, settings }
 
 public enum Route: Hashable, Sendable {
@@ -27,36 +25,68 @@ public enum SheetKind: Equatable, Sendable {
 public struct StudioWidget: Identifiable, Equatable, Sendable {
     public var id: String
     public var spec: WidgetSpec
-    public var snapshot: WidgetSnapshot
+    public var state: WidgetState
+    public var lastNotice: String? = nil
+    public var legacyPayload: LegacyV1WidgetPayload? = nil
     public var detectedOnHomeScreen: Bool = false
-    public init(spec: WidgetSpec, snapshot: WidgetSnapshot, detectedOnHomeScreen: Bool = false) {
-        self.id = spec.id; self.spec = spec; self.snapshot = snapshot
+
+    public init(
+        spec: WidgetSpec,
+        state: WidgetState,
+        lastNotice: String? = nil,
+        legacyPayload: LegacyV1WidgetPayload? = nil,
+        detectedOnHomeScreen: Bool = false
+    ) {
+        self.id = spec.id
+        self.spec = spec
+        self.state = state
+        self.lastNotice = lastNotice
+        self.legacyPayload = legacyPayload
         self.detectedOnHomeScreen = detectedOnHomeScreen
     }
-    public var title: String { spec.title }
-    public var kind: WidgetKind { spec.kind }
-    public var theme: WidgetSurfaceTheme { spec.surfaceTheme }
-    public var isAI: Bool { spec.refreshPolicy.mode == .aiSummary }
+
+    public static func legacyPlaceholder(payload: LegacyV1WidgetPayload) -> StudioWidget {
+        let placeholderSpec = WidgetSpec(
+            id: payload.id,
+            title: payload.title,
+            family: .medium,
+            style: WidgetStyle(theme: .adaptive),
+            state: [],
+            layout: WidgetLayout(shell: .stack, slots: WidgetLayoutSlots(primary: .text(payload.title, style: .headline)))
+        )
+        return StudioWidget(
+            spec: placeholderSpec,
+            state: WidgetState(widgetId: payload.id),
+            legacyPayload: payload,
+            detectedOnHomeScreen: false
+        )
+    }
+
+    public var isLegacyFormat1: Bool { legacyPayload != nil }
+    public var title: String { legacyPayload?.title ?? spec.title }
+    public var theme: WidgetSurfaceTheme { spec.style.theme }
+    public var isAI: Bool { false }
     public var sourcesLabel: String {
-        let labels = spec.dataSourceBindings.map { b -> String in
-            switch b.sourceType {
-            case .local: return "Local Storage"
-            case .eventKit: return "Apple Calendar"
-            case .healthKit: return "Apple Health"
-            case .openMeteo: return "Weather"
-            case .restToken: return "API Token"
-            case .remoteMCP: return "Remote MCP"
+        let srcs = spec.sources ?? []
+        if srcs.isEmpty { return "Local Storage" }
+        let labels = srcs.map { src -> String in
+            switch src.kind {
+            case "calendar": return "Apple Calendar"
+            case "reminders": return "Apple Reminders"
+            case "health": return "Apple Health"
+            case "weather": return "Weather"
+            default: return src.kind
             }
         }
-        return labels.isEmpty ? "Local Storage" : labels.joined(separator: " · ")
+        return labels.joined(separator: " · ")
     }
-    public var externalDomainLabel: String { spec.allowedDomains.first ?? "None (On-device)" }
+    public var externalDomainLabel: String { "None (On-device)" }
 }
 
 public struct ChatMsg: Identifiable, Equatable, Sendable {
     public var id = UUID().uuidString
     public var role: String // user | assistant
-    public var kind: String = "standard" // standard | nocredits
+    public var kind: String = "standard" // standard | nocredits | notice | offline
     public var text: String
     public var widgetId: String?
     public init(role: String, text: String, kind: String = "standard", widgetId: String? = nil) {
@@ -76,6 +106,7 @@ public struct LedgerEntry: Identifiable, Equatable, Sendable {
 public struct NativeSource: Identifiable, Equatable, Sendable {
     public var id: String; public var name: String; public var tech: String; public var enabled: Bool
 }
+
 public struct RemoteEndpoint: Identifiable, Equatable, Sendable {
     public var id: String; public var name: String; public var url: String; public var authHeader: String
     public var tokenMask: String; public var readOnly: Bool; public var enabled: Bool

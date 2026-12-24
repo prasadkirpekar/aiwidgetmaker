@@ -230,7 +230,7 @@ struct BYOKProviderDetailView: View {
         let selected = provider.builderModel
         let tiers = AIProviderConfig.groupedModelsByTier(filteredModels, provider: provider.providerId)
         let topRecommendedId = AIProviderConfig.pickDefaultBuilder(from: provider.availableModels, provider: provider.providerId)
-        let selectedIsLightweight = !selected.isEmpty && AIProviderConfig.modelQualityTier(id: selected, provider: provider.providerId) == .lightweight
+        let selectedIsLightweight = !selected.isEmpty && AIProviderConfig.modelQualityTier(for: AIModelOption(id: selected, tier: provider.availableModels.first(where: { $0.id == selected })?.tier), provider: provider.providerId) == .lightweight
         let isSearching = !modelSearch.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
 
         if testing && provider.availableModels.isEmpty {

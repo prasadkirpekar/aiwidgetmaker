@@ -4,26 +4,25 @@ import UIKit
 extension DeclarativeWidgetView {
     @ViewBuilder
     func imageNodeView(
-        urlBindKey: String?,
-        url: String?,
+        url: String,
         width: Double?,
         height: Double?,
         cornerRadius: Double?,
-        contentMode: ImageContentMode,
+        fit: ImageContentMode,
         circular: Bool,
-        fallbackSymbol: String?
+        fallbackIcon: String?
     ) -> some View {
-        let raw = (urlBindKey.flatMap { snapshot.strings[$0] } ?? url ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        let resolved = SnapshotInterpolator.resolve(raw, snapshot: snapshot)
+        let resolved = resolveText(url).trimmingCharacters(in: .whitespacesAndNewlines)
         let cachedData = resolved.isEmpty ? nil : AppGroupStore.shared.loadImageData(forKey: WidgetMediaCache.imageCacheKey(urlString: resolved))
         let uiImg = cachedData.flatMap(UIImage.init(data:))
         let cr = CGFloat(cornerRadius ?? 12)
+        let fallbackSF = fallbackIcon.map(IconRegistry.sfSymbol) ?? "photo"
 
         Group {
             if let uiImg {
                 let img = Image(uiImage: uiImg)
                     .resizable()
-                    .aspectRatio(contentMode: contentMode == .fit ? .fit : .fill)
+                    .aspectRatio(contentMode: fit == .fit ? .fit : .fill)
                 if let w = width, let h = height {
                     img.frame(width: w, height: h).clipped()
                 } else if let h = height {
@@ -36,7 +35,7 @@ extension DeclarativeWidgetView {
             } else {
                 ZStack {
                     colors.ink.opacity(0.10)
-                    Image(systemName: fallbackSymbol ?? "photo")
+                    Image(systemName: fallbackSF)
                         .font(.system(size: min(26, CGFloat(height ?? 44) * 0.42), weight: .medium))
                         .foregroundStyle(colors.ink.opacity(0.55))
                 }
@@ -49,8 +48,6 @@ extension DeclarativeWidgetView {
 
     @ViewBuilder
     func mapSnapshotNodeView(
-        latKey: String?,
-        lonKey: String?,
         lat: Double?,
         lon: Double?,
         label: String?,
@@ -58,12 +55,10 @@ extension DeclarativeWidgetView {
         height: Double?,
         cornerRadius: Double?
     ) -> some View {
-        let resolvedLat = latKey.flatMap { snapshot.numbers[$0] } ?? lat
-        let resolvedLon = lonKey.flatMap { snapshot.numbers[$0] } ?? lon
         let cr = CGFloat(cornerRadius ?? 12)
         let h = CGFloat(height ?? (family == .small ? 72 : 96))
         let uiImg: UIImage? = {
-            guard let rLat = resolvedLat, let rLon = resolvedLon else { return nil }
+            guard let rLat = lat, let rLon = lon else { return nil }
             let primaryKey = WidgetMediaCache.mapCacheKey(latitude: rLat, longitude: rLon, dark: isDark)
             if let data = AppGroupStore.shared.loadImageData(forKey: primaryKey), let img = UIImage(data: data) {
                 return img
@@ -86,8 +81,8 @@ extension DeclarativeWidgetView {
                     VStack(spacing: 4) {
                         Image(systemName: "map.fill")
                             .font(widgetFont(size: 20, weight: .semibold))
-                            .foregroundStyle(resolveColor(spec.accentColor, fallback: colors.ink.opacity(0.65)))
-                        if let rLat = resolvedLat, let rLon = resolvedLon {
+                            .foregroundStyle(resolveColor(style.accent, fallback: colors.ink.opacity(0.65)))
+                        if let rLat = lat, let rLon = lon {
                             Text(String(format: "%.2f, %.2f", rLat, rLon))
                                 .font(widgetFont(size: 11, weight: .medium))
                                 .monospacedDigit()
@@ -100,8 +95,7 @@ extension DeclarativeWidgetView {
             }
 
             if let label, !label.isEmpty {
-                let text = SnapshotInterpolator.resolve(label, snapshot: snapshot)
-                Text(text)
+                Text(resolveText(label))
                     .font(widgetFont(size: 11 * fontScale, weight: .semibold))
                     .lineLimit(1)
                     .padding(.horizontal, 8)
@@ -128,40 +122,36 @@ extension DeclarativeWidgetView {
     }
 
     func widgetFont(size: CGFloat, weight: Font.Weight) -> Font {
-        let isBold = (weight == .bold || weight == .heavy || weight == .black || weight == .semibold)
-        if let customName = spec.fontDesign?.customFontName(bold: isBold) {
-            return .custom(customName, size: size)
-        }
-        return .system(size: size, weight: weight, design: resolvedFontDesign)
+        (style.font ?? .system).swiftUIFont(size: size, weight: weight)
     }
 
-    func textView(_ value: String, style: TextStyleToken, maxLines: Int?, color: ColorToken?) -> some View {
-        let scale = (style == .headline || style == .metric) ? displayFontScale : fontScale
-        let size = (family == .small && style == .kicker ? 10.5 : style.pointSize) * (family == .small && style == .kicker ? 1.0 : scale)
-        let weight: Font.Weight = style == .metric ? .heavy : (style == .headline ? .bold : (style == .kicker ? .bold : .medium))
+    func textView(_ value: String, style textStyle: TextStyleToken, maxLines: Int?, color: ColorToken?) -> some View {
+        let scale = (textStyle == .headline || textStyle == .metric) ? displayFontScale : fontScale
+        let size = (family == .small && textStyle == .kicker ? 10.5 : textStyle.pointSize) * (family == .small && textStyle == .kicker ? 1.0 : scale)
+        let weight: Font.Weight = textStyle == .metric ? .heavy : (textStyle == .headline ? .bold : (textStyle == .kicker ? .bold : .medium))
         let minFactor: CGFloat = {
-            if family == .small { return style == .kicker ? 0.52 : 0.72 }
-            if style == .headline || style == .metric { return spec.typographyScale == .large ? 0.78 : 0.72 }
-            return spec.typographyScale == .large ? 0.75 : 1
+            if family == .small { return textStyle == .kicker ? 0.52 : 0.72 }
+            if textStyle == .headline || textStyle == .metric { return style.typeScale == .large ? 0.78 : 0.72 }
+            return style.typeScale == .large ? 0.75 : 1
         }()
         let resolvedLineLimit: Int? = {
             if family == .small {
-                if style == .kicker || style == .metric { return 1 }
+                if textStyle == .kicker || textStyle == .metric { return 1 }
                 if let maxLines, maxLines > 1 { return min(maxLines, 4) }
-                return style == .headline ? 2 : 1
+                return textStyle == .headline ? 2 : 1
             }
-            return maxLines ?? (style == .headline ? 2 : nil)
+            return maxLines ?? (textStyle == .headline ? 2 : nil)
         }()
-        let trackingVal: CGFloat = style == .kicker ? (family == .small ? 0.35 : 0.75) : (style == .metric ? -0.4 : 0)
-        return Text(style == .kicker ? value.uppercased() : value)
+        let trackingVal: CGFloat = textStyle == .kicker ? (family == .small ? 0.35 : 0.75) : (textStyle == .metric ? -0.4 : 0)
+        return Text(textStyle == .kicker ? value.uppercased() : value)
             .font(widgetFont(size: size, weight: weight))
             .tracking(trackingVal)
             .monospacedDigit()
             .minimumScaleFactor(minFactor)
             .lineLimit(resolvedLineLimit)
-            .layoutPriority(family == .small && style == .kicker ? 1 : 0)
+            .layoutPriority(family == .small && textStyle == .kicker ? 1 : 0)
             .foregroundStyle(resolveColor(color))
-            .opacity(style == .caption && color == nil ? 0.76 : 1)
+            .opacity(textStyle == .caption && color == nil ? 0.76 : 1)
             .widgetAccentable(isTinted)
     }
 

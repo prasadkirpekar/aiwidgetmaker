@@ -5,8 +5,6 @@ import Foundation
 public enum JSONSampleCompactor {
     private static let sensitiveKeyFragments = ["token", "secret", "password", "authorization", "api_key", "apikey", "cookie"]
 
-    /// Scrubs secret-looking fields, trims arrays/long strings to keep prompts fast
-    /// (~2.4 KB max), and extracts human-readable JSONPath + type/value hints for the LLM.
     public static func compactAndDescribe(data: Data) -> (sample: String, paths: [String])? {
         guard let raw = try? JSONSerialization.jsonObject(with: data, options: [.fragmentsAllowed]) else {
             return nil
@@ -65,20 +63,20 @@ public enum JSONSampleCompactor {
                     guard out.count < limit else { return }
                     let val = first[key]
                     if val is NSNumber || val is String {
-                        let kind = (val is NSNumber && CFGetTypeID(val as CFTypeRef) != CFBooleanGetTypeID()) ? "numberArray" : "stringArray"
+                        let kind = (val is NSNumber && CFGetTypeID(val as CFTypeRef) != CFBooleanGetTypeID()) ? "series" : "list"
                         out.append("\(prefix)[*].\(key) (\(kind))")
                     }
                     collectPaths(val as Any, prefix: "\(prefix)[0].\(key)", into: &out, limit: limit)
                 }
             } else if let first = arr.first {
-                let kind = (first is NSNumber && CFGetTypeID(first as CFTypeRef) != CFBooleanGetTypeID()) ? "numberArray" : "stringArray"
+                let kind = (first is NSNumber && CFGetTypeID(first as CFTypeRef) != CFBooleanGetTypeID()) ? "series" : "list"
                 out.append("\(prefix)[*] (\(kind))")
             }
             return
         }
         if let num = value as? NSNumber {
             if CFGetTypeID(num as CFTypeRef) == CFBooleanGetTypeID() {
-                out.append("\(prefix) (bool: \(num.boolValue))")
+                out.append("\(prefix) (flag: \(num.boolValue))")
             } else {
                 out.append("\(prefix) (number: \(num))")
             }
@@ -86,7 +84,7 @@ public enum JSONSampleCompactor {
         }
         if let s = value as? String {
             let preview = s.count > 36 ? String(s.prefix(36)) + "…" : s
-            out.append("\(prefix) (string: \"\(preview)\")")
+            out.append("\(prefix) (text: \"\(preview)\")")
         }
     }
 }
@@ -100,42 +98,51 @@ public enum JSONPathExtractor {
         case wildcard
     }
 
-    /// Evaluates `fieldMap` (snapshot bindKey -> JSONPath) against `jsonData`
-    /// (unwrapping MCP `result.content[0].text` JSON when present) and returns true
-    /// if at least one key was updated.
-    @discardableResult
-    public static func apply(fieldMap: [String: String], jsonData: Data, to snapshot: inout WidgetSnapshot) -> Bool {
-        guard !fieldMap.isEmpty,
-              let root = unwrapPayload(data: jsonData) else { return false }
-        var updated = false
-        for (bindKey, path) in fieldMap {
-            let trimmedPath = path.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !bindKey.isEmpty, !trimmedPath.isEmpty else { continue }
-            guard let resolved = evaluate(path: trimmedPath, root: root) else { continue }
-            if let arr = resolved as? [Any] {
-                let nums = arr.compactMap(asNumber)
-                let strs = arr.compactMap(asDisplayString)
-                if nums.count == arr.count && !nums.isEmpty {
-                    snapshot.numberArrays[bindKey] = nums
-                    updated = true
-                } else if !strs.isEmpty {
-                    snapshot.stringArrays[bindKey] = Array(strs.prefix(12))
-                    updated = true
-                }
-            } else if let n = asNumber(resolved) {
-                snapshot.numbers[bindKey] = n
-                snapshot.strings[bindKey] = WidgetSnapshot.formatNumber(n)
-                updated = true
-            } else if let s = asDisplayString(resolved) {
-                snapshot.strings[bindKey] = s
-                updated = true
-            }
-        }
-        return updated
+    /// Evaluates a JSONPath or bare field name against `jsonData` and returns typed StateValues.
+    public static func extractField(_ path: String, jsonData: Data) -> StateValue? {
+        guard let root = unwrapPayload(data: jsonData) else { return nil }
+        let trimmed = path.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        let normalized = trimmed.hasPrefix("$") ? trimmed : "$." + trimmed
+        guard let resolved = evaluate(path: normalized, root: root) else { return nil }
+        return convertToStateValue(resolved)
     }
 
-    /// Unwraps MCP JSON-RPC envelope (`result.content[0].text` containing JSON string)
-    /// when a direct JSONPath doesn't start with `$.result`.
+    public static func extractAllFields(jsonData: Data) -> [String: StateValue] {
+        guard let root = unwrapPayload(data: jsonData) as? [String: Any] else { return [:] }
+        var out: [String: StateValue] = [:]
+        for (k, v) in root {
+            if let sv = convertToStateValue(v) {
+                out[k] = sv
+            }
+        }
+        return out
+    }
+
+    private static func convertToStateValue(_ resolved: Any) -> StateValue? {
+        if let arr = resolved as? [Any] {
+            let nums = arr.compactMap(asNumber)
+            if nums.count == arr.count && !nums.isEmpty {
+                return .series(nums)
+            }
+            let strs = arr.compactMap(asDisplayString)
+            if !strs.isEmpty {
+                return .list(Array(strs.prefix(12)))
+            }
+            return nil
+        }
+        if let num = resolved as? NSNumber {
+            if CFGetTypeID(num as CFTypeRef) == CFBooleanGetTypeID() {
+                return .flag(num.boolValue)
+            }
+            return .number(num.doubleValue)
+        }
+        if let s = resolved as? String {
+            return .text(s)
+        }
+        return nil
+    }
+
     public static func unwrapPayload(data: Data) -> Any? {
         guard let obj = try? JSONSerialization.jsonObject(with: data, options: [.fragmentsAllowed]) else {
             return nil
@@ -175,8 +182,7 @@ public enum JSONPathExtractor {
             return nil
         case .wildcard:
             guard let arr = current as? [Any] else { return nil }
-            let projected = arr.compactMap { resolve(segments: tail, current: $0) }
-            return projected
+            return arr.compactMap { resolve(segments: tail, current: $0) }
         }
     }
 
@@ -244,7 +250,7 @@ public enum JSONPathExtractor {
             if CFGetTypeID(num as CFTypeRef) == CFBooleanGetTypeID() {
                 return num.boolValue ? "Yes" : "No"
             }
-            return WidgetSnapshot.formatNumber(num.doubleValue)
+            return WidgetRuntime.formatRuntimeNumber(num.doubleValue)
         }
         return nil
     }
@@ -292,56 +298,41 @@ public enum RSSFeedParser {
         let titles = feed.items.prefix(3).map(\.title).joined(separator: " | ")
         let preview = "Feed: \(feed.feedTitle.isEmpty ? "RSS Feed" : feed.feedTitle) · \(feed.items.count) items · Latest: \(titles)"
         let schema = [
-            "rss.feedTitle (string: \"\(String(feed.feedTitle.prefix(30)))\")",
-            "rss.latestTitle (string: \"\(String((feed.items.first?.title ?? "").prefix(36)))\")",
-            "rss.latestDate (string)",
-            "rss.latestLink (string)",
-            "rss.latestImage (string)",
-            "rss.titles (stringArray)",
-            "rss.count (number: \(feed.items.count))",
+            "feedTitle (text)",
+            "latestTitle (text)",
+            "latestDate (text)",
+            "latestLink (text)",
+            "latestImage (text)",
+            "titles (list)",
+            "count (number)",
         ]
         return (String(preview.prefix(1000)), schema)
     }
 
-    public static func apply(_ feed: RSSFeedResult, fieldMap: [String: String]?, to snapshot: inout WidgetSnapshot) {
-        let titles = feed.items.prefix(8).map(\.title)
+    public static func asFields(_ feed: RSSFeedResult) -> [String: StateValue] {
+        let titles = Array(feed.items.prefix(8).map(\.title))
         let latest = feed.items.first
         let latestImage = feed.items.first(where: { !$0.imageURL.isEmpty })?.imageURL
         let feedName = feed.feedTitle.isEmpty ? "RSS Feed" : feed.feedTitle
-
-        snapshot.strings["feedTitle"] = feedName
-        snapshot.strings["kicker"] = feedName
+        var out: [String: StateValue] = [
+            "feedTitle": .text(feedName),
+            "kicker": .text(feedName),
+            "titles": .list(titles),
+            "items": .list(titles),
+            "bullets": .list(titles),
+            "count": .number(Double(feed.items.count)),
+            "itemCount": .number(Double(feed.items.count)),
+        ]
         if let latest {
-            snapshot.strings["latestTitle"] = latest.title
-            snapshot.strings["headline"] = latest.title
-            if !latest.dateText.isEmpty { snapshot.strings["latestDate"] = latest.dateText }
-            if !latest.link.isEmpty { snapshot.strings["latestLink"] = latest.link }
+            out["latestTitle"] = .text(latest.title)
+            out["headline"] = .text(latest.title)
+            if !latest.dateText.isEmpty { out["latestDate"] = .text(latest.dateText) }
+            if !latest.link.isEmpty { out["latestLink"] = .text(latest.link) }
         }
         if let latestImage {
-            snapshot.strings["latestImage"] = latestImage
+            out["latestImage"] = .text(latestImage)
         }
-        if !titles.isEmpty {
-            snapshot.stringArrays["items"] = Array(titles)
-            snapshot.stringArrays["bullets"] = Array(titles)
-        }
-        snapshot.numbers["itemCount"] = Double(feed.items.count)
-
-        if let fieldMap {
-            for (bindKey, sourceKey) in fieldMap {
-                switch sourceKey.trimmingCharacters(in: .whitespacesAndNewlines) {
-                case "rss.feedTitle": snapshot.strings[bindKey] = feedName
-                case "rss.latestTitle": snapshot.strings[bindKey] = latest?.title ?? ""
-                case "rss.latestDate": snapshot.strings[bindKey] = latest?.dateText ?? ""
-                case "rss.latestLink": snapshot.strings[bindKey] = latest?.link ?? ""
-                case "rss.latestImage": snapshot.strings[bindKey] = latestImage ?? ""
-                case "rss.titles": snapshot.stringArrays[bindKey] = Array(titles)
-                case "rss.count":
-                    snapshot.numbers[bindKey] = Double(feed.items.count)
-                    snapshot.strings[bindKey] = "\(feed.items.count)"
-                default: break
-                }
-            }
-        }
+        return out
     }
 
     private final class ParserDelegate: NSObject, XMLParserDelegate {

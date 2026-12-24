@@ -1,7 +1,7 @@
 import SwiftUI
 import SharedKit
 
-// LLD §9.2C — Unified Widget Studio: NO bottom tab bar, flush bottom chat dock.
+// Unified Widget Studio (Widget Engine v2).
 struct UnifiedStudioView: View {
     @Environment(AppCoordinator.self) private var coordinator
     @Environment(\.colorScheme) private var colorScheme
@@ -78,32 +78,65 @@ struct UnifiedStudioView: View {
     }
 
     private func pinnedPreviewStage(_ w: StudioWidget) -> some View {
-        let family = w.spec.preferredFamily ?? .medium
+        let family = w.spec.family
         let maxHeight: CGFloat = family == .large ? (focused ? 185 : 270) : (focused ? 155 : 195)
-        return ZStack {
-            WidgetCardView(
-                widget: w,
-                size: family,
-                surface: .default,
-                showMeta: false,
-                constrainToWidgetFrame: true,
-                maxPreviewHeight: maxHeight
-            )
-            .opacity(coordinator.generating ? 0.42 : 1.0)
-            .animation(.easeInOut(duration: 0.2), value: w.spec)
-            .animation(.easeInOut(duration: 0.2), value: coordinator.generating)
+        return VStack(spacing: 8) {
+            ZStack {
+                WidgetCardView(
+                    widget: w,
+                    size: family,
+                    surface: .default,
+                    showMeta: false,
+                    constrainToWidgetFrame: true,
+                    maxPreviewHeight: maxHeight
+                )
+                .opacity(coordinator.generating ? 0.42 : 1.0)
+                .animation(.easeInOut(duration: 0.2), value: w.spec)
+                .animation(.easeInOut(duration: 0.2), value: coordinator.generating)
 
-            if coordinator.generating {
-                HStack(spacing: 6) {
-                    ProgressView()
-                        .controlSize(.small)
-                    Text("Updating widget…")
-                        .font(.system(size: 13, weight: .semibold))
+                if coordinator.generating {
+                    HStack(spacing: 6) {
+                        ProgressView()
+                            .controlSize(.small)
+                        Text(coordinator.generatingDetail.isEmpty ? "Updating widget…" : coordinator.generatingDetail)
+                            .font(.system(size: 13, weight: .semibold))
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 7)
+                    .background(.ultraThinMaterial, in: Capsule())
+                    .overlay(Capsule().stroke(Color.primary.opacity(0.08), lineWidth: 1))
+                }
+            }
+
+            if w.isLegacyFormat1 {
+                Button {
+                    Task { await coordinator.rebuildLegacyWidget(w.id) }
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "arrow.triangle.2.circlepath")
+                        Text("Upgrade for free to Widget Engine v2")
+                    }
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(maxWidth: .infinity, minHeight: 38)
+                    .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(Color(hex: 0x2563EB)))
+                }
+                .buttonStyle(.plain)
+            } else if let notice = w.lastNotice, !notice.isEmpty {
+                HStack(alignment: .top, spacing: 6) {
+                    Image(systemName: "info.circle.fill")
+                        .font(.system(size: 12.5))
+                        .foregroundStyle(Color(hex: 0xD97706))
+                        .padding(.top, 1)
+                    Text(notice)
+                        .font(.system(size: 12.5, weight: .medium))
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
                 }
                 .padding(.horizontal, 12)
-                .padding(.vertical, 7)
-                .background(.ultraThinMaterial, in: Capsule())
-                .overlay(Capsule().stroke(Color.primary.opacity(0.08), lineWidth: 1))
+                .padding(.vertical, 8)
+                .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(Color(hex: 0xD97706).opacity(0.10)))
             }
         }
         .frame(maxWidth: .infinity)
@@ -151,38 +184,40 @@ struct UnifiedStudioView: View {
                         .buttonStyle(.plain)
                         .accessibilityLabel("Undo last edit")
                     }
-                    Menu {
-                        Button {
-                            coordinator.copyWidgetForExternalAI(draft.id)
+                    if !draft.isLegacyFormat1 {
+                        Menu {
+                            Button {
+                                coordinator.copyWidgetForExternalAI(draft.id)
+                            } label: {
+                                Label("Edit with ChatGPT / Claude", systemImage: "sparkles")
+                            }
+                            Button {
+                                coordinator.activeSheet = .addToHome(widgetId: draft.id)
+                            } label: {
+                                Label("Add to Home Screen", systemImage: "plus.square.on.square")
+                            }
+                            Button {
+                                coordinator.duplicateWidget(draft.id)
+                            } label: {
+                                Label("Duplicate", systemImage: "doc.on.doc")
+                            }
                         } label: {
-                            Label("Edit with ChatGPT / Claude", systemImage: "sparkles")
+                            Image(systemName: "ellipsis.circle")
+                                .font(.system(size: 19))
+                                .frame(minWidth: 36, minHeight: 44)
+                                .contentShape(Rectangle())
                         }
-                        Button {
-                            coordinator.activeSheet = .addToHome(widgetId: draft.id)
-                        } label: {
-                            Label("Add to Home Screen", systemImage: "plus.square.on.square")
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("More widget actions")
+                        Button { coordinator.activeSheet = .widgetCustomizer(widgetId: draft.id) } label: {
+                            Image(systemName: "paintbrush.pointed")
+                                .font(.system(size: 20))
+                                .frame(minWidth: 44, minHeight: 44)
+                                .contentShape(Rectangle())
                         }
-                        Button {
-                            coordinator.duplicateWidget(draft.id)
-                        } label: {
-                            Label("Duplicate", systemImage: "doc.on.doc")
-                        }
-                    } label: {
-                        Image(systemName: "ellipsis.circle")
-                            .font(.system(size: 19))
-                            .frame(minWidth: 36, minHeight: 44)
-                            .contentShape(Rectangle())
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Customize Style & Content")
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("More widget actions")
-                    Button { coordinator.activeSheet = .widgetCustomizer(widgetId: draft.id) } label: {
-                        Image(systemName: "paintbrush.pointed")
-                            .font(.system(size: 20))
-                            .frame(minWidth: 44, minHeight: 44)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Customize Style & Content")
                 }
             }
         }
@@ -196,15 +231,17 @@ struct UnifiedStudioView: View {
         if coordinator.mode == .byok, let p = coordinator.activeProviderWithKey() {
             return p.builderModel.isEmpty ? p.providerId.displayName : p.builderModel
         }
-        return HostedCreditsAIClient().isConfigured ? "Widget AI" : "Local Builder"
+        return HostedCreditsAIClient().isConfigured ? "Widget AI" : "Offline"
     }
 
     @ViewBuilder
     private func messageRow(_ msg: ChatMsg) -> some View {
         if msg.role == "user" {
-            HStack { Spacer(minLength: 60); Text(msg.text).font(.system(size: 15)).foregroundStyle(.white)
-                .padding(.horizontal, 14).padding(.vertical, 11)
-                .background(RoundedRectangle(cornerRadius: 18).fill(Color(hex: 0x2563EB)))
+            HStack {
+                Spacer(minLength: 60)
+                Text(msg.text).font(.system(size: 15)).foregroundStyle(.white)
+                    .padding(.horizontal, 14).padding(.vertical, 11)
+                    .background(RoundedRectangle(cornerRadius: 18).fill(Color(hex: 0x2563EB)))
             }
         } else if msg.kind == "nocredits" {
             VStack(alignment: .leading, spacing: 10) {
@@ -216,8 +253,38 @@ struct UnifiedStudioView: View {
                         .padding(.horizontal, 12).frame(minHeight: 44)
                         .background(RoundedRectangle(cornerRadius: 10).fill(Color(hex: 0x2563EB)))
                     Button("Use Own API Key") {
-                        coordinator.path.append(.byokProvider(providerId: "anthropic"))
-                    }.font(.system(size: 14, weight: .semibold)).padding(.horizontal, 12).frame(minHeight: 44)
+                        coordinator.path.append(.byokProvider(providerId: "openai"))
+                    }
+                    .font(.system(size: 14, weight: .semibold)).padding(.horizontal, 12).frame(minHeight: 44)
+                    .background(RoundedRectangle(cornerRadius: 10).fill(Color.secondary.opacity(0.12)))
+                }
+            }.padding(14).frame(maxWidth: .infinity, alignment: .leading).groupedCard()
+        } else if msg.kind == "notice" {
+            HStack(alignment: .top, spacing: 8) {
+                Image(systemName: "info.circle.fill")
+                    .foregroundStyle(Color(hex: 0xD97706))
+                    .padding(.top, 2)
+                Text(msg.text)
+                    .font(.system(size: 14))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+            }
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color(hex: 0xD97706).opacity(0.10)))
+        } else if msg.kind == "offline" {
+            VStack(alignment: .leading, spacing: 10) {
+                PillBadge(text: "Offline Mode", tone: "muted")
+                Text(msg.text).font(.system(size: 15))
+                HStack(spacing: 8) {
+                    Button("Enable AI") { coordinator.activeSheet = .consent }
+                        .font(.system(size: 14, weight: .semibold)).foregroundStyle(.white)
+                        .padding(.horizontal, 12).frame(minHeight: 40)
+                        .background(RoundedRectangle(cornerRadius: 10).fill(Color(hex: 0x2563EB)))
+                    Button("Browse Templates") { coordinator.activeView = .gallery }
+                        .font(.system(size: 14, weight: .semibold))
+                        .padding(.horizontal, 12).frame(minHeight: 40)
                         .background(RoundedRectangle(cornerRadius: 10).fill(Color.secondary.opacity(0.12)))
                 }
             }.padding(14).frame(maxWidth: .infinity, alignment: .leading).groupedCard()
@@ -358,7 +425,6 @@ struct UnifiedStudioView: View {
     }
 }
 
-// MARK: - Canvas Previews
 #Preview("Studio Empty") {
     UnifiedStudioView()
         .environment(PreviewSupport.make())
@@ -371,4 +437,3 @@ struct UnifiedStudioView: View {
     UnifiedStudioView()
         .environment(PreviewSupport.make(appearance: .dark) { $0.openWidgetInStudio("w-pickleball") })
 }
-

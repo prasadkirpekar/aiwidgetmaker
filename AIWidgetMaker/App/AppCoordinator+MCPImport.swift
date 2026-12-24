@@ -3,8 +3,6 @@ import UIKit
 import SharedKit
 
 extension AppCoordinator {
-    // MARK: Remote MCP Universal Link Import & External AI Edit
-
     private static let importedWidgetMapKey = "mcp.importedWidgetMap"
 
     @MainActor
@@ -26,44 +24,55 @@ extension AppCoordinator {
             return nil
         }
 
-        let validatedSpec: WidgetSpec
-        do {
-            validatedSpec = try WidgetSpecValidator.validate(payload.spec)
-        } catch {
-            toast = MCPImportError.invalidPayload.errorDescription
-            return nil
-        }
-
         var map = (Self.defaults.dictionary(forKey: Self.importedWidgetMapKey) as? [String: String]) ?? [:]
         let existingLocalId = map[id]
         let existingIndex = existingLocalId.flatMap { localId in widgets.firstIndex(where: { $0.id == localId }) }
 
-        var spec = validatedSpec
+        var spec: WidgetSpec
+        var st: WidgetState
+
+        if let incomingSpec = payload.spec {
+            spec = incomingSpec
+            st = payload.initialState ?? WidgetRuntime.initialState(for: spec, widgetId: spec.id)
+        } else if let legacy = payload.legacyPayload {
+            if isSignedInWithApple,
+               let converted = try? await WidgetGenerationClient().convertLegacyV1(
+                rawSpecJSON: legacy.rawSpecJSON,
+                rawSnapshotJSON: legacy.rawSnapshotJSON
+               ) {
+                spec = converted.spec
+                st = converted.state
+            } else {
+                let placeholder = StudioWidget.legacyPlaceholder(payload: legacy)
+                widgets.insert(placeholder, at: 0)
+                openWidgetInStudio(placeholder.id)
+                toast = "Imported older widget — tap Upgrade to convert"
+                return placeholder
+            }
+        } else {
+            toast = MCPImportError.invalidPayload.errorDescription
+            return nil
+        }
+
         let localId: String
         let wasUpdate: Bool
         if let idx = existingIndex {
             localId = widgets[idx].id
             spec.id = localId
+            if payload.initialState == nil && payload.spec != nil {
+                st = widgets[idx].state
+            }
             wasUpdate = true
         } else {
             localId = "w-mcp-" + UUID().uuidString.prefix(8).lowercased()
             spec.id = localId
             wasUpdate = false
         }
-
-        var snap: WidgetSnapshot
-        if let incoming = payload.initialSnapshot {
-            snap = incoming
-        } else if let idx = existingIndex {
-            snap = widgets[idx].snapshot
-        } else {
-            snap = WidgetSnapshot(widgetId: localId)
-        }
-        snap.widgetId = localId
-        SnapshotMutator.refreshDerivedLabels(&snap)
+        st.widgetId = localId
+        st = st.reconciled(with: spec)
 
         let detected = existingIndex.map { widgets[$0].detectedOnHomeScreen } ?? false
-        let widget = StudioWidget(spec: spec, snapshot: snap, detectedOnHomeScreen: detected)
+        let widget = StudioWidget(spec: spec, state: st, detectedOnHomeScreen: detected)
 
         if let idx = existingIndex {
             widgets[idx] = widget
@@ -75,7 +84,7 @@ extension AppCoordinator {
         Self.defaults.set(map, forKey: Self.importedWidgetMapKey)
         persistWidget(widget, reload: true)
 
-        if spec.dataSourceBindings.contains(where: { $0.sourceType != .local }) || WidgetDataRefresher.hasMediaNodes(in: spec) {
+        if spec.hasLiveSources || WidgetDataRefresher.hasMediaNodes(in: spec) {
             Task { await self.refreshWidgetLiveData(localId) }
         }
 
@@ -128,7 +137,7 @@ extension AppCoordinator {
     }
 
     public func copyWidgetForExternalAI(_ id: String) {
-        guard let w = widgets.first(where: { $0.id == id }) else {
+        guard let w = widgets.first(where: { $0.id == id }), !w.isLegacyFormat1 else {
             toast = "Couldn't copy this widget"
             return
         }
@@ -142,16 +151,16 @@ extension AppCoordinator {
     @discardableResult
     public func prepareExternalAIEditCopy(
         widgetId: String,
-        creator: (String, WidgetSpec, WidgetSnapshot) async throws -> MCPCreatedImport = {
-            try await MCPImportService.create(title: $0, spec: $1, initialSnapshot: $2)
+        creator: (String, WidgetSpec, WidgetState) async throws -> MCPCreatedImport = {
+            try await MCPImportService.create(title: $0, spec: $1, initialState: $2)
         }
     ) async -> String? {
-        guard let w = widgets.first(where: { $0.id == widgetId }) else {
+        guard let w = widgets.first(where: { $0.id == widgetId }), !w.isLegacyFormat1 else {
             toast = "Couldn't copy this widget"
             return nil
         }
         do {
-            let created = try await creator(w.title, w.spec, w.snapshot)
+            let created = try await creator(w.title, w.spec, w.state)
             var map = (Self.defaults.dictionary(forKey: Self.importedWidgetMapKey) as? [String: String]) ?? [:]
             map[created.id] = w.id
             Self.defaults.set(map, forKey: Self.importedWidgetMapKey)
@@ -161,7 +170,6 @@ extension AppCoordinator {
             toast = "Copied — paste into ChatGPT or Claude"
             return prompt
         } catch {
-            // Offline fallback: copy compact JSON prompt so editing still works without network.
             if let fallback = buildExternalAIEditPrompt(widgetId) {
                 UIPasteboard.general.string = fallback
                 toast = "Copied offline prompt — paste into ChatGPT or Claude"

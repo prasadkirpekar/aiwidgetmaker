@@ -1,0 +1,68 @@
+{
+  "system": {
+    "ios": "system",
+    "android": "Roboto",
+    "web": "system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
+    "bundled": false
+  },
+  "rounded": {
+    "ios": "rounded",
+    "android": "Nunito",
+    "web": "'Nunito', ui-rounded, 'SF Pro Rounded', system-ui, sans-serif",
+    "bundled": true
+  },
+  "serif": {
+    "ios": "serif",
+    "android": "Noto Serif",
+    "web": "'Noto Serif', ui-serif, 'New York', Georgia, serif",
+    "bundled": false
+  },
+  "mono": {
+    "ios": "monospaced",
+    "android": "Roboto Mono",
+    "web": "'Roboto Mono', ui-monospace, 'SF Mono', Menlo, monospace",
+    "bundled": false
+  },
+  "geometric": {
+    "ios": "Futura",
+    "android": "Jost",
+    "web": "'Jost', 'Futura', 'Century Gothic', sans-serif",
+    "bundled": true
+  },
+  "humanist": {
+    "ios": "Avenir Next",
+    "android": "Nunito Sans",
+    "web": "'Nunito Sans', 'Avenir Next', Avenir, sans-serif",
+    "bundled": true
+  },
+  "grotesk": {
+    "ios": "Helvetica Neue",
+    "android": "Inter",
+    "web": "'Inter', 'Helvetica Neue', Helvetica, Arial, sans-serif",
+    "bundled": true
+  },
+  "editorial": {
+    "ios": "Georgia",
+    "android": "Merriweather",
+    "web": "'Merriweather', Georgia, Cambria, serif",
+    "bundled": true
+  },
+  "typewriter": {
+    "ios": "American Typewriter",
+    "android": "Courier Prime",
+    "web": "'Courier Prime', 'American Typewriter', 'Courier New', monospace",
+    "bundled": true
+  },
+  "engraved": {
+    "ios": "Copperplate",
+    "android": "Cinzel",
+    "web": "'Cinzel', 'Copperplate', Georgia, serif",
+    "bundled": true
+  },
+  "elegant": {
+    "ios": "Optima",
+    "android": "Marcellus",
+    "web": "'Marcellus', 'Optima', 'Palatino Linotype', serif",
+    "bundled": true
+  }
+}

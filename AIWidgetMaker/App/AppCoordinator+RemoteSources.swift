@@ -42,9 +42,8 @@ extension AppCoordinator {
         KeychainStore.delete(key: AIProviderID(rawValue: providerId)?.keychainKey ?? "byok.key.custom")
         if let i = providers.firstIndex(where: { $0.providerId.rawValue == providerId }) {
             providers[i].connected = false
-            providers[i].availableModels = []
-            providers[i].builderModel = ""
-            providers[i].refreshModel = ""
+            providers[i].availableModels = AIProviderConfig.seedModels(for: providers[i].providerId)
+            providers[i].builderModel = AIProviderConfig.seedDefaultModel(for: providers[i].providerId)
             providers[i].lastTested = nil
             providers[i].keyError = nil
             providers[i].modelsLoadedAt = nil
@@ -66,8 +65,6 @@ extension AppCoordinator {
                 mode = .byok
                 selectedBYOKProviderId = providers[i].providerId
             }
-        } else {
-            providers[i].refreshModel = modelId
         }
         persistProviders()
     }
@@ -75,9 +72,14 @@ extension AppCoordinator {
     @MainActor
     public func testProviderKey(providerId: String) async {
         guard let i = providers.firstIndex(where: { $0.providerId.rawValue == providerId }) else { return }
-        let client = DirectBYOKAIClient(provider: providers[i])
+        let p = providers[i]
+        let relay = ProviderRelay()
         do {
-            let result = try await client.fetchModelsWithLatency()
+            let result = try await relay.fetchModelsWithLatency(
+                provider: p.providerId,
+                customEndpoint: p.providerId == .custom ? p.endpoint : nil,
+                fallbackModels: AIProviderConfig.seedModels(for: p.providerId)
+            )
             providers[i].applyFetchedModels(result.models)
             providers[i].connected = true
             providers[i].keyError = nil
@@ -85,8 +87,8 @@ extension AppCoordinator {
             mode = .byok
             selectedBYOKProviderId = providers[i].providerId
             persistProviders()
-        } catch let e as AIServiceError {
-            providers[i].keyError = e.message
+        } catch let e as ProviderRelayError {
+            providers[i].keyError = e.errorDescription
             if case .invalidKey = e {
                 providers[i].lastTested = nil
             }
@@ -298,7 +300,7 @@ extension AppCoordinator {
             return
         }
 
-        let id = "src-" + UUID().uuidString.prefix(8).lowercased()
+        let id = "src_" + UUID().uuidString.prefix(8).lowercased()
         if !f.token.isEmpty { KeychainStore.save(key: "source.secret.\(id)", value: f.token) }
         remoteEndpoints.append(RemoteEndpoint(
             id: id,

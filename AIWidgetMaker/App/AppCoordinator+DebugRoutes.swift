@@ -3,7 +3,6 @@ import SharedKit
 
 #if DEBUG
 extension AppCoordinator {
-    /// (plus optional AIWM_APPEARANCE=light|dark). Opens the target screen directly.
     func applyScreenshotRouteIfNeeded() {
         let args = ProcessInfo.processInfo.arguments
         func argValue(_ key: String) -> String? {
@@ -17,7 +16,9 @@ extension AppCoordinator {
         guard let screen = argValue("AIWM_SCREEN") else { return }
         if ["studio-meeting", "studio-generating", "inspector", "sheet-addhome", "sheet-settings", "widgets", "sheet-customizer", "sheet-applesignin"].contains(screen),
            widgets.isEmpty {
-            widgets = SeedTemplates.canonical.map { StudioWidget(spec: $0, snapshot: SeedTemplates.canonicalSnapshot(for: $0), detectedOnHomeScreen: true) }
+            widgets = SeedTemplates.canonical.map {
+                StudioWidget(spec: $0, state: SeedTemplates.canonicalState(for: $0), detectedOnHomeScreen: true)
+            }
         }
         switch screen {
         case "onboarding1": onboarded = false; obStep = 0
@@ -58,63 +59,13 @@ extension AppCoordinator {
             onboarded = true
             let cid = widgets.first(where: { $0.id == "w-launch" })?.id ?? widgets.first?.id ?? "w-launch"
             activeSheet = .widgetCustomizer(widgetId: cid)
-        case "studio-large-qa", "customizer-large-qa":
+        case "studio-legacy-qa":
             onboarded = true
-            let qaSpec = WidgetSpec(
-                id: "w-large-qa",
-                title: "Tozai Line Delay",
-                kind: .custom,
-                surfaceTheme: .obsidian,
-                refreshPolicy: WidgetRefreshPolicy(mode: .local, cadence: .manualTap),
-                accentColor: .cyan,
-                borderStyle: .thin,
-                backgroundPattern: .grid,
-                preferredFamily: .large,
-                rootNode: .vStack(spacing: 8, alignment: "leading", surfaceColor: nil, children: [
-                    .hStack(spacing: 6, surfaceColor: nil, children: [
-                        .icon(sfSymbol: "tram.fill", size: 13, color: .cyan, chip: true),
-                        .text(content: "TOZAI LINE", style: .kicker, maxLines: 1, bindKey: nil, color: .cyan),
-                        .spacer,
-                        .badge(label: "Delayed", color: .cyan, bindKey: nil),
-                    ]),
-                    .hStack(spacing: 8, surfaceColor: nil, children: [
-                        .vStack(spacing: 2, alignment: "leading", surfaceColor: nil, children: [
-                            .text(content: "+{delay}m", style: .metric, maxLines: 1, bindKey: nil, color: .ink),
-                            .text(content: "Otemachi – Nakano", style: .caption, maxLines: 1, bindKey: nil, color: .muted),
-                        ]),
-                        .spacer,
-                        .stepper(counterKey: "delay", label: "Delay", step: 5, minValue: 0, maxValue: 60, unitLabel: "m", color: .cyan),
-                    ]),
-                    .text(content: "Manual log · Heavy congestion at Nihombashi", style: .caption, maxLines: 1, bindKey: nil, color: .muted),
-                    .hStack(spacing: 8, surfaceColor: nil, children: [
-                        .actionButton(label: "Status", style: .subtle, color: .cyan, action: .toggleFlag(flagKey: "status")),
-                        .actionButton(label: "Live Map", style: .primary, color: .cyan, action: .toggleFlag(flagKey: "map")),
-                        .spacer,
-                        .relativeDate(timestampBindKey: "updatedAt", style: .relative, fallbackText: "Just now", color: .muted),
-                    ]),
-                    .divider,
-                    .text(content: "HOURLY DELAYS (MIN)", style: .kicker, maxLines: 1, bindKey: nil, color: .muted),
-                    .barChart(valuesBindKey: "hourly", labelsBindKey: "labels", maxBars: 6, color: .cyan, highlightColor: .cyan, barColors: nil),
-                    .text(content: "KEY TRANSFERS", style: .kicker, maxLines: 1, bindKey: nil, color: .muted),
-                    .bulletList(bindKey: "bullets", fallbackItems: ["Otemachi → Chiyoda / Mita", "Takadanobaba → JR Yamanote", "Nishi-Funabashi → JR Sobu"]),
-                ])
-            )
-            let qaSnap = WidgetSnapshot(
-                widgetId: "w-large-qa",
-                numbers: ["delay": 10],
-                stringArrays: [
-                    "labels": ["06", "07", "08", "09", "10", "11"],
-                    "bullets": ["Otemachi → Chiyoda / Mita", "Takadanobaba → JR Yamanote", "Nishi-Funabashi → JR Sobu"],
-                ],
-                numberArrays: ["hourly": [2, 2, 5, 14, 9, 10]],
-                timestamps: ["updatedAt": Date().addingTimeInterval(-300)]
-            )
-            widgets.removeAll { $0.id == "w-large-qa" }
-            widgets.insert(StudioWidget(spec: qaSpec, snapshot: qaSnap, detectedOnHomeScreen: false), at: 0)
-            activeView = .studio
-            openWidgetInStudio("w-large-qa")
-            if screen == "customizer-large-qa" {
-                activeSheet = .widgetCustomizer(widgetId: "w-large-qa")
+            let raw = Data(#"{"schemaVersion":1,"id":"w-old-qa","title":"Old Water Tracker","kind":"water","surfaceTheme":"cobalt"}"#.utf8)
+            if let payload = LegacyV1WidgetPayload.detect(idFallback: "w-old-qa", titleFallback: "Old Water Tracker", specData: raw) {
+                widgets.removeAll { $0.id == "w-old-qa" }
+                widgets.insert(StudioWidget.legacyPlaceholder(payload: payload), at: 0)
+                activeView = .widgets
             }
         case "sheet-applesignin": onboarded = true; activeSheet = .appleSignIn(resumePaywall: false)
         case "datasources-calprompt":

@@ -1,9 +1,7 @@
 import SwiftUI
 import SharedKit
 
-/// Dedicated manual visual & content customizer (0 credits).
-/// Option B layout: unified Small|Medium|Large|Lock bar, floating appearance
-/// cycle pill inside the preview stage, and 3 crisp tabs: Theme | Style | Content.
+/// Dedicated manual visual & content customizer (0 credits) for Widget Engine v2.
 struct WidgetCustomizerSheet: View {
     @Environment(AppCoordinator.self) var coordinator
     @Environment(\.dismiss) private var dismiss
@@ -28,19 +26,19 @@ struct WidgetCustomizerSheet: View {
         var bg: String
         var end: String?
         var ink: String
-        var font: FontDesignToken
+        var font: FontToken
         var border: WidgetBorderStyle
         var pattern: BackgroundPatternToken
         var dir: GradientDirectionToken
     }
 
     let stylePresets: [StylePreset] = [
-        .init(id: "minimal", name: "Minimal", bg: "FFFFFF", end: nil, ink: "0F172A", font: .system, border: .thin, pattern: .none, dir: .vertical),
-        .init(id: "midnight", name: "Midnight", bg: "0B1020", end: "1E293B", ink: "F8FAFC", font: .rounded, border: .glow, pattern: .dots, dir: .diagonal),
-        .init(id: "sunset", name: "Sunset", bg: "9F1239", end: "D97706", ink: "FFFBEB", font: .avenirNext, border: .none, pattern: .none, dir: .diagonal),
-        .init(id: "paper", name: "Paper", bg: "FBF7EE", end: "F2EAD7", ink: "292524", font: .georgia, border: .inset, pattern: .grid, dir: .vertical),
-        .init(id: "neon", name: "Neon", bg: "09090B", end: "18181B", ink: "D9F99D", font: .menlo, border: .glow, pattern: .grid, dir: .radial),
-        .init(id: "forest", name: "Forest", bg: "064E3B", end: "0F766E", ink: "ECFDF5", font: .optima, border: .inset, pattern: .stripes, dir: .diagonal),
+        .init(id: "minimal", name: "Minimal", bg: "#FFFFFF", end: nil, ink: "#0F172A", font: .system, border: .thin, pattern: .none, dir: .vertical),
+        .init(id: "midnight", name: "Midnight", bg: "#0B1020", end: "#1E293B", ink: "#F8FAFC", font: .rounded, border: .glow, pattern: .dots, dir: .diagonal),
+        .init(id: "sunset", name: "Sunset", bg: "#9F1239", end: "#D97706", ink: "#FFFBEB", font: .humanist, border: .none, pattern: .none, dir: .diagonal),
+        .init(id: "paper", name: "Paper", bg: "#FBF7EE", end: "#F2EAD7", ink: "#292524", font: .editorial, border: .inset, pattern: .grid, dir: .vertical),
+        .init(id: "neon", name: "Neon", bg: "#09090B", end: "#18181B", ink: "#D9F99D", font: .mono, border: .glow, pattern: .grid, dir: .radial),
+        .init(id: "forest", name: "Forest", bg: "#064E3B", end: "#0F766E", ink: "#ECFDF5", font: .elegant, border: .inset, pattern: .stripes, dir: .diagonal),
     ]
 
     @State private var previewTarget: PreviewTarget = .medium
@@ -57,7 +55,6 @@ struct WidgetCustomizerSheet: View {
             Group {
                 if let w = widget {
                     VStack(spacing: 0) {
-                        // Unified size/lock bar + preview stage
                         VStack(spacing: 10) {
                             SegmentedControl(
                                 options: PreviewTarget.allCases.map { ($0, $0.rawValue) },
@@ -67,16 +64,16 @@ struct WidgetCustomizerSheet: View {
                                         previewTarget = next
                                         switch next {
                                         case .small:
-                                            var s = w.spec; s.preferredFamily = .small
+                                            var s = w.spec; s.family = .small
                                             coordinator.updateSpec(s, widgetId: w.id)
                                         case .medium:
-                                            var s = w.spec; s.preferredFamily = .medium
+                                            var s = w.spec; s.family = .medium
                                             coordinator.updateSpec(s, widgetId: w.id)
                                         case .large:
-                                            var s = w.spec; s.preferredFamily = .large
+                                            var s = w.spec; s.family = .large
                                             coordinator.updateSpec(s, widgetId: w.id)
                                         case .lock:
-                                            break // Don't overwrite preferred Home Screen size when peeking at Lock Screen
+                                            break
                                         }
                                     }
                                 )
@@ -91,7 +88,6 @@ struct WidgetCustomizerSheet: View {
                         .padding(.bottom, 10)
                         .background(Color(uiColor: .systemGroupedBackground))
 
-                        // 3-tab switch: Theme | Style | Content
                         SegmentedControl(
                             options: Tab.allCases.map { ($0, $0.rawValue) },
                             selection: $activeTab
@@ -100,20 +96,15 @@ struct WidgetCustomizerSheet: View {
                         .padding(.bottom, 10)
                         .background(Color(uiColor: .systemGroupedBackground))
                         .overlay(alignment: .bottom) {
-                            Rectangle()
-                                .fill(Color.primary.opacity(0.06))
-                                .frame(height: 0.5)
+                            Rectangle().fill(Color.primary.opacity(0.06)).frame(height: 0.5)
                         }
 
                         ScrollView {
                             VStack(alignment: .leading, spacing: 14) {
                                 switch activeTab {
-                                case .theme:
-                                    themeTab(w)
-                                case .style:
-                                    styleTab(w)
-                                case .content:
-                                    contentTab(w)
+                                case .theme: themeTab(w)
+                                case .style: styleTab(w)
+                                case .content: contentTab(w)
                                 }
                             }
                             .padding(.horizontal, 20)
@@ -126,7 +117,7 @@ struct WidgetCustomizerSheet: View {
                     .navigationTitle("Customize")
                     .navigationBarTitleDisplayMode(.inline)
                     .onAppear {
-                        switch w.spec.preferredFamily ?? .medium {
+                        switch w.spec.family {
                         case .small: previewTarget = .small
                         case .medium: previewTarget = .medium
                         case .large: previewTarget = .large
@@ -147,43 +138,36 @@ struct WidgetCustomizerSheet: View {
                             }
                         }
                         ToolbarItem(placement: .topBarTrailing) {
-                            Button("Done") { dismiss() }
-                                .fontWeight(.semibold)
+                            Button("Done") { dismiss() }.fontWeight(.semibold)
                         }
                     }
                 } else {
-                    Text("Widget not found")
-                        .foregroundStyle(.secondary)
-                        .padding()
+                    Text("Widget not found").foregroundStyle(.secondary).padding()
                 }
             }
         }
     }
 
-    // MARK: - Preview Stage
-
     @ViewBuilder
     private func previewStage(_ w: StudioWidget) -> some View {
         switch previewTarget {
         case .lock:
-            LockScreenAccessoryPreview(spec: w.spec, snapshot: w.snapshot)
+            LockScreenAccessoryPreview(spec: w.spec, state: w.state)
         case .small, .medium, .large:
             let family: WidgetFamilySize = previewTarget == .small ? .small : (previewTarget == .large ? .large : .medium)
             ScaledWidgetPreview(
                 spec: w.spec,
-                snapshot: w.snapshot,
+                state: w.state,
                 surfaceMode: previewSurface,
                 family: family,
                 maxHeight: family == .large ? 250 : 178,
                 cornerRadius: 22
             )
-            .id("\(w.id)-\(w.spec.fontDesign?.rawValue ?? "system")-\(w.spec.accentColor?.rawValue ?? "auto")-\(w.spec.borderStyle?.rawValue ?? "none")-\(w.spec.backgroundPattern?.rawValue ?? "none")-\(w.spec.typographyScale.rawValue)")
+            .id("\(w.id)-\(w.spec.style.font?.rawValue ?? "system")-\(w.spec.style.accent?.rawValue ?? "auto")-\(w.spec.style.border?.rawValue ?? "none")-\(w.spec.style.pattern?.rawValue ?? "none")-\(w.spec.style.typeScale?.rawValue ?? "normal")")
             .shadow(color: .black.opacity(0.10), radius: 12, x: 0, y: 5)
             .animation(.easeInOut(duration: 0.18), value: previewTarget)
         }
     }
-
-    // MARK: - Helpers
 
     private func nextSurface(_ mode: WidgetSurfaceMode) -> WidgetSurfaceMode {
         switch mode {
@@ -210,16 +194,8 @@ struct WidgetCustomizerSheet: View {
         }
     }
 
-    static func chipFont(for token: FontDesignToken, size: CGFloat) -> Font {
-        if let custom = token.customFontName(bold: false) {
-            return .custom(custom, size: size)
-        }
-        switch token {
-        case .rounded: return .system(size: size, weight: .semibold, design: .rounded)
-        case .serif: return .system(size: size, weight: .semibold, design: .serif)
-        case .monospaced: return .system(size: size, weight: .semibold, design: .monospaced)
-        default: return .system(size: size, weight: .semibold, design: .default)
-        }
+    static func chipFont(for token: FontToken, size: CGFloat) -> Font {
+        token.swiftUIFont(size: size, weight: .semibold)
     }
 
     static func colorFromHex(_ raw: String?) -> Color? {
@@ -233,11 +209,12 @@ struct WidgetCustomizerSheet: View {
         )
     }
 
+    /// Always emits canonical `#RRGGBB` matching backend `HexColorSchema`.
     static func hexString(from color: Color) -> String {
         let ui = UIColor(color)
         var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
         ui.getRed(&r, green: &g, blue: &b, alpha: &a)
-        return String(format: "%02X%02X%02X", Int(round(r * 255)), Int(round(g * 255)), Int(round(b * 255)))
+        return String(format: "#%02X%02X%02X", Int(round(r * 255)), Int(round(g * 255)), Int(round(b * 255)))
     }
 
     func humanizeKey(_ key: String) -> String {

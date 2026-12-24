@@ -6,12 +6,6 @@ import EventKit
 import SharedKit
 
 extension AppCoordinator {
-    // MARK: On-device native sources — real permission flows (LLD §9.2G.2)
-    // Toggles reflect ACTUAL iOS authorization, never a stored bool alone:
-    // enabling prompts via EventKit / HealthKit / CoreLocation the first time,
-    // denial reverts the toggle, and a previously-denied source deep-links to
-    // iOS Settings (iOS never re-prompts after denial).
-
     public func refreshNativePermissionStates() {
         setNativeEnabled("ns-cal", EventKitSnapshotReader.isAuthorized)
         if FeatureFlags.healthKit {
@@ -40,8 +34,8 @@ extension AppCoordinator {
         if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
     }
 
-    func applySnapshot(_ snap: WidgetSnapshot, toWidgetId wid: String) {
-        updateAndPersistWidget(id: wid) { $0.snapshot = snap }
+    func applyState(_ st: WidgetState, toWidgetId wid: String) {
+        updateAndPersistWidget(id: wid) { $0.state = st }
     }
 
     @MainActor
@@ -53,21 +47,16 @@ extension AppCoordinator {
             setNativeEnabled(id, false)
             return
         }
-        setNativeEnabled(id, true) // optimistic; reverted below on denial
+        setNativeEnabled(id, true)
         switch id {
         case "ns-cal":
-            // Calendar (prompt #1 via reader) + Reminders (prompt #2, best-effort).
-            let snap = await EventKitSnapshotReader().nextMeetingSnapshot()
+            let fields = await EventKitSnapshotReader().readCalendarFields(requestIfNeeded: true)
             _ = try? await EKEventStore().requestFullAccessToReminders()
             if EventKitSnapshotReader.isAuthorized {
-                if let snap {
-                    for w in widgets where w.spec.dataSourceBindings.contains(where: { $0.sourceType == .eventKit }) {
-                        var s = snap
-                        s.widgetId = w.id
-                        applySnapshot(s, toWidgetId: w.id)
-                    }
+                for w in widgets where !w.isLegacyFormat1 && (w.spec.sources?.contains(where: { $0.kind == "calendar" || $0.kind == "reminders" }) == true) {
+                    await refreshWidgetLiveData(w.id)
                 }
-                toastMessage(snap == nil ? "Calendar connected — no upcoming events today" : "Calendar connected · next meeting loaded")
+                toastMessage(fields == nil ? "Calendar connected — no upcoming events today" : "Calendar connected · next meeting loaded")
             } else {
                 setNativeEnabled(id, false)
                 toastMessage("Calendar access denied — enable AI Widget Maker in iOS Settings")
@@ -81,9 +70,6 @@ extension AppCoordinator {
                 toastMessage("Apple Health is unavailable on this device")
                 return
             }
-            // Authorization and data fetch are separate: enable the source as
-            // soon as authorization completes, even if today's query has no
-            // data yet (or the database is briefly inaccessible).
             let authorized = await reader.requestReadAuthorization()
             guard authorized else {
                 Self.defaults.set(false, forKey: "nativeSource.health.enabled")
@@ -93,10 +79,8 @@ extension AppCoordinator {
             }
             Self.defaults.set(true, forKey: "nativeSource.health.enabled")
             setNativeEnabled(id, true)
-            let metrics = (try? await reader.fetchTodayMetricsWithoutRequest()) ?? (steps: 0, activeKcal: 0)
-            for w in widgets where w.spec.dataSourceBindings.contains(where: { $0.sourceType == .healthKit }) {
-                let snap = reader.snapshot(cached: w.snapshot, metrics: metrics)
-                applySnapshot(snap, toWidgetId: w.id)
+            for w in widgets where !w.isLegacyFormat1 && (w.spec.sources?.contains(where: { $0.kind == "health" }) == true) {
+                await refreshWidgetLiveData(w.id)
             }
             toastMessage("Apple Health connected · steps sync while iPhone is unlocked")
         case "ns-loc":
@@ -111,9 +95,6 @@ extension AppCoordinator {
                 }
             } catch {
                 if LocationReader.isAuthorized {
-                    // Permission was granted but no fix arrived (e.g. Simulator
-                    // with no simulated location): the source is connected,
-                    // weather just falls back to template data until a fix.
                     setNativeEnabled(id, true)
                     toastMessage("Location connected (rounded ~1 km for weather only)")
                     if nativeSources.first(where: { $0.id == "ns-weather" })?.enabled == true {
@@ -141,22 +122,9 @@ extension AppCoordinator {
         }
     }
 
-    /// Fetches Open-Meteo with the stored ~1km-rounded coordinates and updates
-    /// any weather-bound widget. No-op without coordinates (no prompt here).
     public func refreshWeatherWidgets() async {
-        guard let coords = LocationReader.storedRoundedCoordinate else { return }
-        do {
-            let forecast = try await OpenMeteoClient().fetch(latitude: coords.lat, longitude: coords.lon)
-            for w in widgets where w.spec.dataSourceBindings.contains(where: { $0.sourceType == .openMeteo }) {
-                var snap = w.snapshot
-                snap.strings["kicker"] = forecast.summaryLine
-                snap.strings["headline"] = forecast.bestHourLabel ?? snap.strings["headline"] ?? "Run Window"
-                snap.updatedAt = Date()
-                applySnapshot(snap, toWidgetId: w.id)
-            }
-        } catch {
-            toastMessage("Weather refresh failed — cached forecast kept")
+        for w in widgets where !w.isLegacyFormat1 && (w.spec.sources?.contains(where: { $0.kind == "weather" }) == true) {
+            await refreshWidgetLiveData(w.id)
         }
     }
-
 }

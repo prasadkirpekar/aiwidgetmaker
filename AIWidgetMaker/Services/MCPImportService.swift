@@ -29,23 +29,26 @@ public struct MCPImportPayload: Sendable {
     public let id: String
     public let type: String
     public let title: String
-    public let spec: WidgetSpec
-    public let initialSnapshot: WidgetSnapshot?
+    public let spec: WidgetSpec?
+    public let initialState: WidgetState?
+    public let legacyPayload: LegacyV1WidgetPayload?
     public let expiresAt: String?
 
     public init(
         id: String,
         type: String = "widget",
         title: String,
-        spec: WidgetSpec,
-        initialSnapshot: WidgetSnapshot? = nil,
+        spec: WidgetSpec? = nil,
+        initialState: WidgetState? = nil,
+        legacyPayload: LegacyV1WidgetPayload? = nil,
         expiresAt: String? = nil
     ) {
         self.id = id
         self.type = type
         self.title = title
         self.spec = spec
-        self.initialSnapshot = initialSnapshot
+        self.initialState = initialState
+        self.legacyPayload = legacyPayload
         self.expiresAt = expiresAt
     }
 }
@@ -59,16 +62,11 @@ public enum MCPImportError: LocalizedError, Equatable {
 
     public var errorDescription: String? {
         switch self {
-        case .invalidID:
-            return "That widget link doesn't look right."
-        case .notFound:
-            return "We couldn't find that shared widget."
-        case .expired:
-            return "That widget link expired after 24 hours. Ask ChatGPT, Claude, or Gemini for a new link."
-        case .invalidPayload:
-            return "That widget couldn't be opened safely."
-        case .network(let message):
-            return message
+        case .invalidID: return "That widget link doesn't look right."
+        case .notFound: return "We couldn't find that shared widget."
+        case .expired: return "That widget link expired after 24 hours. Ask ChatGPT, Claude, or Gemini for a new link."
+        case .invalidPayload: return "That widget couldn't be opened safely."
+        case .network(let message): return message
         }
     }
 }
@@ -83,22 +81,22 @@ public enum MCPImportService {
     public static func create(
         title: String,
         spec: WidgetSpec,
-        initialSnapshot: WidgetSnapshot
+        initialState: WidgetState
     ) async throws -> MCPCreatedImport {
         guard let url = URL(string: importsBaseURL) else {
             throw MCPImportError.network("Couldn't reach AI Widget Maker right now.")
         }
         let specData = try JSONCoders.isoEncoder.encode(spec)
-        let snapData = try JSONCoders.isoEncoder.encode(initialSnapshot)
+        let stateData = try JSONCoders.isoEncoder.encode(initialState)
         guard let specStr = String(data: specData, encoding: .utf8),
-              let snapStr = String(data: snapData, encoding: .utf8) else {
+              let stateStr = String(data: stateData, encoding: .utf8) else {
             throw MCPImportError.invalidPayload
         }
 
         let payload: [String: String] = [
             "title": title,
             "spec_json": specStr,
-            "initial_snapshot_json": snapStr,
+            "initial_snapshot_json": stateStr,
         ]
         var req = URLRequest(url: url)
         req.httpMethod = "POST"
@@ -146,16 +144,11 @@ public enum MCPImportService {
 
         if let http = response as? HTTPURLResponse {
             switch http.statusCode {
-            case 200:
-                break
-            case 400:
-                throw MCPImportError.invalidID
-            case 404:
-                throw MCPImportError.notFound
-            case 410:
-                throw MCPImportError.expired
-            default:
-                throw MCPImportError.network("Couldn't load that widget right now. Please try again.")
+            case 200: break
+            case 400: throw MCPImportError.invalidID
+            case 404: throw MCPImportError.notFound
+            case 410: throw MCPImportError.expired
+            default: throw MCPImportError.network("Couldn't load that widget right now. Please try again.")
             }
         }
 
@@ -169,87 +162,44 @@ public enum MCPImportService {
     }
 
     static func decodePayload(from data: Data) throws -> MCPImportPayload {
-        let decoder = JSONCoders.isoDecoder
-        guard let wire = try? decoder.decode(WireEnvelope.self, from: data),
-              let specObj = wire.spec else {
+        guard let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let id = obj["id"] as? String,
+              let specObj = obj["spec"] as? [String: Any] else {
             throw MCPImportError.invalidPayload
         }
 
-        let specData = try JSONSerialization.data(withJSONObject: specObj.foundationValue)
-        let spec: WidgetSpec
-        do {
-            spec = try WidgetSpecMigrator.decode(specData, using: decoder)
-        } catch {
-            throw MCPImportError.invalidPayload
-        }
+        let specData = try JSONSerialization.data(withJSONObject: specObj)
+        let title = (obj["title"] as? String) ?? (specObj["title"] as? String) ?? "Imported Widget"
+        let type = (obj["type"] as? String) ?? "widget"
+        let expiresAt = obj["expiresAt"] as? String
 
-        var snapshot: WidgetSnapshot?
-        if let snapObj = wire.initialSnapshot?.foundationValue as? [String: Any], !snapObj.isEmpty {
-            var enriched = snapObj
-            if enriched["widgetId"] == nil {
-                enriched["widgetId"] = spec.id
+        if let spec = try? JSONCoders.isoDecoder.decode(WidgetSpec.self, from: specData) {
+            var state: WidgetState?
+            if let snapObj = obj["initialSnapshot"] as? [String: Any],
+               let snapData = try? JSONSerialization.data(withJSONObject: snapObj),
+               let decoded = try? JSONCoders.isoDecoder.decode(WidgetState.self, from: snapData) {
+                state = decoded.reconciled(with: spec)
             }
-            if let snapData = try? JSONSerialization.data(withJSONObject: enriched),
-               let parsed = try? decoder.decode(WidgetSnapshot.self, from: snapData) {
-                snapshot = parsed
-            }
+            return MCPImportPayload(
+                id: id,
+                type: type,
+                title: title,
+                spec: spec,
+                initialState: state,
+                expiresAt: expiresAt
+            )
         }
 
-        return MCPImportPayload(
-            id: wire.id,
-            type: wire.type ?? "widget",
-            title: wire.title ?? spec.title,
-            spec: spec,
-            initialSnapshot: snapshot,
-            expiresAt: wire.expiresAt
-        )
-    }
-}
-
-private struct WireEnvelope: Decodable {
-    let id: String
-    let type: String?
-    let title: String?
-    let spec: AnyCodableValue?
-    let initialSnapshot: AnyCodableValue?
-    let expiresAt: String?
-}
-
-private enum AnyCodableValue: Decodable {
-    case string(String)
-    case number(Double)
-    case bool(Bool)
-    case array([AnyCodableValue])
-    case object([String: AnyCodableValue])
-    case null
-
-    init(from decoder: Decoder) throws {
-        let container = try decoder.singleValueContainer()
-        if container.decodeNil() {
-            self = .null
-        } else if let b = try? container.decode(Bool.self) {
-            self = .bool(b)
-        } else if let n = try? container.decode(Double.self) {
-            self = .number(n)
-        } else if let s = try? container.decode(String.self) {
-            self = .string(s)
-        } else if let a = try? container.decode([AnyCodableValue].self) {
-            self = .array(a)
-        } else if let o = try? container.decode([String: AnyCodableValue].self) {
-            self = .object(o)
-        } else {
-            throw DecodingError.dataCorruptedError(in: container, debugDescription: "Unsupported JSON value")
+        let snapData = (obj["initialSnapshot"] as? [String: Any]).flatMap { try? JSONSerialization.data(withJSONObject: $0) }
+        if let legacy = LegacyV1WidgetPayload.detect(idFallback: id, titleFallback: title, specData: specData, snapshotData: snapData) {
+            return MCPImportPayload(
+                id: id,
+                type: type,
+                title: title,
+                legacyPayload: legacy,
+                expiresAt: expiresAt
+            )
         }
-    }
-
-    var foundationValue: Any {
-        switch self {
-        case .string(let s): return s
-        case .number(let n): return n
-        case .bool(let b): return b
-        case .array(let a): return a.map(\.foundationValue)
-        case .object(let o): return o.mapValues(\.foundationValue)
-        case .null: return NSNull()
-        }
+        throw MCPImportError.invalidPayload
     }
 }

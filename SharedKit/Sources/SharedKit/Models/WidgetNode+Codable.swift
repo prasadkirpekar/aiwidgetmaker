@@ -1,337 +1,623 @@
 import Foundation
 
-// MARK: - Codable (strict flat discriminated union {"type": "..."})
+public struct ActivityRingItem: Codable, Equatable, Sendable {
+    public var label: String
+    public var value: String
+    public var goal: String
+    public var color: ColorToken
 
-extension WidgetNode: Codable {
-    private enum Key: String, CodingKey {
-        case type
-        case vStack, hStack, zStack, spacer, text, badge, bulletList, dotMatrix, progressRing, scoreGrid, checklist, actionButton
-        case icon, divider, progressBar, barChart, relativeDate, familyFilter, grid
-        case image, qrCode, mapSnapshot, sparkline, gauge, activityRings, heatmap, stackedBar, deltaBadge, weekStrip, miniCalendar
-        case component, when, toggleButton, stepper, quickAddRow, statePicker, refreshButton
+    public init(label: String, value: String, goal: String, color: ColorToken = .accent) {
+        self.label = label
+        self.value = value
+        self.goal = goal
+        self.color = color
     }
-    private struct VStackPayload: Codable { var type: String?; var spacing: Double?; var alignment: String?; var surfaceColor: ColorToken?; var children: [WidgetNode]? }
-    private struct HStackPayload: Codable { var type: String?; var spacing: Double?; var surfaceColor: ColorToken?; var children: [WidgetNode]? }
-    private struct ZStackPayload: Codable { var type: String?; var alignment: String?; var surfaceColor: ColorToken?; var children: [WidgetNode]? }
-    private struct TextPayload: Codable { var type: String?; var content: String?; var style: TextStyleToken?; var maxLines: Int?; var bindKey: String?; var color: ColorToken? }
-    private struct BadgePayload: Codable { var type: String?; var label: String; var color: ColorToken?; var bindKey: String? }
-    private struct BulletPayload: Codable { var type: String?; var bindKey: String; var fallbackItems: [String]? }
-    private struct DotPayload: Codable { var type: String?; var totalDots: Int; var completedBindKey: String; var totalBindKey: String; var color: ColorToken? }
-    private struct RingPayload: Codable { var type: String?; var valueBindKey: String; var goalBindKey: String; var unitLabel: String?; var color: ColorToken? }
-    private struct ScorePayload: Codable { var type: String?; var left: ScoreTileSpec; var right: ScoreTileSpec }
-    private struct ChecklistPayload: Codable { var type: String?; var itemsBindKey: String?; var checkedColor: ColorToken? }
-    private struct ButtonPayload: Codable { var type: String?; var label: String; var style: ButtonTone?; var color: ColorToken?; var action: WidgetAction }
-    private struct IconPayload: Codable { var type: String?; var sfSymbol: String; var size: Double?; var color: ColorToken?; var chip: Bool? }
-    private struct ProgressBarPayload: Codable { var type: String?; var valueBindKey: String; var goalBindKey: String; var label: String?; var color: ColorToken? }
-    private struct BarChartPayload: Codable { var type: String?; var valuesBindKey: String; var labelsBindKey: String?; var maxBars: Int?; var color: ColorToken?; var highlightColor: ColorToken?; var barColors: [ColorToken]? }
-    private struct RelativeDatePayload: Codable { var type: String?; var timestampBindKey: String; var style: RelativeDateStyle?; var fallbackText: String?; var color: ColorToken? }
-    private struct FamilyFilterPayload: Codable { var type: String?; var families: [WidgetFamilySize]; var child: WidgetNode }
-    private struct GridPayload: Codable { var type: String?; var columns: Int; var spacing: Double?; var children: [WidgetNode]? }
-    private struct ImagePayload: Codable { var type: String?; var urlBindKey: String?; var url: String?; var width: Double?; var height: Double?; var cornerRadius: Double?; var contentMode: ImageContentMode?; var circular: Bool?; var fallbackSymbol: String? }
-    private struct QRPayload: Codable { var type: String?; var content: String?; var bindKey: String?; var size: Double?; var color: ColorToken? }
-    private struct MapPayload: Codable { var type: String?; var latBindKey: String?; var lonBindKey: String?; var latitude: Double?; var longitude: Double?; var label: String?; var width: Double?; var height: Double?; var cornerRadius: Double? }
-    private struct SparklinePayload: Codable { var type: String?; var valuesBindKey: String; var color: ColorToken?; var filled: Bool?; var height: Double? }
-    private struct GaugePayload: Codable { var type: String?; var valueBindKey: String; var minValue: Double?; var maxValue: Double?; var label: String?; var unitLabel: String?; var style: GaugeDisplayStyle?; var color: ColorToken? }
-    private struct ActivityRingsPayload: Codable { var type: String?; var rings: [ActivityRingSpec]; var size: Double? }
-    private struct HeatmapPayload: Codable { var type: String?; var valuesBindKey: String; var columns: Int?; var color: ColorToken?; var maxIntensity: Double? }
-    private struct StackedBarPayload: Codable { var type: String?; var segments: [StackedBarSegmentSpec]; var height: Double?; var showLegend: Bool? }
-    private struct DeltaBadgePayload: Codable { var type: String?; var valueBindKey: String; var suffix: String?; var positiveColor: ColorToken?; var negativeColor: ColorToken? }
-    private struct CalendarStripPayload: Codable { var type: String?; var highlightedDaysBindKey: String?; var color: ColorToken? }
-    private struct ComponentPayload: Codable { var type: String?; var name: String }
-    private struct WhenPayload: Codable { var type: String?; var condition: WidgetExpression; var show: WidgetNode; var otherwise: WidgetNode? }
-    private struct ToggleButtonPayload: Codable { var type: String?; var label: String; var stateKey: String; var onLabel: String?; var offLabel: String?; var onColor: ColorToken?; var offColor: ColorToken?; var icon: String? }
-    private struct StepperPayload: Codable { var type: String?; var counterKey: String; var label: String?; var step: Double?; var minValue: Double?; var maxValue: Double?; var unitLabel: String?; var color: ColorToken? }
-    private struct QuickAddRowPayload: Codable { var type: String?; var counterKey: String; var amounts: [Double]; var unitLabel: String?; var maxValue: Double?; var color: ColorToken? }
-    private struct StatePickerPayload: Codable { var type: String?; var stateKey: String; var options: [String]; var color: ColorToken? }
-    private struct RefreshButtonPayload: Codable { var type: String?; var label: String?; var color: ColorToken? }
+}
+
+public struct StackedBarSegment: Codable, Equatable, Sendable {
+    public var label: String
+    public var value: String
+    public var color: ColorToken
+
+    public init(label: String, value: String, color: ColorToken = .accent) {
+        self.label = label
+        self.value = value
+        self.color = color
+    }
+}
+
+public struct ScoreTileSpec: Codable, Equatable, Sendable {
+    public var label: String
+    public var value: String
+    public var color: ColorToken?
+    public var action: WidgetAction
+
+    public init(label: String, value: String, color: ColorToken? = nil, action: WidgetAction) {
+        self.label = label
+        self.value = value
+        self.color = color
+        self.action = action
+    }
+}
+
+public enum CoordOperand: Codable, Equatable, Sendable {
+    case literal(Double)
+    case ref(String)
+
+    private enum CodingKeys: String, CodingKey {
+        case ref
+    }
 
     public init(from decoder: Decoder) throws {
-        let c = try decoder.container(keyedBy: Key.self)
-        let typeName = try c.decode(String.self, forKey: .type)
-        guard let kind = Key(rawValue: typeName), kind != .type else {
-            throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "Unknown WidgetNode type '\(typeName)'"))
+        if let keyed = try? decoder.container(keyedBy: CodingKeys.self),
+           let key = try keyed.decodeIfPresent(String.self, forKey: .ref) {
+            self = .ref(key)
+            return
         }
-        let s = try decoder.singleValueContainer()
-        switch kind {
-        case .vStack:
-            let p = try s.decode(VStackPayload.self)
-            self = .vStack(spacing: p.spacing, alignment: p.alignment, surfaceColor: p.surfaceColor, children: p.children ?? [])
-        case .hStack:
-            let p = try s.decode(HStackPayload.self)
-            self = .hStack(spacing: p.spacing, surfaceColor: p.surfaceColor, children: p.children ?? [])
-        case .zStack:
-            let p = try s.decode(ZStackPayload.self)
-            self = .zStack(alignment: p.alignment, surfaceColor: p.surfaceColor, children: p.children ?? [])
-        case .spacer:
-            self = .spacer
-        case .text:
-            let p = try s.decode(TextPayload.self)
-            self = .text(content: p.content ?? "", style: p.style ?? .body, maxLines: p.maxLines, bindKey: p.bindKey, color: p.color)
-        case .badge:
-            let p = try s.decode(BadgePayload.self)
-            self = .badge(label: p.label, color: p.color ?? .accent, bindKey: p.bindKey)
-        case .bulletList:
-            let p = try s.decode(BulletPayload.self)
-            self = .bulletList(bindKey: p.bindKey, fallbackItems: p.fallbackItems ?? [])
-        case .dotMatrix:
-            let p = try s.decode(DotPayload.self)
-            self = .dotMatrix(totalDots: p.totalDots, completedBindKey: p.completedBindKey, totalBindKey: p.totalBindKey, color: p.color)
-        case .progressRing:
-            let p = try s.decode(RingPayload.self)
-            self = .progressRing(valueBindKey: p.valueBindKey, goalBindKey: p.goalBindKey, unitLabel: p.unitLabel ?? "", color: p.color)
-        case .scoreGrid:
-            let p = try s.decode(ScorePayload.self)
-            self = .scoreGrid(left: p.left, right: p.right)
-        case .checklist:
-            let p = try s.decode(ChecklistPayload.self)
-            self = .checklist(itemsBindKey: p.itemsBindKey ?? "tasks", checkedColor: p.checkedColor)
-        case .actionButton:
-            let p = try s.decode(ButtonPayload.self)
-            self = .actionButton(label: p.label, style: p.style ?? .primary, color: p.color, action: p.action)
-        case .icon:
-            let p = try s.decode(IconPayload.self)
-            self = .icon(sfSymbol: p.sfSymbol, size: p.size, color: p.color, chip: p.chip ?? false)
-        case .divider:
-            self = .divider
-        case .progressBar:
-            let p = try s.decode(ProgressBarPayload.self)
-            self = .progressBar(valueBindKey: p.valueBindKey, goalBindKey: p.goalBindKey, label: p.label, color: p.color)
-        case .barChart:
-            let p = try s.decode(BarChartPayload.self)
-            self = .barChart(valuesBindKey: p.valuesBindKey, labelsBindKey: p.labelsBindKey, maxBars: p.maxBars, color: p.color, highlightColor: p.highlightColor, barColors: p.barColors)
-        case .relativeDate:
-            let p = try s.decode(RelativeDatePayload.self)
-            self = .relativeDate(timestampBindKey: p.timestampBindKey, style: p.style ?? .relative, fallbackText: p.fallbackText, color: p.color)
-        case .familyFilter:
-            let p = try s.decode(FamilyFilterPayload.self)
-            self = .familyFilter(families: p.families, child: p.child)
-        case .grid:
-            let p = try s.decode(GridPayload.self)
-            self = .grid(columns: p.columns, spacing: p.spacing, children: p.children ?? [])
-        case .image:
-            let p = try s.decode(ImagePayload.self)
-            self = .image(urlBindKey: p.urlBindKey, url: p.url, width: p.width, height: p.height, cornerRadius: p.cornerRadius, contentMode: p.contentMode ?? .fill, circular: p.circular ?? false, fallbackSymbol: p.fallbackSymbol)
-        case .qrCode:
-            let p = try s.decode(QRPayload.self)
-            self = .qrCode(content: p.content ?? "", bindKey: p.bindKey, size: p.size, color: p.color)
-        case .mapSnapshot:
-            let p = try s.decode(MapPayload.self)
-            self = .mapSnapshot(latBindKey: p.latBindKey, lonBindKey: p.lonBindKey, latitude: p.latitude, longitude: p.longitude, label: p.label, width: p.width, height: p.height, cornerRadius: p.cornerRadius)
-        case .sparkline:
-            let p = try s.decode(SparklinePayload.self)
-            self = .sparkline(valuesBindKey: p.valuesBindKey, color: p.color, filled: p.filled ?? true, height: p.height)
-        case .gauge:
-            let p = try s.decode(GaugePayload.self)
-            self = .gauge(valueBindKey: p.valueBindKey, minValue: p.minValue ?? 0, maxValue: p.maxValue ?? 100, label: p.label, unitLabel: p.unitLabel, style: p.style ?? .arc, color: p.color)
-        case .activityRings:
-            let p = try s.decode(ActivityRingsPayload.self)
-            self = .activityRings(rings: p.rings, size: p.size)
-        case .heatmap:
-            let p = try s.decode(HeatmapPayload.self)
-            self = .heatmap(valuesBindKey: p.valuesBindKey, columns: p.columns ?? 7, color: p.color, maxIntensity: p.maxIntensity)
-        case .stackedBar:
-            let p = try s.decode(StackedBarPayload.self)
-            self = .stackedBar(segments: p.segments, height: p.height, showLegend: p.showLegend ?? true)
-        case .deltaBadge:
-            let p = try s.decode(DeltaBadgePayload.self)
-            self = .deltaBadge(valueBindKey: p.valueBindKey, suffix: p.suffix, positiveColor: p.positiveColor, negativeColor: p.negativeColor)
-        case .weekStrip:
-            let p = try s.decode(CalendarStripPayload.self)
-            self = .weekStrip(highlightedDaysBindKey: p.highlightedDaysBindKey, color: p.color)
-        case .miniCalendar:
-            let p = try s.decode(CalendarStripPayload.self)
-            self = .miniCalendar(highlightedDaysBindKey: p.highlightedDaysBindKey, color: p.color)
-        case .component:
-            let p = try s.decode(ComponentPayload.self)
-            self = .component(name: p.name)
-        case .when:
-            let p = try s.decode(WhenPayload.self)
-            self = .when(condition: p.condition, show: p.show, otherwise: p.otherwise)
-        case .toggleButton:
-            let p = try s.decode(ToggleButtonPayload.self)
-            self = .toggleButton(label: p.label, stateKey: p.stateKey, onLabel: p.onLabel, offLabel: p.offLabel, onColor: p.onColor, offColor: p.offColor, icon: p.icon)
-        case .stepper:
-            let p = try s.decode(StepperPayload.self)
-            self = .stepper(counterKey: p.counterKey, label: p.label, step: p.step ?? 1, minValue: p.minValue, maxValue: p.maxValue, unitLabel: p.unitLabel, color: p.color)
-        case .quickAddRow:
-            let p = try s.decode(QuickAddRowPayload.self)
-            self = .quickAddRow(counterKey: p.counterKey, amounts: p.amounts, unitLabel: p.unitLabel, maxValue: p.maxValue, color: p.color)
-        case .statePicker:
-            let p = try s.decode(StatePickerPayload.self)
-            self = .statePicker(stateKey: p.stateKey, options: p.options, color: p.color)
-        case .refreshButton:
-            let p = try s.decode(RefreshButtonPayload.self)
-            self = .refreshButton(label: p.label, color: p.color)
-        case .type:
-            throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "Invalid WidgetNode key"))
-        }
+        let c = try decoder.singleValueContainer()
+        self = .literal(try c.decode(Double.self))
     }
 
     public func encode(to encoder: Encoder) throws {
-        var s = encoder.singleValueContainer()
         switch self {
-        case .vStack(let sp, let al, let sc, let ch):
-            try s.encode(VStackPayload(type: "vStack", spacing: sp, alignment: al, surfaceColor: sc, children: ch))
-        case .hStack(let sp, let sc, let ch):
-            try s.encode(HStackPayload(type: "hStack", spacing: sp, surfaceColor: sc, children: ch))
-        case .zStack(let al, let sc, let ch):
-            try s.encode(ZStackPayload(type: "zStack", alignment: al, surfaceColor: sc, children: ch))
-        case .spacer:
-            var c = encoder.container(keyedBy: Key.self)
-            try c.encode("spacer", forKey: .type)
-        case .text(let ct, let st, let ml, let bk, let cl):
-            try s.encode(TextPayload(type: "text", content: ct, style: st, maxLines: ml, bindKey: bk, color: cl))
-        case .badge(let l, let cl, let bk):
-            try s.encode(BadgePayload(type: "badge", label: l, color: cl, bindKey: bk))
-        case .bulletList(let bk, let f):
-            try s.encode(BulletPayload(type: "bulletList", bindKey: bk, fallbackItems: f))
-        case .dotMatrix(let td, let cb, let tb, let cl):
-            try s.encode(DotPayload(type: "dotMatrix", totalDots: td, completedBindKey: cb, totalBindKey: tb, color: cl))
-        case .progressRing(let v, let g, let u, let cl):
-            try s.encode(RingPayload(type: "progressRing", valueBindKey: v, goalBindKey: g, unitLabel: u, color: cl))
-        case .scoreGrid(let l, let r):
-            try s.encode(ScorePayload(type: "scoreGrid", left: l, right: r))
-        case .checklist(let k, let cc):
-            try s.encode(ChecklistPayload(type: "checklist", itemsBindKey: k, checkedColor: cc))
-        case .actionButton(let l, let st, let cl, let a):
-            try s.encode(ButtonPayload(type: "actionButton", label: l, style: st, color: cl, action: a))
-        case .icon(let sym, let sz, let cl, let ch):
-            try s.encode(IconPayload(type: "icon", sfSymbol: sym, size: sz, color: cl, chip: ch))
-        case .divider:
-            var c = encoder.container(keyedBy: Key.self)
-            try c.encode("divider", forKey: .type)
-        case .progressBar(let v, let g, let l, let cl):
-            try s.encode(ProgressBarPayload(type: "progressBar", valueBindKey: v, goalBindKey: g, label: l, color: cl))
-        case .barChart(let v, let l, let m, let cl, let hc, let bc):
-            try s.encode(BarChartPayload(type: "barChart", valuesBindKey: v, labelsBindKey: l, maxBars: m, color: cl, highlightColor: hc, barColors: bc))
-        case .relativeDate(let k, let st, let f, let cl):
-            try s.encode(RelativeDatePayload(type: "relativeDate", timestampBindKey: k, style: st, fallbackText: f, color: cl))
-        case .familyFilter(let f, let ch):
-            try s.encode(FamilyFilterPayload(type: "familyFilter", families: f, child: ch))
-        case .grid(let col, let sp, let ch):
-            try s.encode(GridPayload(type: "grid", columns: col, spacing: sp, children: ch))
-        case .image(let ub, let u, let w, let h, let cr, let cm, let circ, let fb):
-            try s.encode(ImagePayload(type: "image", urlBindKey: ub, url: u, width: w, height: h, cornerRadius: cr, contentMode: cm, circular: circ, fallbackSymbol: fb))
-        case .qrCode(let ct, let bk, let sz, let cl):
-            try s.encode(QRPayload(type: "qrCode", content: ct, bindKey: bk, size: sz, color: cl))
-        case .mapSnapshot(let latB, let lonB, let lat, let lon, let lbl, let w, let h, let cr):
-            try s.encode(MapPayload(type: "mapSnapshot", latBindKey: latB, lonBindKey: lonB, latitude: lat, longitude: lon, label: lbl, width: w, height: h, cornerRadius: cr))
-        case .sparkline(let vk, let cl, let fl, let h):
-            try s.encode(SparklinePayload(type: "sparkline", valuesBindKey: vk, color: cl, filled: fl, height: h))
-        case .gauge(let vk, let mn, let mx, let lbl, let unit, let st, let cl):
-            try s.encode(GaugePayload(type: "gauge", valueBindKey: vk, minValue: mn, maxValue: mx, label: lbl, unitLabel: unit, style: st, color: cl))
-        case .activityRings(let rings, let sz):
-            try s.encode(ActivityRingsPayload(type: "activityRings", rings: rings, size: sz))
-        case .heatmap(let vk, let col, let cl, let mx):
-            try s.encode(HeatmapPayload(type: "heatmap", valuesBindKey: vk, columns: col, color: cl, maxIntensity: mx))
-        case .stackedBar(let segs, let h, let sl):
-            try s.encode(StackedBarPayload(type: "stackedBar", segments: segs, height: h, showLegend: sl))
-        case .deltaBadge(let vk, let sf, let pc, let nc):
-            try s.encode(DeltaBadgePayload(type: "deltaBadge", valueBindKey: vk, suffix: sf, positiveColor: pc, negativeColor: nc))
-        case .weekStrip(let hk, let cl):
-            try s.encode(CalendarStripPayload(type: "weekStrip", highlightedDaysBindKey: hk, color: cl))
-        case .miniCalendar(let hk, let cl):
-            try s.encode(CalendarStripPayload(type: "miniCalendar", highlightedDaysBindKey: hk, color: cl))
-        case .component(let name):
-            try s.encode(ComponentPayload(type: "component", name: name))
-        case .when(let condition, let show, let otherwise):
-            try s.encode(WhenPayload(type: "when", condition: condition, show: show, otherwise: otherwise))
-        case .toggleButton(let lbl, let sk, let onL, let offL, let onC, let offC, let ic):
-            try s.encode(ToggleButtonPayload(type: "toggleButton", label: lbl, stateKey: sk, onLabel: onL, offLabel: offL, onColor: onC, offColor: offC, icon: ic))
-        case .stepper(let ck, let lbl, let st, let mn, let mx, let un, let cl):
-            try s.encode(StepperPayload(type: "stepper", counterKey: ck, label: lbl, step: st, minValue: mn, maxValue: mx, unitLabel: un, color: cl))
-        case .quickAddRow(let ck, let amts, let un, let mx, let cl):
-            try s.encode(QuickAddRowPayload(type: "quickAddRow", counterKey: ck, amounts: amts, unitLabel: un, maxValue: mx, color: cl))
-        case .statePicker(let sk, let opts, let cl):
-            try s.encode(StatePickerPayload(type: "statePicker", stateKey: sk, options: opts, color: cl))
-        case .refreshButton(let lbl, let cl):
-            try s.encode(RefreshButtonPayload(type: "refreshButton", label: lbl, color: cl))
+        case .literal(let d):
+            var c = encoder.singleValueContainer()
+            try c.encode(d)
+        case .ref(let key):
+            var c = encoder.container(keyedBy: CodingKeys.self)
+            try c.encode(key, forKey: .ref)
         }
     }
 }
 
-extension WidgetAction: Codable {
-    private enum Key: String, CodingKey {
-        case type
-        case incrementCounter, undoCounter, toggleChecklistItem, openURL, openAskAI, confirmableWrite
-        case toggleFlag, cycleState, setState, refreshData
+public struct WidgetNode: Codable, Equatable, Sendable {
+    public var kind: WidgetNodeKind
+    public var showIn: [WidgetFamilySize]?
+
+    public init(kind: WidgetNodeKind, showIn: [WidgetFamilySize]? = nil) {
+        self.kind = kind
+        self.showIn = showIn
     }
-    private struct IncPayload: Codable { var type: String?; var counterKey: String; var step: Double?; var minValue: Double?; var maxValue: Double?; var wrapToZero: Bool? }
-    private struct UndoPayload: Codable { var type: String?; var historyKey: String? }
-    private struct TogglePayload: Codable { var type: String?; var itemsKey: String?; var itemIndex: Int }
-    private struct URLPayload: Codable { var type: String?; var urlTemplate: String; var domainHost: String }
-    private struct AskPayload: Codable { var type: String?; var widgetId: String? }
-    private struct WritePayload: Codable { var type: String?; var actionId: String; var mcpToolName: String; var requiresTapAgain: Bool? }
-    private struct FlagPayload: Codable { var type: String?; var flagKey: String }
-    private struct CycleStatePayload: Codable { var type: String?; var stateKey: String; var options: [String] }
-    private struct SetStatePayload: Codable { var type: String?; var stateKey: String; var value: String }
+
+    public indirect enum WidgetNodeKind: Equatable, Sendable {
+        // Containers & spacing
+        case vStack(spacing: Double?, align: StackAlign?, surface: ColorToken?, children: [WidgetNode])
+        case hStack(spacing: Double?, surface: ColorToken?, children: [WidgetNode])
+        case zStack(align: StackAlign?, surface: ColorToken?, children: [WidgetNode])
+        case grid(columns: Int, spacing: Double?, children: [WidgetNode])
+        case spacer
+        case divider
+
+        // Media
+        case icon(name: String, size: Double?, color: ColorToken?, chip: Bool?)
+        case image(url: String, width: Double?, height: Double?, cornerRadius: Double?, fit: ImageContentMode?, circular: Bool?, fallbackIcon: String?)
+        case qrCode(content: String, size: Double?, color: ColorToken?)
+        case mapSnapshot(latitude: CoordOperand, longitude: CoordOperand, label: String?, width: Double?, height: Double?, cornerRadius: Double?)
+
+        // Text & lists
+        case text(content: String, style: TextStyleToken, maxLines: Int?, color: ColorToken?)
+        case badge(label: String, color: ColorToken)
+        case deltaBadge(value: String, suffix: String?, positiveColor: ColorToken?, negativeColor: ColorToken?)
+        case bulletList(items: String, fallback: [String]?)
+
+        // Progress
+        case dotMatrix(dots: Int, value: String, goal: String, color: ColorToken?)
+        case progressBar(value: String, goal: String, label: String?, color: ColorToken?)
+        case progressRing(value: String, goal: String, unit: String?, color: ColorToken?)
+        case activityRings(rings: [ActivityRingItem], size: Double?)
+        case gauge(value: String, min: Double?, max: Double, label: String?, unit: String?, style: GaugeDisplayStyle?, color: ColorToken?)
+
+        // Charts
+        case barChart(values: String, labels: String?, maxBars: Int?, color: ColorToken?, highlightColor: ColorToken?, barColors: [ColorToken]?)
+        case sparkline(values: String, color: ColorToken?, filled: Bool?, height: Double?)
+        case heatmap(values: String, columns: Int, color: ColorToken?, maxIntensity: Double?)
+        case stackedBar(segments: [StackedBarSegment], height: Double?, legend: Bool?)
+
+        // Calendar & dates
+        case weekStrip(highlightedDays: String?, color: ColorToken?)
+        case miniCalendar(highlightedDays: String?, color: ColorToken?)
+        case relativeDate(date: String, style: RelativeDateStyle?, fallback: String?, color: ColorToken?)
+
+        // Interactive
+        case scoreGrid(left: ScoreTileSpec, right: ScoreTileSpec)
+        case checklist(items: String, checkedColor: ColorToken?)
+        case actionButton(label: String, tone: ButtonTone?, color: ColorToken?, action: WidgetAction)
+        case toggleButton(label: String, value: String, onLabel: String?, offLabel: String?, onColor: ColorToken?, offColor: ColorToken?, icon: String?)
+        case stepper(value: String, label: String?, step: Double, unit: String?, color: ColorToken?)
+        case quickAddRow(value: String, amounts: [Double], unit: String?, color: ColorToken?)
+        case statePicker(value: String, color: ColorToken?)
+
+        // Conditional
+        case when(condition: WidgetExpr, show: WidgetNode, otherwise: WidgetNode?)
+
+        // Forward-compatible crash-safe fallback
+        case unknown(type: String)
+    }
+
+    public var children: [WidgetNode] {
+        switch kind {
+        case .vStack(_, _, _, let c), .hStack(_, _, let c), .zStack(_, _, let c), .grid(_, _, let c):
+            return c
+        case .when(_, let show, let otherwise):
+            return [show] + (otherwise.map { [$0] } ?? [])
+        default:
+            return []
+        }
+    }
+
+    public var hasUnknownNode: Bool {
+        if case .unknown = kind { return true }
+        return children.contains(where: \.hasUnknownNode)
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case type, showIn
+        case spacing, align, surface, children, columns
+        case name, size, color, chip
+        case url, width, height, cornerRadius, fit, circular, fallbackIcon
+        case content, latitude, longitude, label
+        case style, maxLines
+        case value, suffix, positiveColor, negativeColor
+        case items, fallback
+        case dots, goal, unit, rings, min, max
+        case values, labels, maxBars, highlightColor, barColors
+        case filled, maxIntensity, segments, legend
+        case highlightedDays, date
+        case left, right, checkedColor
+        case tone, action
+        case onLabel, offLabel, onColor, offColor, icon
+        case step, amounts
+        case condition, show, otherwise
+    }
 
     public init(from decoder: Decoder) throws {
-        let c = try decoder.container(keyedBy: Key.self)
-        let typeName = try c.decode(String.self, forKey: .type)
-        guard let kind = Key(rawValue: typeName), kind != .type else {
-            throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "Unknown WidgetAction type '\(typeName)'"))
-        }
-        let s = try decoder.singleValueContainer()
-        switch kind {
-        case .incrementCounter:
-            let p = try s.decode(IncPayload.self)
-            self = .incrementCounter(counterKey: p.counterKey, step: p.step ?? 1, minValue: p.minValue, maxValue: p.maxValue, wrapToZero: p.wrapToZero ?? false)
-        case .undoCounter:
-            let p = try s.decode(UndoPayload.self)
-            self = .undoCounter(historyKey: p.historyKey ?? "undoStack")
-        case .toggleChecklistItem:
-            let p = try s.decode(TogglePayload.self)
-            self = .toggleChecklistItem(itemsKey: p.itemsKey ?? "tasks", itemIndex: p.itemIndex)
-        case .openURL:
-            let p = try s.decode(URLPayload.self)
-            self = .openURL(urlTemplate: p.urlTemplate, domainHost: p.domainHost)
-        case .openAskAI:
-            let p = try s.decode(AskPayload.self)
-            self = .openAskAI(widgetId: p.widgetId ?? "")
-        case .confirmableWrite:
-            let p = try s.decode(WritePayload.self)
-            self = .confirmableWrite(actionId: p.actionId, mcpToolName: p.mcpToolName, requiresTapAgain: p.requiresTapAgain ?? true)
-        case .toggleFlag:
-            let p = try s.decode(FlagPayload.self)
-            self = .toggleFlag(flagKey: p.flagKey)
-        case .cycleState:
-            let p = try s.decode(CycleStatePayload.self)
-            self = .cycleState(stateKey: p.stateKey, options: p.options)
-        case .setState:
-            let p = try s.decode(SetStatePayload.self)
-            self = .setState(stateKey: p.stateKey, value: p.value)
-        case .refreshData:
-            self = .refreshData
-        case .type:
-            throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "Invalid WidgetAction key"))
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let type = try c.decode(String.self, forKey: .type)
+        let showIn = try c.decodeIfPresent([WidgetFamilySize].self, forKey: .showIn)
+        self.showIn = showIn
+
+        switch type {
+        case "vStack":
+            self.kind = .vStack(
+                spacing: try c.decodeIfPresent(Double.self, forKey: .spacing),
+                align: try c.decodeIfPresent(StackAlign.self, forKey: .align),
+                surface: try c.decodeIfPresent(ColorToken.self, forKey: .surface),
+                children: try c.decode([WidgetNode].self, forKey: .children)
+            )
+        case "hStack":
+            self.kind = .hStack(
+                spacing: try c.decodeIfPresent(Double.self, forKey: .spacing),
+                surface: try c.decodeIfPresent(ColorToken.self, forKey: .surface),
+                children: try c.decode([WidgetNode].self, forKey: .children)
+            )
+        case "zStack":
+            self.kind = .zStack(
+                align: try c.decodeIfPresent(StackAlign.self, forKey: .align),
+                surface: try c.decodeIfPresent(ColorToken.self, forKey: .surface),
+                children: try c.decode([WidgetNode].self, forKey: .children)
+            )
+        case "grid":
+            self.kind = .grid(
+                columns: try c.decode(Int.self, forKey: .columns),
+                spacing: try c.decodeIfPresent(Double.self, forKey: .spacing),
+                children: try c.decode([WidgetNode].self, forKey: .children)
+            )
+        case "spacer":
+            self.kind = .spacer
+        case "divider":
+            self.kind = .divider
+        case "icon":
+            self.kind = .icon(
+                name: try c.decode(String.self, forKey: .name),
+                size: try c.decodeIfPresent(Double.self, forKey: .size),
+                color: try c.decodeIfPresent(ColorToken.self, forKey: .color),
+                chip: try c.decodeIfPresent(Bool.self, forKey: .chip)
+            )
+        case "image":
+            self.kind = .image(
+                url: try c.decode(String.self, forKey: .url),
+                width: try c.decodeIfPresent(Double.self, forKey: .width),
+                height: try c.decodeIfPresent(Double.self, forKey: .height),
+                cornerRadius: try c.decodeIfPresent(Double.self, forKey: .cornerRadius),
+                fit: try c.decodeIfPresent(ImageContentMode.self, forKey: .fit),
+                circular: try c.decodeIfPresent(Bool.self, forKey: .circular),
+                fallbackIcon: try c.decodeIfPresent(String.self, forKey: .fallbackIcon)
+            )
+        case "qrCode":
+            self.kind = .qrCode(
+                content: try c.decode(String.self, forKey: .content),
+                size: try c.decodeIfPresent(Double.self, forKey: .size),
+                color: try c.decodeIfPresent(ColorToken.self, forKey: .color)
+            )
+        case "mapSnapshot":
+            self.kind = .mapSnapshot(
+                latitude: try c.decode(CoordOperand.self, forKey: .latitude),
+                longitude: try c.decode(CoordOperand.self, forKey: .longitude),
+                label: try c.decodeIfPresent(String.self, forKey: .label),
+                width: try c.decodeIfPresent(Double.self, forKey: .width),
+                height: try c.decodeIfPresent(Double.self, forKey: .height),
+                cornerRadius: try c.decodeIfPresent(Double.self, forKey: .cornerRadius)
+            )
+        case "text":
+            self.kind = .text(
+                content: try c.decode(String.self, forKey: .content),
+                style: try c.decode(TextStyleToken.self, forKey: .style),
+                maxLines: try c.decodeIfPresent(Int.self, forKey: .maxLines),
+                color: try c.decodeIfPresent(ColorToken.self, forKey: .color)
+            )
+        case "badge":
+            self.kind = .badge(
+                label: try c.decode(String.self, forKey: .label),
+                color: try c.decode(ColorToken.self, forKey: .color)
+            )
+        case "deltaBadge":
+            self.kind = .deltaBadge(
+                value: try c.decode(String.self, forKey: .value),
+                suffix: try c.decodeIfPresent(String.self, forKey: .suffix),
+                positiveColor: try c.decodeIfPresent(ColorToken.self, forKey: .positiveColor),
+                negativeColor: try c.decodeIfPresent(ColorToken.self, forKey: .negativeColor)
+            )
+        case "bulletList":
+            self.kind = .bulletList(
+                items: try c.decode(String.self, forKey: .items),
+                fallback: try c.decodeIfPresent([String].self, forKey: .fallback)
+            )
+        case "dotMatrix":
+            self.kind = .dotMatrix(
+                dots: try c.decode(Int.self, forKey: .dots),
+                value: try c.decode(String.self, forKey: .value),
+                goal: try c.decode(String.self, forKey: .goal),
+                color: try c.decodeIfPresent(ColorToken.self, forKey: .color)
+            )
+        case "progressBar":
+            self.kind = .progressBar(
+                value: try c.decode(String.self, forKey: .value),
+                goal: try c.decode(String.self, forKey: .goal),
+                label: try c.decodeIfPresent(String.self, forKey: .label),
+                color: try c.decodeIfPresent(ColorToken.self, forKey: .color)
+            )
+        case "progressRing":
+            self.kind = .progressRing(
+                value: try c.decode(String.self, forKey: .value),
+                goal: try c.decode(String.self, forKey: .goal),
+                unit: try c.decodeIfPresent(String.self, forKey: .unit),
+                color: try c.decodeIfPresent(ColorToken.self, forKey: .color)
+            )
+        case "activityRings":
+            self.kind = .activityRings(
+                rings: try c.decode([ActivityRingItem].self, forKey: .rings),
+                size: try c.decodeIfPresent(Double.self, forKey: .size)
+            )
+        case "gauge":
+            self.kind = .gauge(
+                value: try c.decode(String.self, forKey: .value),
+                min: try c.decodeIfPresent(Double.self, forKey: .min),
+                max: try c.decode(Double.self, forKey: .max),
+                label: try c.decodeIfPresent(String.self, forKey: .label),
+                unit: try c.decodeIfPresent(String.self, forKey: .unit),
+                style: try c.decodeIfPresent(GaugeDisplayStyle.self, forKey: .style),
+                color: try c.decodeIfPresent(ColorToken.self, forKey: .color)
+            )
+        case "barChart":
+            self.kind = .barChart(
+                values: try c.decode(String.self, forKey: .values),
+                labels: try c.decodeIfPresent(String.self, forKey: .labels),
+                maxBars: try c.decodeIfPresent(Int.self, forKey: .maxBars),
+                color: try c.decodeIfPresent(ColorToken.self, forKey: .color),
+                highlightColor: try c.decodeIfPresent(ColorToken.self, forKey: .highlightColor),
+                barColors: try c.decodeIfPresent([ColorToken].self, forKey: .barColors)
+            )
+        case "sparkline":
+            self.kind = .sparkline(
+                values: try c.decode(String.self, forKey: .values),
+                color: try c.decodeIfPresent(ColorToken.self, forKey: .color),
+                filled: try c.decodeIfPresent(Bool.self, forKey: .filled),
+                height: try c.decodeIfPresent(Double.self, forKey: .height)
+            )
+        case "heatmap":
+            self.kind = .heatmap(
+                values: try c.decode(String.self, forKey: .values),
+                columns: try c.decode(Int.self, forKey: .columns),
+                color: try c.decodeIfPresent(ColorToken.self, forKey: .color),
+                maxIntensity: try c.decodeIfPresent(Double.self, forKey: .maxIntensity)
+            )
+        case "stackedBar":
+            self.kind = .stackedBar(
+                segments: try c.decode([StackedBarSegment].self, forKey: .segments),
+                height: try c.decodeIfPresent(Double.self, forKey: .height),
+                legend: try c.decodeIfPresent(Bool.self, forKey: .legend)
+            )
+        case "weekStrip":
+            self.kind = .weekStrip(
+                highlightedDays: try c.decodeIfPresent(String.self, forKey: .highlightedDays),
+                color: try c.decodeIfPresent(ColorToken.self, forKey: .color)
+            )
+        case "miniCalendar":
+            self.kind = .miniCalendar(
+                highlightedDays: try c.decodeIfPresent(String.self, forKey: .highlightedDays),
+                color: try c.decodeIfPresent(ColorToken.self, forKey: .color)
+            )
+        case "relativeDate":
+            self.kind = .relativeDate(
+                date: try c.decode(String.self, forKey: .date),
+                style: try c.decodeIfPresent(RelativeDateStyle.self, forKey: .style),
+                fallback: try c.decodeIfPresent(String.self, forKey: .fallback),
+                color: try c.decodeIfPresent(ColorToken.self, forKey: .color)
+            )
+        case "scoreGrid":
+            self.kind = .scoreGrid(
+                left: try c.decode(ScoreTileSpec.self, forKey: .left),
+                right: try c.decode(ScoreTileSpec.self, forKey: .right)
+            )
+        case "checklist":
+            self.kind = .checklist(
+                items: try c.decode(String.self, forKey: .items),
+                checkedColor: try c.decodeIfPresent(ColorToken.self, forKey: .checkedColor)
+            )
+        case "actionButton":
+            self.kind = .actionButton(
+                label: try c.decode(String.self, forKey: .label),
+                tone: try c.decodeIfPresent(ButtonTone.self, forKey: .tone),
+                color: try c.decodeIfPresent(ColorToken.self, forKey: .color),
+                action: try c.decode(WidgetAction.self, forKey: .action)
+            )
+        case "toggleButton":
+            self.kind = .toggleButton(
+                label: try c.decode(String.self, forKey: .label),
+                value: try c.decode(String.self, forKey: .value),
+                onLabel: try c.decodeIfPresent(String.self, forKey: .onLabel),
+                offLabel: try c.decodeIfPresent(String.self, forKey: .offLabel),
+                onColor: try c.decodeIfPresent(ColorToken.self, forKey: .onColor),
+                offColor: try c.decodeIfPresent(ColorToken.self, forKey: .offColor),
+                icon: try c.decodeIfPresent(String.self, forKey: .icon)
+            )
+        case "stepper":
+            self.kind = .stepper(
+                value: try c.decode(String.self, forKey: .value),
+                label: try c.decodeIfPresent(String.self, forKey: .label),
+                step: try c.decode(Double.self, forKey: .step),
+                unit: try c.decodeIfPresent(String.self, forKey: .unit),
+                color: try c.decodeIfPresent(ColorToken.self, forKey: .color)
+            )
+        case "quickAddRow":
+            self.kind = .quickAddRow(
+                value: try c.decode(String.self, forKey: .value),
+                amounts: try c.decode([Double].self, forKey: .amounts),
+                unit: try c.decodeIfPresent(String.self, forKey: .unit),
+                color: try c.decodeIfPresent(ColorToken.self, forKey: .color)
+            )
+        case "statePicker":
+            self.kind = .statePicker(
+                value: try c.decode(String.self, forKey: .value),
+                color: try c.decodeIfPresent(ColorToken.self, forKey: .color)
+            )
+        case "when":
+            self.kind = .when(
+                condition: try c.decode(WidgetExpr.self, forKey: .condition),
+                show: try c.decode(WidgetNode.self, forKey: .show),
+                otherwise: try c.decodeIfPresent(WidgetNode.self, forKey: .otherwise)
+            )
+        default:
+            self.kind = .unknown(type: type)
         }
     }
 
     public func encode(to encoder: Encoder) throws {
-        var s = encoder.singleValueContainer()
-        switch self {
-        case .incrementCounter(let k, let st, let mn, let m, let w):
-            try s.encode(IncPayload(type: "incrementCounter", counterKey: k, step: st, minValue: mn, maxValue: m, wrapToZero: w))
-        case .undoCounter(let h):
-            try s.encode(UndoPayload(type: "undoCounter", historyKey: h))
-        case .toggleChecklistItem(let k, let i):
-            try s.encode(TogglePayload(type: "toggleChecklistItem", itemsKey: k, itemIndex: i))
-        case .openURL(let u, let d):
-            try s.encode(URLPayload(type: "openURL", urlTemplate: u, domainHost: d))
-        case .openAskAI(let id):
-            try s.encode(AskPayload(type: "openAskAI", widgetId: id))
-        case .confirmableWrite(let a, let m, let r):
-            try s.encode(WritePayload(type: "confirmableWrite", actionId: a, mcpToolName: m, requiresTapAgain: r))
-        case .toggleFlag(let k):
-            try s.encode(FlagPayload(type: "toggleFlag", flagKey: k))
-        case .cycleState(let k, let opts):
-            try s.encode(CycleStatePayload(type: "cycleState", stateKey: k, options: opts))
-        case .setState(let k, let val):
-            try s.encode(SetStatePayload(type: "setState", stateKey: k, value: val))
-        case .refreshData:
-            var c = encoder.container(keyedBy: Key.self)
-            try c.encode("refreshData", forKey: .type)
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encodeIfPresent(showIn, forKey: .showIn)
+
+        switch kind {
+        case .vStack(let spacing, let align, let surface, let children):
+            try c.encode("vStack", forKey: .type)
+            try c.encodeIfPresent(spacing, forKey: .spacing)
+            try c.encodeIfPresent(align, forKey: .align)
+            try c.encodeIfPresent(surface, forKey: .surface)
+            try c.encode(children, forKey: .children)
+        case .hStack(let spacing, let surface, let children):
+            try c.encode("hStack", forKey: .type)
+            try c.encodeIfPresent(spacing, forKey: .spacing)
+            try c.encodeIfPresent(surface, forKey: .surface)
+            try c.encode(children, forKey: .children)
+        case .zStack(let align, let surface, let children):
+            try c.encode("zStack", forKey: .type)
+            try c.encodeIfPresent(align, forKey: .align)
+            try c.encodeIfPresent(surface, forKey: .surface)
+            try c.encode(children, forKey: .children)
+        case .grid(let columns, let spacing, let children):
+            try c.encode("grid", forKey: .type)
+            try c.encode(columns, forKey: .columns)
+            try c.encodeIfPresent(spacing, forKey: .spacing)
+            try c.encode(children, forKey: .children)
+        case .spacer:
+            try c.encode("spacer", forKey: .type)
+        case .divider:
+            try c.encode("divider", forKey: .type)
+        case .icon(let name, let size, let color, let chip):
+            try c.encode("icon", forKey: .type)
+            try c.encode(name, forKey: .name)
+            try c.encodeIfPresent(size, forKey: .size)
+            try c.encodeIfPresent(color, forKey: .color)
+            try c.encodeIfPresent(chip, forKey: .chip)
+        case .image(let url, let width, let height, let cornerRadius, let fit, let circular, let fallbackIcon):
+            try c.encode("image", forKey: .type)
+            try c.encode(url, forKey: .url)
+            try c.encodeIfPresent(width, forKey: .width)
+            try c.encodeIfPresent(height, forKey: .height)
+            try c.encodeIfPresent(cornerRadius, forKey: .cornerRadius)
+            try c.encodeIfPresent(fit, forKey: .fit)
+            try c.encodeIfPresent(circular, forKey: .circular)
+            try c.encodeIfPresent(fallbackIcon, forKey: .fallbackIcon)
+        case .qrCode(let content, let size, let color):
+            try c.encode("qrCode", forKey: .type)
+            try c.encode(content, forKey: .content)
+            try c.encodeIfPresent(size, forKey: .size)
+            try c.encodeIfPresent(color, forKey: .color)
+        case .mapSnapshot(let latitude, let longitude, let label, let width, let height, let cornerRadius):
+            try c.encode("mapSnapshot", forKey: .type)
+            try c.encode(latitude, forKey: .latitude)
+            try c.encode(longitude, forKey: .longitude)
+            try c.encodeIfPresent(label, forKey: .label)
+            try c.encodeIfPresent(width, forKey: .width)
+            try c.encodeIfPresent(height, forKey: .height)
+            try c.encodeIfPresent(cornerRadius, forKey: .cornerRadius)
+        case .text(let content, let style, let maxLines, let color):
+            try c.encode("text", forKey: .type)
+            try c.encode(content, forKey: .content)
+            try c.encode(style, forKey: .style)
+            try c.encodeIfPresent(maxLines, forKey: .maxLines)
+            try c.encodeIfPresent(color, forKey: .color)
+        case .badge(let label, let color):
+            try c.encode("badge", forKey: .type)
+            try c.encode(label, forKey: .label)
+            try c.encode(color, forKey: .color)
+        case .deltaBadge(let value, let suffix, let positiveColor, let negativeColor):
+            try c.encode("deltaBadge", forKey: .type)
+            try c.encode(value, forKey: .value)
+            try c.encodeIfPresent(suffix, forKey: .suffix)
+            try c.encodeIfPresent(positiveColor, forKey: .positiveColor)
+            try c.encodeIfPresent(negativeColor, forKey: .negativeColor)
+        case .bulletList(let items, let fallback):
+            try c.encode("bulletList", forKey: .type)
+            try c.encode(items, forKey: .items)
+            try c.encodeIfPresent(fallback, forKey: .fallback)
+        case .dotMatrix(let dots, let value, let goal, let color):
+            try c.encode("dotMatrix", forKey: .type)
+            try c.encode(dots, forKey: .dots)
+            try c.encode(value, forKey: .value)
+            try c.encode(goal, forKey: .goal)
+            try c.encodeIfPresent(color, forKey: .color)
+        case .progressBar(let value, let goal, let label, let color):
+            try c.encode("progressBar", forKey: .type)
+            try c.encode(value, forKey: .value)
+            try c.encode(goal, forKey: .goal)
+            try c.encodeIfPresent(label, forKey: .label)
+            try c.encodeIfPresent(color, forKey: .color)
+        case .progressRing(let value, let goal, let unit, let color):
+            try c.encode("progressRing", forKey: .type)
+            try c.encode(value, forKey: .value)
+            try c.encode(goal, forKey: .goal)
+            try c.encodeIfPresent(unit, forKey: .unit)
+            try c.encodeIfPresent(color, forKey: .color)
+        case .activityRings(let rings, let size):
+            try c.encode("activityRings", forKey: .type)
+            try c.encode(rings, forKey: .rings)
+            try c.encodeIfPresent(size, forKey: .size)
+        case .gauge(let value, let minVal, let maxVal, let label, let unit, let style, let color):
+            try c.encode("gauge", forKey: .type)
+            try c.encode(value, forKey: .value)
+            try c.encodeIfPresent(minVal, forKey: .min)
+            try c.encode(maxVal, forKey: .max)
+            try c.encodeIfPresent(label, forKey: .label)
+            try c.encodeIfPresent(unit, forKey: .unit)
+            try c.encodeIfPresent(style, forKey: .style)
+            try c.encodeIfPresent(color, forKey: .color)
+        case .barChart(let values, let labels, let maxBars, let color, let highlightColor, let barColors):
+            try c.encode("barChart", forKey: .type)
+            try c.encode(values, forKey: .values)
+            try c.encodeIfPresent(labels, forKey: .labels)
+            try c.encodeIfPresent(maxBars, forKey: .maxBars)
+            try c.encodeIfPresent(color, forKey: .color)
+            try c.encodeIfPresent(highlightColor, forKey: .highlightColor)
+            try c.encodeIfPresent(barColors, forKey: .barColors)
+        case .sparkline(let values, let color, let filled, let height):
+            try c.encode("sparkline", forKey: .type)
+            try c.encode(values, forKey: .values)
+            try c.encodeIfPresent(color, forKey: .color)
+            try c.encodeIfPresent(filled, forKey: .filled)
+            try c.encodeIfPresent(height, forKey: .height)
+        case .heatmap(let values, let columns, let color, let maxIntensity):
+            try c.encode("heatmap", forKey: .type)
+            try c.encode(values, forKey: .values)
+            try c.encode(columns, forKey: .columns)
+            try c.encodeIfPresent(color, forKey: .color)
+            try c.encodeIfPresent(maxIntensity, forKey: .maxIntensity)
+        case .stackedBar(let segments, let height, let legend):
+            try c.encode("stackedBar", forKey: .type)
+            try c.encode(segments, forKey: .segments)
+            try c.encodeIfPresent(height, forKey: .height)
+            try c.encodeIfPresent(legend, forKey: .legend)
+        case .weekStrip(let highlightedDays, let color):
+            try c.encode("weekStrip", forKey: .type)
+            try c.encodeIfPresent(highlightedDays, forKey: .highlightedDays)
+            try c.encodeIfPresent(color, forKey: .color)
+        case .miniCalendar(let highlightedDays, let color):
+            try c.encode("miniCalendar", forKey: .type)
+            try c.encodeIfPresent(highlightedDays, forKey: .highlightedDays)
+            try c.encodeIfPresent(color, forKey: .color)
+        case .relativeDate(let date, let style, let fallback, let color):
+            try c.encode("relativeDate", forKey: .type)
+            try c.encode(date, forKey: .date)
+            try c.encodeIfPresent(style, forKey: .style)
+            try c.encodeIfPresent(fallback, forKey: .fallback)
+            try c.encodeIfPresent(color, forKey: .color)
+        case .scoreGrid(let left, let right):
+            try c.encode("scoreGrid", forKey: .type)
+            try c.encode(left, forKey: .left)
+            try c.encode(right, forKey: .right)
+        case .checklist(let items, let checkedColor):
+            try c.encode("checklist", forKey: .type)
+            try c.encode(items, forKey: .items)
+            try c.encodeIfPresent(checkedColor, forKey: .checkedColor)
+        case .actionButton(let label, let tone, let color, let action):
+            try c.encode("actionButton", forKey: .type)
+            try c.encode(label, forKey: .label)
+            try c.encodeIfPresent(tone, forKey: .tone)
+            try c.encodeIfPresent(color, forKey: .color)
+            try c.encode(action, forKey: .action)
+        case .toggleButton(let label, let value, let onLabel, let offLabel, let onColor, let offColor, let icon):
+            try c.encode("toggleButton", forKey: .type)
+            try c.encode(label, forKey: .label)
+            try c.encode(value, forKey: .value)
+            try c.encodeIfPresent(onLabel, forKey: .onLabel)
+            try c.encodeIfPresent(offLabel, forKey: .offLabel)
+            try c.encodeIfPresent(onColor, forKey: .onColor)
+            try c.encodeIfPresent(offColor, forKey: .offColor)
+            try c.encodeIfPresent(icon, forKey: .icon)
+        case .stepper(let value, let label, let step, let unit, let color):
+            try c.encode("stepper", forKey: .type)
+            try c.encode(value, forKey: .value)
+            try c.encodeIfPresent(label, forKey: .label)
+            try c.encode(step, forKey: .step)
+            try c.encodeIfPresent(unit, forKey: .unit)
+            try c.encodeIfPresent(color, forKey: .color)
+        case .quickAddRow(let value, let amounts, let unit, let color):
+            try c.encode("quickAddRow", forKey: .type)
+            try c.encode(value, forKey: .value)
+            try c.encode(amounts, forKey: .amounts)
+            try c.encodeIfPresent(unit, forKey: .unit)
+            try c.encodeIfPresent(color, forKey: .color)
+        case .statePicker(let value, let color):
+            try c.encode("statePicker", forKey: .type)
+            try c.encode(value, forKey: .value)
+            try c.encodeIfPresent(color, forKey: .color)
+        case .when(let condition, let show, let otherwise):
+            try c.encode("when", forKey: .type)
+            try c.encode(condition, forKey: .condition)
+            try c.encode(show, forKey: .show)
+            try c.encodeIfPresent(otherwise, forKey: .otherwise)
+        case .unknown(let type):
+            try c.encode(type, forKey: .type)
         }
+    }
+
+    // MARK: - Convenience Factories
+
+    public static let spacer = WidgetNode(kind: .spacer)
+    public static let divider = WidgetNode(kind: .divider)
+
+    public static func vStack(spacing: Double? = nil, align: StackAlign? = nil, surface: ColorToken? = nil, children: [WidgetNode], showIn: [WidgetFamilySize]? = nil) -> WidgetNode {
+        WidgetNode(kind: .vStack(spacing: spacing, align: align, surface: surface, children: children), showIn: showIn)
+    }
+    public static func hStack(spacing: Double? = nil, surface: ColorToken? = nil, children: [WidgetNode], showIn: [WidgetFamilySize]? = nil) -> WidgetNode {
+        WidgetNode(kind: .hStack(spacing: spacing, surface: surface, children: children), showIn: showIn)
+    }
+    public static func text(_ content: String, style: TextStyleToken, maxLines: Int? = nil, color: ColorToken? = nil, showIn: [WidgetFamilySize]? = nil) -> WidgetNode {
+        WidgetNode(kind: .text(content: content, style: style, maxLines: maxLines, color: color), showIn: showIn)
+    }
+    public static func icon(_ name: String, size: Double? = nil, color: ColorToken? = nil, chip: Bool? = nil, showIn: [WidgetFamilySize]? = nil) -> WidgetNode {
+        WidgetNode(kind: .icon(name: name, size: size, color: color, chip: chip), showIn: showIn)
+    }
+    public static func badge(_ label: String, color: ColorToken, showIn: [WidgetFamilySize]? = nil) -> WidgetNode {
+        WidgetNode(kind: .badge(label: label, color: color), showIn: showIn)
     }
 }

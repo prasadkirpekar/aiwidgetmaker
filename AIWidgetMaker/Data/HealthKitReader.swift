@@ -4,8 +4,6 @@ import HealthKit
 #endif
 import SharedKit
 
-// Main-app wrapper delegating to SharedKit's HealthKitSnapshotReader so both the
-// app and WidgetKit extension share identical HealthKit unit safety & auth checks.
 public struct HealthKitReader: Sendable {
     #if ENABLE_HEALTHKIT
     public static let readTypes = HealthKitSnapshotReader.readTypes
@@ -31,13 +29,5 @@ public struct HealthKitReader: Sendable {
 
     public func requestReadAuthorization() async -> Bool {
         await HealthKitSnapshotReader().requestReadAuthorization()
-    }
-
-    public func snapshot(cached: WidgetSnapshot) async -> WidgetSnapshot {
-        await HealthKitSnapshotReader().snapshot(cached: cached)
-    }
-
-    public func snapshot(cached: WidgetSnapshot, metrics: (steps: Int, activeKcal: Double)) -> WidgetSnapshot {
-        HealthKitSnapshotReader().snapshot(cached: cached, metrics: metrics)
     }
 }

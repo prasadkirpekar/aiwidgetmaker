@@ -2,8 +2,7 @@ import Foundation
 #if ENABLE_HEALTHKIT
 import HealthKit
 
-// Shared read-only HealthKit helper available to both the main app and WidgetKit extension.
-// Throws `.databaseInaccessible` when iPhone is locked so callers can serve cached snapshots.
+// Shared read-only HealthKit helper returning manifest-aligned v2 field maps.
 public struct HealthKitSnapshotReader: Sendable {
     public static let readTypes: Set<HKObjectType> = [
         HKQuantityType(.stepCount),
@@ -40,9 +39,6 @@ public struct HealthKitSnapshotReader: Sendable {
         case unavailable
     }
 
-    /// Requests read authorization only (no data fetch). Returns true when the
-    /// request completes without throwing (user responded on device) so callers
-    /// can enable the source even if today's query returns no data yet.
     public func requestReadAuthorization() async -> Bool {
         guard HKHealthStore.isHealthDataAvailable() else { return false }
         do { try await HKHealthStore().requestAuthorization(toShare: [], read: Self.readTypes) } catch { return false }
@@ -92,55 +88,29 @@ public struct HealthKitSnapshotReader: Sendable {
         }
     }
 
-    public func snapshot(cached: WidgetSnapshot) async -> WidgetSnapshot {
-        do {
-            let m = try await fetchTodayMetrics(requestIfNeeded: true)
-            var s = cached
-            s.widgetId = cached.widgetId
-            s.updatedAt = Date()
-            apply(metrics: m, to: &s)
-            return s
-        } catch {
-            return cached
-        }
-    }
-
-    public func snapshot(cached: WidgetSnapshot, metrics: (steps: Int, activeKcal: Double)) -> WidgetSnapshot {
-        var s = cached
-        s.widgetId = cached.widgetId
-        s.updatedAt = Date()
-        apply(metrics: metrics, to: &s)
-        return s
-    }
-
-    @discardableResult
-    public func refresh(into snapshot: inout WidgetSnapshot, requestIfNeeded: Bool) async throws -> Bool {
-        let metrics = try await fetchTodayMetrics(requestIfNeeded: requestIfNeeded)
-        apply(metrics: metrics, to: &snapshot)
-        return true
-    }
-
-    private func apply(metrics: (steps: Int, activeKcal: Double), to snapshot: inout WidgetSnapshot) {
-        let goal = Int(snapshot.numbers["stepGoal"] ?? snapshot.numbers["goal"] ?? 10_000)
-        let safeGoal = max(1, goal)
-        let pct = min(100, metrics.steps * 100 / safeGoal)
-        snapshot.numbers["steps"] = Double(metrics.steps)
-        snapshot.numbers["activeKcal"] = metrics.activeKcal.rounded()
-        snapshot.numbers["stepGoal"] = Double(safeGoal)
-        if snapshot.numbers["goal"] == nil { snapshot.numbers["goal"] = Double(safeGoal) }
-        snapshot.numbers["stepGoalPct"] = Double(pct)
-        snapshot.strings["stepsLabel"] = "\(metrics.steps.formatted()) steps"
-        snapshot.strings["kcalLabel"] = "\(Int(metrics.activeKcal.rounded())) kcal"
-        snapshot.strings["kicker"] = "Today's activity"
-        snapshot.strings["headline"] = "\(metrics.steps.formatted()) steps · \(Int(metrics.activeKcal.rounded())) kcal"
-        snapshot.stringArrays["bullets"] = ["\(pct)% of \(safeGoal.formatted()) step goal", "Active energy: \(Int(metrics.activeKcal.rounded())) kcal"]
+    public func readFields(requestIfNeeded: Bool, stepGoal: Int = 10_000) async throws -> [String: StateValue] {
+        let m = try await fetchTodayMetrics(requestIfNeeded: requestIfNeeded)
+        let safeGoal = max(1, stepGoal)
+        let pct = min(100, m.steps * 100 / safeGoal)
+        return [
+            "steps": .number(Double(m.steps)),
+            "activeKcal": .number(m.activeKcal.rounded()),
+            "stepGoal": .number(Double(safeGoal)),
+            "stepGoalPct": .number(Double(pct)),
+            "stepsLabel": .text("\(m.steps.formatted()) steps"),
+            "kcalLabel": .text("\(Int(m.activeKcal.rounded())) kcal"),
+            "kicker": .text("Today's activity"),
+            "headline": .text("\(m.steps.formatted()) steps · \(Int(m.activeKcal.rounded())) kcal"),
+            "bullets": .list([
+                "\(pct)% of \(safeGoal.formatted()) step goal",
+                "Active energy: \(Int(m.activeKcal.rounded())) kcal",
+            ]),
+        ]
     }
 }
 #else
-// Deferred to v1.2 — zero HealthKit symbols linked in v1.0 binary.
 public struct HealthKitSnapshotReader: Sendable {
     public init() {}
-
     public static var isAvailable: Bool { false }
     public static func hasRequestedReadAccess() async -> Bool { false }
 
@@ -156,17 +126,7 @@ public struct HealthKitSnapshotReader: Sendable {
         throw HealthError.unavailable
     }
 
-    public func snapshot(cached: WidgetSnapshot) async -> WidgetSnapshot { cached }
-
-    public func snapshot(cached: WidgetSnapshot, metrics: (steps: Int, activeKcal: Double)) -> WidgetSnapshot {
-        var s = cached
-        s.widgetId = cached.widgetId
-        s.updatedAt = Date()
-        return s
-    }
-
-    @discardableResult
-    public func refresh(into snapshot: inout WidgetSnapshot, requestIfNeeded: Bool) async throws -> Bool {
+    public func readFields(requestIfNeeded: Bool, stepGoal: Int = 10_000) async throws -> [String: StateValue] {
         throw HealthError.unavailable
     }
 }

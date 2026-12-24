@@ -23,7 +23,7 @@ public struct StreamableMCPClient: Sendable {
     public func callTool(serverURL: String, token: String?, toolName: String,
                          argumentsJSON: String = "{}", readOnly: Bool) async throws -> String {
         // Read-only policy blocks mutating tools BEFORE any HTTP call (LLD §6.5/§11.3).
-        if readOnly && WidgetSpecValidator.isMutatingToolName(toolName) {
+        if readOnly && MCPToolDescriptor.isMutatingToolName(toolName) {
             throw MCPError.writeBlockedByReadOnlyPolicy(tool: toolName)
         }
         let body = "{\"jsonrpc\":\"2.0\",\"id\":\"2\",\"method\":\"tools/call\",\"params\":{\"name\":\"\(toolName)\",\"arguments\":\(argumentsJSON)}}"

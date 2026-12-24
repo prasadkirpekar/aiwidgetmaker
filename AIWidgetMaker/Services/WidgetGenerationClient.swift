@@ -1,0 +1,295 @@
+import Foundation
+import SharedKit
+
+// Unified Widget Engine v2 backend client for Hosted & BYOK relay generation,
+// server compilation, v1→v2 conversion, and /v1/ai/config synchronization.
+
+public struct PublicAIConfigResponse: Codable, Sendable {
+    public struct ProviderEntry: Codable, Sendable {
+        public struct ModelEntry: Codable, Sendable {
+            public var id: String
+            public var label: String
+            public var tier: AIModelQualityTier
+            public var note: String?
+        }
+        public var id: AIProviderID
+        public var displayName: String
+        public var defaultModel: String
+        public var models: [ModelEntry]
+    }
+    public var format: Int
+    public var providers: [ProviderEntry]
+}
+
+public struct GeneratedWidgetResult: Sendable {
+    public var spec: WidgetSpec
+    public var state: WidgetState
+    public var notice: String?
+    public var model: String
+    public var attempt: Int
+    public var creditsDeducted: Int
+    public var remainingBalance: Int?
+}
+
+public struct CompiledWidgetResult: Sendable {
+    public var spec: WidgetSpec
+    public var state: WidgetState
+    public var notice: String?
+}
+
+public enum WidgetGenerationEngine: Sendable {
+    case hosted
+    case byok(provider: AIProviderID, model: String, customEndpoint: String?)
+}
+
+public struct WidgetGenerationClient: Sendable {
+    public var session: URLSession
+    public var relay: ProviderRelay
+    public static let maxRelaySteps = 6
+
+    private static let cachedConfigKey = "ai.config.v2.json"
+
+    public init(session: URLSession = .shared, relay: ProviderRelay? = nil) {
+        self.session = session
+        self.relay = relay ?? ProviderRelay(session: session)
+    }
+
+    private func requireBaseURL() throws -> String {
+        guard let base = HostedCreditsAIClient.configuredBaseURL else {
+            throw AIServiceError.proxyNotConfigured
+        }
+        return base
+    }
+
+    private func requireSessionToken() throws -> String {
+        guard let token = HostedCreditsAIClient.sessionToken, !token.isEmpty else {
+            throw AIServiceError.signInRequired
+        }
+        return token
+    }
+
+    // MARK: - GET /v1/ai/config?platform=ios
+
+    public static func loadCachedConfig() -> PublicAIConfigResponse? {
+        guard let data = AppGroupStore.defaults.data(forKey: cachedConfigKey) else { return nil }
+        return try? JSONDecoder().decode(PublicAIConfigResponse.self, from: data)
+    }
+
+    @discardableResult
+    public func fetchAIConfig() async throws -> PublicAIConfigResponse {
+        let base = try requireBaseURL()
+        guard let url = URL(string: base + "/v1/ai/config?platform=ios") else {
+            throw AIServiceError.proxyNotConfigured
+        }
+        var req = URLRequest(url: url, timeoutInterval: 15)
+        req.httpMethod = "GET"
+        let (data, response) = try await session.data(for: req)
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        guard (200..<300).contains(status) else {
+            throw AIServiceError.httpStatus(status)
+        }
+        let decoded = try JSONDecoder().decode(PublicAIConfigResponse.self, from: data)
+        AppGroupStore.defaults.set(data, forKey: Self.cachedConfigKey)
+        return decoded
+    }
+
+    // MARK: - POST /v1/generate (+ /v1/generate/continue BYOK relay loop)
+
+    public func generate(
+        mode: String,
+        prompt: String,
+        baseSpec: WidgetSpec? = nil,
+        engine: WidgetGenerationEngine,
+        capabilities: WidgetCapabilities,
+        onPhase: (@Sendable (Int, String?) -> Void)? = nil
+    ) async throws -> GeneratedWidgetResult {
+        let base = try requireBaseURL()
+        let token = try requireSessionToken()
+
+        var payload: [String: Any] = [
+            "mode": mode,
+            "prompt": prompt,
+            "capabilities": try toJSONObject(capabilities),
+        ]
+        if let baseSpec {
+            payload["baseSpec"] = try toJSONObject(baseSpec)
+        }
+
+        switch engine {
+        case .hosted:
+            payload["engine"] = ["kind": "hosted"]
+            onPhase?(0, "Designing with Widget AI…")
+        case .byok(let provider, let model, _):
+            payload["engine"] = [
+                "kind": "byok",
+                "provider": provider.rawValue,
+                "model": model,
+            ]
+            onPhase?(0, "Preparing \(model)…")
+        }
+
+        var responseData = try await postJSON(urlString: base + "/v1/generate", token: token, body: payload, timeout: 60)
+
+        for _ in 0..<Self.maxRelaySteps {
+            let step = try decodeStepResponse(responseData)
+            switch step.status {
+            case "done":
+                guard let spec = step.spec else {
+                    throw AIServiceError.generationFailed("Server returned no widget layout.")
+                }
+                let state = (step.state ?? WidgetRuntime.initialState(for: spec, widgetId: spec.id)).reconciled(with: spec)
+                if let bal = step.remainingBalance {
+                    AppGroupStore.defaults.set(bal, forKey: "credits.balance")
+                }
+                return GeneratedWidgetResult(
+                    spec: spec,
+                    state: state,
+                    notice: step.notice,
+                    model: step.model ?? "",
+                    attempt: step.attempt ?? 1,
+                    creditsDeducted: step.creditsDeducted ?? 0,
+                    remainingBalance: step.remainingBalance
+                )
+
+            case "failed":
+                if step.code == "insufficient_credits" {
+                    throw AIServiceError.insufficientCredits
+                }
+                throw AIServiceError.generationFailed(step.message ?? "Couldn't build that widget.")
+
+            case "relay":
+                guard case .byok(let expectedProvider, _, let customEndpoint) = engine,
+                      let sessionId = step.sessionId,
+                      let relayRequest = step.request else {
+                    throw AIServiceError.relayRejected("Unexpected relay response from server.")
+                }
+                onPhase?(min(1, max(0, (step.attempt ?? 1) - 1)), step.phase ?? "Designing with your AI key…")
+                let providerResult = try await relay.execute(
+                    request: relayRequest,
+                    expectedProvider: expectedProvider,
+                    customEndpoint: customEndpoint
+                )
+                onPhase?(1, "Checking layout & bindings…")
+                let continuePayload: [String: Any] = [
+                    "sessionId": sessionId,
+                    "providerStatus": providerResult.status,
+                    "providerBody": providerResult.body,
+                ]
+                responseData = try await postJSON(urlString: base + "/v1/generate/continue", token: token, body: continuePayload, timeout: 45)
+
+            default:
+                throw AIServiceError.generationFailed("Unexpected response status: \(step.status)")
+            }
+        }
+        throw AIServiceError.generationFailed("Generation exceeded maximum relay steps.")
+    }
+
+    // MARK: - POST /v1/compile
+
+    public func compile(rawSpec: Data, prompt: String = "") async throws -> CompiledWidgetResult {
+        let base = try requireBaseURL()
+        let token = try requireSessionToken()
+        guard let specObj = try? JSONSerialization.jsonObject(with: rawSpec) else {
+            throw AIServiceError.generationFailed("Invalid widget JSON.")
+        }
+        let body: [String: Any] = [
+            "rawModelOutput": specObj,
+            "mode": "build",
+            "prompt": prompt,
+        ]
+        let data = try await postJSON(urlString: base + "/v1/compile", token: token, body: body, timeout: 20)
+        return try decodeCompiledResult(data)
+    }
+
+    // MARK: - POST /v1/convert (0 credits, deterministic v1→v2 upgrade)
+
+    public func convertLegacyV1(rawSpecJSON: Data, rawSnapshotJSON: Data? = nil) async throws -> CompiledWidgetResult {
+        let base = try requireBaseURL()
+        let token = try requireSessionToken()
+        guard let specObj = try? JSONSerialization.jsonObject(with: rawSpecJSON) else {
+            throw AIServiceError.generationFailed("Invalid legacy widget data.")
+        }
+        var body: [String: Any] = ["spec": specObj]
+        if let rawSnapshotJSON, let snapObj = try? JSONSerialization.jsonObject(with: rawSnapshotJSON) {
+            body["initialSnapshot"] = snapObj
+        }
+        let data = try await postJSON(urlString: base + "/v1/convert", token: token, body: body, timeout: 20)
+        return try decodeCompiledResult(data)
+    }
+
+    // MARK: - Helpers
+
+    private struct StepResponse: Decodable {
+        var status: String
+        var sessionId: String?
+        var phase: String?
+        var attempt: Int?
+        var request: ProviderRelayRequest?
+        var spec: WidgetSpec?
+        var state: WidgetState?
+        var notice: String?
+        var model: String?
+        var creditsDeducted: Int?
+        var remainingBalance: Int?
+        var code: String?
+        var message: String?
+    }
+
+    private struct CompileResponse: Decodable {
+        var ok: Bool
+        var spec: WidgetSpec?
+        var state: WidgetState?
+        var notice: String?
+    }
+
+    private func decodeStepResponse(_ data: Data) throws -> StepResponse {
+        try JSONCoders.isoDecoder.decode(StepResponse.self, from: data)
+    }
+
+    private func decodeCompiledResult(_ data: Data) throws -> CompiledWidgetResult {
+        let decoded = try JSONCoders.isoDecoder.decode(CompileResponse.self, from: data)
+        guard decoded.ok, let spec = decoded.spec else {
+            throw AIServiceError.generationFailed("Couldn't convert this widget automatically.")
+        }
+        let st = (decoded.state ?? WidgetRuntime.initialState(for: spec, widgetId: spec.id)).reconciled(with: spec)
+        return CompiledWidgetResult(spec: spec, state: st, notice: decoded.notice)
+    }
+
+    private func toJSONObject<T: Encodable>(_ value: T) throws -> Any {
+        let data = try JSONCoders.isoEncoder.encode(value)
+        return try JSONSerialization.jsonObject(with: data)
+    }
+
+    private func postJSON(urlString: String, token: String, body: [String: Any], timeout: TimeInterval) async throws -> Data {
+        guard let url = URL(string: urlString) else { throw AIServiceError.proxyNotConfigured }
+        var req = URLRequest(url: url, timeoutInterval: timeout)
+        req.httpMethod = "POST"
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        req.httpBody = try JSONSerialization.data(withJSONObject: body)
+
+        let (data, response) = try await session.data(for: req)
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        if status == 401 {
+            HostedCreditsAIClient.clearSession()
+            throw AIServiceError.signInRequired
+        }
+        if status == 402 {
+            if let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+               let bal = obj["balance"] as? Int {
+                AppGroupStore.defaults.set(bal, forKey: "credits.balance")
+            }
+            throw AIServiceError.insufficientCredits
+        }
+        // /v1/generate returns 422 with structured {"status":"failed",...} body — let caller decode it.
+        if (200..<300).contains(status) || status == 422 {
+            return data
+        }
+        struct ErrResp: Decodable { var error: String?; var detail: String?; var message: String? }
+        if let err = try? JSONDecoder().decode(ErrResp.self, from: data) {
+            let detail = [err.message, err.detail, err.error].compactMap { $0 }.first
+            throw AIServiceError.httpStatus(status, detail: detail)
+        }
+        throw AIServiceError.httpStatus(status)
+    }
+}

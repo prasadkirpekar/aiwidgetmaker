@@ -2,27 +2,26 @@ import Foundation
 import AppIntents
 import WidgetKit
 
-// LLD §7.3.1/7.3.2 — Interactive counter + undo intents (0 credits, snapshot JSON only).
+// Interactive numeric increment + global undo intents (0 credits, typed v2 state only).
 public struct IncrementCounterIntent: AppIntent {
     public static var title: LocalizedStringResource = "Add to Counter"
     public static var description = IntentDescription("Increment a widget counter instantly from the Home Screen.")
 
     @Parameter(title: "Widget ID") public var widgetId: String
-    @Parameter(title: "Counter Key") public var counterKey: String
+    @Parameter(title: "State Key") public var stateKey: String
     @Parameter(title: "Step") public var step: Double
-    @Parameter(title: "Min Value") public var minValue: Double?
-    @Parameter(title: "Max Value") public var maxValue: Double?
-    @Parameter(title: "Wrap To Zero") public var wrapToZero: Bool
+    @Parameter(title: "Wrap") public var wrap: Bool
 
-    public init() { widgetId = ""; counterKey = ""; step = 1; minValue = nil; maxValue = nil; wrapToZero = false }
-    public init(widgetId: String, counterKey: String, step: Double = 1, minValue: Double? = nil, maxValue: Double? = nil, wrapToZero: Bool = false) {
-        self.widgetId = widgetId; self.counterKey = counterKey; self.step = step; self.minValue = minValue; self.maxValue = maxValue; self.wrapToZero = wrapToZero
+    public init() { widgetId = ""; stateKey = ""; step = 1; wrap = false }
+    public init(widgetId: String, stateKey: String, step: Double = 1, wrap: Bool = false) {
+        self.widgetId = widgetId; self.stateKey = stateKey; self.step = step; self.wrap = wrap
     }
 
     public func perform() async throws -> some IntentResult {
-        _ = AppGroupStore.shared.mutateSnapshot(widgetId: widgetId) { snap in
-            SnapshotMutator.increment(&snap, counterKey: counterKey, step: step, minValue: minValue, maxValue: maxValue, wrapToZero: wrapToZero)
-        }
+        _ = AppGroupStore.shared.applyWidgetAction(
+            widgetId: widgetId,
+            action: .increment(key: stateKey, step: step, wrap: wrap ? true : nil)
+        )
         WidgetCenter.shared.reloadAllTimelines()
         return .result()
     }
@@ -30,20 +29,17 @@ public struct IncrementCounterIntent: AppIntent {
 
 public struct UndoCounterIntent: AppIntent {
     public static var title: LocalizedStringResource = "Undo"
-    public static var description = IntentDescription("Undo the last counter tap.")
+    public static var description = IntentDescription("Undo the last widget state change.")
 
     @Parameter(title: "Widget ID") public var widgetId: String
-    @Parameter(title: "History Key") public var historyKey: String
 
-    public init() { widgetId = ""; historyKey = "undoStack" }
-    public init(widgetId: String, historyKey: String = "undoStack") {
-        self.widgetId = widgetId; self.historyKey = historyKey
+    public init() { widgetId = "" }
+    public init(widgetId: String) {
+        self.widgetId = widgetId
     }
 
     public func perform() async throws -> some IntentResult {
-        _ = AppGroupStore.shared.mutateSnapshot(widgetId: widgetId) { snap in
-            SnapshotMutator.undo(&snap)
-        }
+        _ = AppGroupStore.shared.applyWidgetAction(widgetId: widgetId, action: .undo)
         WidgetCenter.shared.reloadAllTimelines()
         return .result()
     }

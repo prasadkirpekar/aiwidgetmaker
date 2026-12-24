@@ -5,16 +5,11 @@ import SwiftData
 import Observation
 import SharedKit
 
-// MARK: - Coordinator
-
 @Observable
 public final class AppCoordinator {
-    // Persisted preferences (App Group UserDefaults, LLD §5.4)
     public var appearance: AppearanceMode = .system { didSet { Self.defaults.set(appearance.rawValue, forKey: "appearanceMode") } }
     public var mode: AIMode = .credits { didSet { Self.defaults.set(mode.rawValue, forKey: "aiMode") } }
     public var aiConsentAccepted: Bool = false { didSet { Self.defaults.set(aiConsentAccepted, forKey: "aiConsentAccepted") } }
-    /// User chose "Stay Offline (Templates Only)": AI consent sheet stays dismissed
-    /// and builds use the on-device compiler instead of hosted/BYOK routes.
     public var aiOfflineOnly: Bool = false { didSet { Self.defaults.set(aiOfflineOnly, forKey: "aiConsentOfflineOnly") } }
     public var onboarded: Bool = false { didSet { Self.defaults.set(onboarded, forKey: "hasCompletedOnboarding") } }
     public var dailyCallCap: Int = 20 { didSet { Self.defaults.set(dailyCallCap, forKey: "dailyAICallCap") } }
@@ -46,7 +41,12 @@ public final class AppCoordinator {
     public var activeSheet: SheetKind?
 
     public var isSignedInWithApple: Bool = false
-    public var credits: Int = 0 { didSet { Self.defaults.set(credits, forKey: "credits.balance"); KeychainStore.save(key: "credits.balance", value: String(credits)) } }
+    public var credits: Int = 0 {
+        didSet {
+            Self.defaults.set(credits, forKey: "credits.balance")
+            KeychainStore.save(key: "credits.balance", value: String(credits))
+        }
+    }
     public var dailyCallsUsed: Int = 0
 
     public var widgets: [StudioWidget] = []
@@ -85,8 +85,8 @@ public final class AppCoordinator {
     public var galleryTemplates: [SeedTemplates.GalleryTemplate] = []
     public var isRefreshingTemplates: Bool = false
     public var templatesLoadError: String? = nil
-    public var debugScrollToBottom = false // QA harness: auto-scroll to bottom on appear
-    public var debugOpenPreviewTemplateId: String? = nil // QA harness: open Gallery preview sheet on appear
+    public var debugScrollToBottom = false
+    public var debugOpenPreviewTemplateId: String? = nil
 
     public var addToHomeSize: WidgetFamilySize = .medium
     public var addToHomeSurface: WidgetSurfaceMode = .light
@@ -117,6 +117,7 @@ public final class AppCoordinator {
         }
     }
     var pendingStudioPrompt: String?
+    var pendingLegacyRebuildId: String?
     var starterGrantedPendingLedger = false
 
     public static var defaults: UserDefaults { AppGroupStore.defaults }
@@ -132,15 +133,9 @@ public final class AppCoordinator {
         pendingImportId = d.string(forKey: "mcp.pendingImportId")
         dailyCallCap = DailyCallTracker.cap()
         dailyCallsUsed = DailyCallTracker.used()
-        if let cached = TemplateCatalogService.loadCached(), !cached.isEmpty {
-            galleryTemplates = cached
-        }
+        galleryTemplates = TemplateCatalogService.loadCachedOrBundled()
         isSignedInWithApple = HostedCreditsAIClient.isSignedIn
-        if isSignedInWithApple {
-            credits = d.integer(forKey: "credits.balance")
-        } else {
-            credits = 0
-        }
+        credits = isSignedInWithApple ? d.integer(forKey: "credits.balance") : 0
         starterGrantedPendingLedger = false
         var builtSources: [NativeSource] = [
             NativeSource(id: "ns-cal", name: "Apple Calendar & Reminders", tech: "Read-only", enabled: true),
@@ -153,8 +148,11 @@ public final class AppCoordinator {
             builtSources.append(NativeSource(id: "ns-weather", name: "Weather Forecast", tech: "Free · Hourly forecast", enabled: true))
         }
         nativeSources = builtSources
-        remoteEndpoints = [] // No mock servers: users add their own REST/RSS/MCP endpoints.
+        remoteEndpoints = []
         loadPersistedProviders()
+        if let cachedCfg = WidgetGenerationClient.loadCachedConfig() {
+            applyServerAIConfig(cachedCfg)
+        }
         refreshProviderConnectivity()
         refreshNativePermissionStates()
         if ProcessInfo.processInfo.arguments.contains("AIWM_SKIP_ONBOARDING") { onboarded = true }
@@ -163,24 +161,17 @@ public final class AppCoordinator {
         #endif
     }
 
-
     public func toastMessage(_ text: String) { toast = text }
-
-    // MARK: Deep links & Universal Links (https://aiwidgetmaker.app/open/<id>, aiwidgetmaker://open|ask|link|import)
 
     public static func parseImportID(from url: URL) -> String? {
         let scheme = url.scheme?.lowercased()
         let host = url.host?.lowercased()
-
-        // Universal Link: https://aiwidgetmaker.app/open/<id> (or www.)
         if scheme == "https" && (host == "aiwidgetmaker.app" || host == "www.aiwidgetmaker.app") {
             let parts = url.pathComponents.filter { $0 != "/" }
             if parts.count == 2 && parts[0] == "open" && MCPImportService.isValidID(parts[1]) {
                 return parts[1]
             }
         }
-
-        // Custom scheme fallback: aiwidgetmaker://import?id=<id>
         if scheme == "aiwidgetmaker" && host == "import" {
             let comps = URLComponents(url: url, resolvingAgainstBaseURL: false)
             if let id = comps?.queryItems?.first(where: { $0.name == "id" })?.value?.trimmingCharacters(in: .whitespacesAndNewlines),
@@ -217,10 +208,13 @@ public final class AppCoordinator {
         let comps = URLComponents(url: url, resolvingAgainstBaseURL: false)
         let widgetId = comps?.queryItems?.first(where: { $0.name == "widgetId" })?.value
         switch url.host {
-        case "open":
+        case "open", "ask":
             if let widgetId { openWidgetInStudio(widgetId) }
-        case "ask":
-            if let widgetId { openWidgetInStudio(widgetId) }
+        case "rebuild":
+            if let widgetId {
+                openWidgetInStudio(widgetId)
+                Task { @MainActor in await self.rebuildLegacyWidget(widgetId) }
+            }
         case "link":
             if let raw = comps?.queryItems?.first(where: { $0.name == "url" })?.value,
                let dest = URL(string: raw.removingPercentEncoding ?? raw) {

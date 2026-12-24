@@ -2,7 +2,7 @@ import Foundation
 import CryptoKit
 import Darwin
 
-// LLD §5.1/§5.3 — App Group JSON snapshots (<2ms, ~1KB) for WidgetKit/AppIntents.
+// App Group JSON state & spec store (<2ms, ~1KB) for WidgetKit/AppIntents.
 // Falls back to the documents directory when the App Group entitlement is absent
 // (unsigned Simulator builds) so the app + extension share files in-process there too.
 public struct WidgetIndexEntry: Codable, Equatable, Sendable {
@@ -56,7 +56,8 @@ public final class AppGroupStore: @unchecked Sendable {
     public var imagesDir: URL { baseURL.appendingPathComponent("images", isDirectory: true) }
     public var indexURL: URL { baseURL.appendingPathComponent("widgets-index.json") }
     public var sourcesIndexURL: URL { baseURL.appendingPathComponent("sources-index.json") }
-    public func snapshotURL(widgetId: String) -> URL { snapshotsDir.appendingPathComponent("\(widgetId).json") }
+    public func stateURL(widgetId: String) -> URL { snapshotsDir.appendingPathComponent("\(widgetId)-v2-state.json") }
+    public func legacySnapshotURL(widgetId: String) -> URL { snapshotsDir.appendingPathComponent("\(widgetId).json") }
     public func specURL(widgetId: String) -> URL { snapshotsDir.appendingPathComponent("\(widgetId)-spec.json") }
     public func imageURL(forKey key: String) -> URL { imagesDir.appendingPathComponent("\(key).img") }
 
@@ -69,33 +70,50 @@ public final class AppGroupStore: @unchecked Sendable {
     private var decoder: JSONDecoder { JSONCoders.isoDecoder }
 
     @discardableResult
-    public func saveSnapshot(_ snapshot: WidgetSnapshot) -> WidgetSnapshot {
-        withSnapshotLock(widgetId: snapshot.widgetId) {
-            let current = loadSnapshotLocked(widgetId: snapshot.widgetId)
-            // App state can lag behind a WidgetKit/AppIntent process. A monotonic
-            // revision catches races even when both writes occur within one second.
+    public func saveState(_ state: WidgetState) -> WidgetState {
+        withStateLock(widgetId: state.widgetId) {
+            let current = loadStateLocked(widgetId: state.widgetId)
             if let current,
-               snapshot.revision < current.revision || snapshot.updatedAt < current.updatedAt || snapshot == current {
+               state.revision < current.revision || state.updatedAt < current.updatedAt || state == current {
                 return current
             }
-            var saved = snapshot
-            saved.revision = max(current?.revision ?? 0, snapshot.revision) + 1
-            writeAtomic(try? encoder.encode(saved), to: snapshotURL(widgetId: snapshot.widgetId))
+            var saved = state
+            saved.revision = max(current?.revision ?? 0, state.revision) + 1
+            writeAtomic(try? encoder.encode(saved), to: stateURL(widgetId: state.widgetId))
             return saved
         }
     }
-    public func loadSnapshot(widgetId: String) -> WidgetSnapshot? {
-        withSnapshotLock(widgetId: widgetId) { loadSnapshotLocked(widgetId: widgetId) }
+
+    public func loadState(widgetId: String) -> WidgetState? {
+        withStateLock(widgetId: widgetId) { loadStateLocked(widgetId: widgetId) }
     }
+
     public func saveSpec(_ spec: WidgetSpec) {
         queue.sync { writeAtomic(try? encoder.encode(spec), to: specURL(widgetId: spec.id)) }
     }
+
     public func loadSpec(widgetId: String) -> WidgetSpec? {
         queue.sync { load(WidgetSpec.self, from: specURL(widgetId: widgetId)) }
     }
+
+    /// Detects a format-1 spec file left on disk without mutating or deleting it.
+    public func loadLegacySpec(widgetId: String) -> LegacyV1WidgetPayload? {
+        queue.sync {
+            guard let specData = try? Data(contentsOf: specURL(widgetId: widgetId)) else { return nil }
+            let snapData = try? Data(contentsOf: legacySnapshotURL(widgetId: widgetId))
+            return LegacyV1WidgetPayload.detect(
+                idFallback: widgetId,
+                titleFallback: "Legacy Widget",
+                specData: specData,
+                snapshotData: snapData
+            )
+        }
+    }
+
     public func deleteWidgetFiles(widgetId: String) {
-        withSnapshotLock(widgetId: widgetId) {
-            try? FileManager.default.removeItem(at: snapshotURL(widgetId: widgetId))
+        withStateLock(widgetId: widgetId) {
+            try? FileManager.default.removeItem(at: stateURL(widgetId: widgetId))
+            try? FileManager.default.removeItem(at: legacySnapshotURL(widgetId: widgetId))
             try? FileManager.default.removeItem(at: specURL(widgetId: widgetId))
         }
     }
@@ -103,6 +121,7 @@ public final class AppGroupStore: @unchecked Sendable {
     public func saveIndex(_ entries: [WidgetIndexEntry]) {
         queue.sync { writeAtomic(try? encoder.encode(entries), to: indexURL) }
     }
+
     public func loadIndex() -> [WidgetIndexEntry] {
         queue.sync { load([WidgetIndexEntry].self, from: indexURL) ?? [] }
     }
@@ -110,6 +129,7 @@ public final class AppGroupStore: @unchecked Sendable {
     public func saveSources(_ sources: [SharedDataSourceConfig]) {
         queue.sync { writeAtomic(try? encoder.encode(sources), to: sourcesIndexURL) }
     }
+
     public func loadSources() -> [SharedDataSourceConfig] {
         queue.sync { load([SharedDataSourceConfig].self, from: sourcesIndexURL) ?? [] }
     }
@@ -143,26 +163,41 @@ public final class AppGroupStore: @unchecked Sendable {
         }
     }
 
-    /// Mutates a snapshot under a process-shared file lock (AppIntents run in an extension process).
+    /// Mutates typed WidgetState under a process-shared file lock (AppIntents run in an extension process).
     @discardableResult
-    public func mutateSnapshot(widgetId: String, _ mutate: (inout WidgetSnapshot) -> Void) -> WidgetSnapshot? {
-        withSnapshotLock(widgetId: widgetId) { () -> WidgetSnapshot? in
-            guard var snap = loadSnapshotLocked(widgetId: widgetId) else { return nil }
-            mutate(&snap)
-            snap.revision += 1
-            snap.updatedAt = Date()
-            if let data = try? encoder.encode(snap) { writeAtomic(data, to: snapshotURL(widgetId: widgetId)) }
-            return snap
+    public func mutateState(widgetId: String, _ mutate: (inout WidgetState) -> Void) -> WidgetState? {
+        withStateLock(widgetId: widgetId) { () -> WidgetState? in
+            var st = loadStateLocked(widgetId: widgetId) ?? WidgetState(widgetId: widgetId)
+            mutate(&st)
+            st.revision += 1
+            st.updatedAt = Date()
+            if let data = try? encoder.encode(st) { writeAtomic(data, to: stateURL(widgetId: widgetId)) }
+            return st
         }
     }
 
-    private func loadSnapshotLocked(widgetId: String) -> WidgetSnapshot? { load(WidgetSnapshot.self, from: snapshotURL(widgetId: widgetId)) }
+    /// Loads spec + state and applies a typed v2 action atomically under flock.
+    @discardableResult
+    public func applyWidgetAction(widgetId: String, action: WidgetAction) -> WidgetState? {
+        withStateLock(widgetId: widgetId) { () -> WidgetState? in
+            guard let spec = load(WidgetSpec.self, from: specURL(widgetId: widgetId)) else { return nil }
+            let current = loadStateLocked(widgetId: widgetId)?.reconciled(with: spec) ?? WidgetRuntime.initialState(for: spec, widgetId: widgetId)
+            var next = WidgetRuntime.applyAction(spec: spec, state: current, action: action)
+            next.widgetId = widgetId
+            next.revision = current.revision + 1
+            next.updatedAt = Date()
+            if let data = try? encoder.encode(next) { writeAtomic(data, to: stateURL(widgetId: widgetId)) }
+            return next
+        }
+    }
 
-    /// Coordinates read-modify-write access across the app and WidgetKit processes.
-    /// The dispatch queue handles callers in this process; flock handles the shared container.
-    private func withSnapshotLock<T>(widgetId: String, _ body: () -> T) -> T {
+    private func loadStateLocked(widgetId: String) -> WidgetState? {
+        load(WidgetState.self, from: stateURL(widgetId: widgetId))
+    }
+
+    private func withStateLock<T>(widgetId: String, _ body: () -> T) -> T {
         queue.sync {
-            let lockURL = snapshotURL(widgetId: widgetId).appendingPathExtension("lock")
+            let lockURL = stateURL(widgetId: widgetId).appendingPathExtension("lock")
             try? FileManager.default.createDirectory(at: snapshotsDir, withIntermediateDirectories: true)
             let fd = open(lockURL.path, O_CREAT | O_RDWR, mode_t(0o600))
             guard fd >= 0 else { return body() }
@@ -191,15 +226,28 @@ public final class AppGroupStore: @unchecked Sendable {
         try? data.write(to: url, options: [.atomic])
     }
 
-    // MARK: - Shared UserDefaults (LLD §5.4)
+    // MARK: - Shared UserDefaults
+
     public static var defaults: UserDefaults {
         UserDefaults(suiteName: groupID) ?? .standard
     }
+
     public static func lastAppOpenDate(from defaults: UserDefaults = AppGroupStore.defaults) -> Date {
         let t = defaults.double(forKey: "lastAppOpenDate")
         return t > 0 ? Date(timeIntervalSince1970: t) : Date.distantPast
     }
+
     public static func touchLastAppOpen(_ date: Date = Date(), defaults: UserDefaults = AppGroupStore.defaults) {
         defaults.set(date.timeIntervalSince1970, forKey: "lastAppOpenDate")
+    }
+
+    public static var pauseAfter7DaysInactive: Bool {
+        get { defaults.bool(forKey: "privacy.pauseAfter7DaysInactive") }
+        set { defaults.set(newValue, forKey: "privacy.pauseAfter7DaysInactive") }
+    }
+
+    public static var allowRoundedLocation: Bool {
+        get { defaults.bool(forKey: "privacy.allowRoundedLocation") }
+        set { defaults.set(newValue, forKey: "privacy.allowRoundedLocation") }
     }
 }

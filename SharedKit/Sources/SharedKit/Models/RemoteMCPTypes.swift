@@ -13,10 +13,12 @@ public struct MCPToolDescriptor: Codable, Equatable, Sendable, Identifiable {
     }
 
     /// Mutating-name heuristic from LLD §6.5 (create_/update_/delete_/post_/send_/write_/mutate_).
-    public var looksMutating: Bool {
+    public static func isMutatingToolName(_ name: String) -> Bool {
         let prefixes = ["create_", "update_", "delete_", "post_", "send_", "write_", "mutate_"]
-        return prefixes.contains { name.lowercased().hasPrefix($0) }
+        let lower = name.lowercased()
+        return prefixes.contains { lower.hasPrefix($0) }
     }
+    public var looksMutating: Bool { Self.isMutatingToolName(name) }
     public var isWrite: Bool { readOnlyHint == false || looksMutating }
 }
 

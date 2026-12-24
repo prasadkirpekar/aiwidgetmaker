@@ -1,6 +1,6 @@
 import Foundation
 
-// LLD §8.2 + §5.4 — Pure credit / budget logic (testable without StoreKit or UI).
+// Pure credit / budget / timeline policy logic (testable without StoreKit or UI).
 public enum CreditsError: Error, Equatable, Sendable {
     case insufficientCredits(required: Int, balance: Int)
     case dailyCapReached(used: Int, cap: Int)
@@ -29,7 +29,6 @@ public enum CreditCost {
 }
 
 public enum CreditLedgerLogic {
-    /// Returns the new balance; throws (leaving balance unchanged) if insufficient.
     public static func deduct(balance: Int, cost: Int) throws -> Int {
         guard balance >= cost else { throw CreditsError.insufficientCredits(required: cost, balance: balance) }
         return balance - cost
@@ -37,7 +36,6 @@ public enum CreditLedgerLogic {
     public static func deduct(balance: Int, tier: AITaskTier, mode: AIMode, isEdit: Bool = false) throws -> Int {
         try deduct(balance: balance, cost: CreditCost.cost(tier: tier, mode: mode, isEdit: isEdit))
     }
-    /// Silent 9-credit starter grant, once per install (LLD §8.2).
     public static func ensureStarterGrant(balance: Int, defaults: UserDefaults) -> (balance: Int, granted: Bool) {
         guard !defaults.bool(forKey: "credits.starter_claimed") else { return (balance, false) }
         defaults.set(true, forKey: "credits.starter_claimed")
@@ -49,28 +47,31 @@ public enum CreditLedgerLogic {
 public enum TimelineDecision: Equatable, Sendable {
     case pausedAfter7DaysInactive
     case manualTap
-    case dailyCapReached
-    case insufficientCredits
     case healthLocked
     case fetchLocal
-    case aiRefresh
 }
 
-/// LLD §7.2 guardrail ordering, extracted for tests + the WidgetKit provider.
+/// Timeline guardrail ordering driven by v2 `spec.sources` & app-level privacy settings.
 public enum TimelineGuardrail {
-    public static func decide(spec: WidgetSpec, now: Date, lastAppOpenDate: Date,
-                              dailyUsed: Int, dailyCap: Int, balance: Int,
-                              mode: AIMode, healthLocked: Bool = false) -> TimelineDecision {
-        if spec.pauseAfter7DaysInactive, now.timeIntervalSince(lastAppOpenDate) > 7 * 86400 {
+    public static func decide(
+        spec: WidgetSpec,
+        now: Date,
+        lastAppOpenDate: Date,
+        pauseAfter7DaysInactive: Bool = false,
+        healthLocked: Bool = false
+    ) -> TimelineDecision {
+        if pauseAfter7DaysInactive, now.timeIntervalSince(lastAppOpenDate) > 7 * 86400 {
             return .pausedAfter7DaysInactive
         }
-        if spec.refreshPolicy.cadence == .manualTap { return .manualTap }
-        let usesHealth = spec.dataSourceBindings.contains { $0.sourceType == .healthKit }
-        if usesHealth && healthLocked { return .healthLocked }
-        if spec.refreshPolicy.mode == .aiSummary {
-            if dailyUsed >= dailyCap { return .dailyCapReached }
-            if mode == .credits && balance < CreditCost.refreshOrAsk { return .insufficientCredits }
-            return .aiRefresh
+        guard spec.hasLiveSources else {
+            return .manualTap
+        }
+        if spec.primaryCadence == .manual {
+            return .manualTap
+        }
+        let usesHealth = (spec.sources ?? []).contains { $0.kind == "health" }
+        if usesHealth && healthLocked {
+            return .healthLocked
         }
         return .fetchLocal
     }
@@ -87,7 +88,6 @@ public enum DailyCallTracker {
     public static func record(defaults: UserDefaults = AppGroupStore.defaults, date: Date = Date()) {
         defaults.set(used(defaults: defaults, date: date) + 1, forKey: key(for: date))
     }
-    /// Clears every recorded daily count (used by Reset App Data).
     public static func clearAll(defaults: UserDefaults = AppGroupStore.defaults) {
         for key in defaults.dictionaryRepresentation().keys where key.hasPrefix("dailyAICallCount_") {
             defaults.removeObject(forKey: key)

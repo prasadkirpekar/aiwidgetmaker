@@ -12,14 +12,14 @@ extension DeclarativeWidgetView {
         offColor: ColorToken?,
         icon: String?
     ) -> some View {
-        let isOn = SnapshotMutator.isFlagOn(snapshot, flagKey: stateKey)
-        let activeToken = isOn ? (onColor ?? spec.accentColor ?? .green) : (offColor ?? .muted)
+        let isOn = flagValue(stateKey)
+        let activeToken = isOn ? (onColor ?? style.accent ?? .green) : (offColor ?? .muted)
         let bg = isOn ? resolveColor(activeToken) : colors.ink.opacity(0.12)
         let fg = isOn ? BrandSurface.contrastingInk(for: activeToken, isLightCanvas: isLightCanvas) : colors.ink
         let stateText = isOn ? (onLabel ?? "ON") : (offLabel ?? "OFF")
-        let sym = icon ?? (isOn ? "checkmark.circle.fill" : "circle")
+        let sym = icon.map(IconRegistry.sfSymbol) ?? (isOn ? "checkmark.circle.fill" : "circle")
 
-        actionContainer(action: .toggleFlag(flagKey: stateKey)) {
+        actionContainer(action: .toggleFlag(key: stateKey)) {
             HStack(spacing: 6) {
                 Image(systemName: sym).font(.system(size: 13 * fontScale, weight: .semibold))
                 Text(label).font(widgetFont(size: 12 * fontScale, weight: .semibold)).lineLimit(1)
@@ -40,28 +40,26 @@ extension DeclarativeWidgetView {
 
     @ViewBuilder
     func stepperNodeView(
-        counterKey: String,
+        valueKey: String,
         label: String?,
         step: Double,
-        minValue: Double?,
-        maxValue: Double?,
         unitLabel: String?,
         color: ColorToken?
     ) -> some View {
-        let val = snapshot.numbers[counterKey] ?? minValue ?? 0
-        let valStr = WidgetSnapshot.formatNumber(val) + (unitLabel.map { " \($0)" } ?? "")
-        let token = color ?? spec.accentColor ?? .accent
+        let val = numberValue(valueKey) ?? 0
+        let valStr = WidgetRuntime.formatRuntimeNumber(val) + (unitLabel.map { " \($0)" } ?? "")
+        let token = color ?? style.accent ?? .accent
         let tint = resolveColor(token)
 
         HStack(spacing: 8) {
             if let label, !label.isEmpty {
-                Text(SnapshotInterpolator.resolve(label, snapshot: snapshot))
+                Text(resolveText(label))
                     .font(widgetFont(size: 12 * fontScale, weight: .semibold))
                     .lineLimit(1)
                 Spacer(minLength: 4)
             }
             HStack(spacing: 6) {
-                actionContainer(action: .incrementCounter(counterKey: counterKey, step: -abs(step), minValue: minValue, maxValue: maxValue, wrapToZero: false)) {
+                actionContainer(action: .increment(key: valueKey, step: -abs(step), wrap: nil)) {
                     Image(systemName: "minus")
                         .font(widgetFont(size: 12, weight: .bold))
                         .frame(width: 28, height: 28)
@@ -75,7 +73,7 @@ extension DeclarativeWidgetView {
                     .minimumScaleFactor(0.85)
                     .fixedSize(horizontal: true, vertical: false)
                     .frame(minWidth: 32)
-                actionContainer(action: .incrementCounter(counterKey: counterKey, step: abs(step), minValue: minValue, maxValue: maxValue, wrapToZero: false)) {
+                actionContainer(action: .increment(key: valueKey, step: abs(step), wrap: nil)) {
                     Image(systemName: "plus")
                         .font(widgetFont(size: 12, weight: .bold))
                         .frame(width: 28, height: 28)
@@ -88,15 +86,15 @@ extension DeclarativeWidgetView {
     }
 
     @ViewBuilder
-    func quickAddRowView(counterKey: String, amounts: [Double], unitLabel: String?, maxValue: Double?, color: ColorToken?) -> some View {
-        let token = color ?? spec.accentColor ?? .accent
+    func quickAddRowView(valueKey: String, amounts: [Double], unitLabel: String?, color: ColorToken?) -> some View {
+        let token = color ?? style.accent ?? .accent
         let bg = resolveSurface(token)
         let fg = resolveColor(token)
         HStack(spacing: 6) {
             ForEach(Array(amounts.prefix(4).enumerated()), id: \.offset) { _, amt in
                 let prefix = amt > 0 ? "+" : ""
-                let label = "\(prefix)\(WidgetSnapshot.formatNumber(amt))\(unitLabel ?? "")"
-                actionContainer(action: .incrementCounter(counterKey: counterKey, step: amt, minValue: nil, maxValue: maxValue, wrapToZero: false)) {
+                let label = "\(prefix)\(WidgetRuntime.formatRuntimeNumber(amt))\(unitLabel ?? "")"
+                actionContainer(action: .increment(key: valueKey, step: amt, wrap: nil)) {
                     Text(label)
                         .font(widgetFont(size: 12 * fontScale, weight: .bold))
                         .lineLimit(1)
@@ -111,24 +109,19 @@ extension DeclarativeWidgetView {
     }
 
     @ViewBuilder
-    func statePickerView(stateKey: String, options: [String], color: ColorToken?) -> some View {
-        let current = snapshot.strings[stateKey] ?? options.first ?? ""
-        let token = color ?? spec.accentColor ?? .accent
+    func statePickerView(valueKey: String, color: ColorToken?) -> some View {
+        let options = choiceOptions(valueKey)
+        let current = stringValue(valueKey) ?? options.first ?? ""
+        let token = color ?? style.accent ?? .accent
         let activeBg = resolveColor(token)
         let activeFg = BrandSurface.contrastingInk(for: token, isLightCanvas: isLightCanvas)
 
-        let compactCyclePill = actionContainer(action: .cycleState(stateKey: stateKey, options: options)) {
+        let compactCyclePill = actionContainer(action: .cycle(key: valueKey)) {
             HStack(spacing: 6) {
-                Circle()
-                    .fill(isTinted ? colors.ink : resolveColor(token))
-                    .frame(width: 6, height: 6)
-                Text(current)
-                    .font(widgetFont(size: 12 * fontScale, weight: .bold))
-                    .lineLimit(1)
+                Circle().fill(isTinted ? colors.ink : resolveColor(token)).frame(width: 6, height: 6)
+                Text(current).font(widgetFont(size: 12 * fontScale, weight: .bold)).lineLimit(1)
                 Spacer(minLength: 4)
-                Image(systemName: "chevron.up.chevron.down")
-                    .font(widgetFont(size: 10.5, weight: .bold))
-                    .opacity(0.75)
+                Image(systemName: "chevron.up.chevron.down").font(widgetFont(size: 10.5, weight: .bold)).opacity(0.75)
             }
             .padding(.horizontal, 12)
             .frame(maxWidth: .infinity, minHeight: 31)
@@ -138,16 +131,14 @@ extension DeclarativeWidgetView {
             .contentShape(Capsule())
         }
 
-        if family == .small || options.count > 4 {
+        if family == .small || options.count > 4 || options.isEmpty {
             compactCyclePill
         } else {
-            // Use ViewThatFits(in: .horizontal) so segmented pills render side-by-side ONLY when
-            // every label fits 100% untruncated; in narrow bento columns it auto-switches to the sleek cycle pill!
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 5) {
                     ForEach(options, id: \.self) { opt in
                         let selected = opt == current
-                        actionContainer(action: .setState(stateKey: stateKey, value: opt)) {
+                        actionContainer(action: .set(key: valueKey, value: opt)) {
                             Text(opt)
                                 .font(widgetFont(size: 11 * fontScale, weight: .semibold))
                                 .lineLimit(1)
@@ -165,41 +156,21 @@ extension DeclarativeWidgetView {
         }
     }
 
-    @ViewBuilder
-    func refreshButtonView(label: String?, color: ColorToken?) -> some View {
-        let token = color ?? spec.accentColor
-        let fg = resolveColor(token)
-        let bg = token.map(resolveSurface) ?? colors.ink.opacity(0.12)
-        actionContainer(action: .refreshData) {
-            HStack(spacing: 4) {
-                Image(systemName: "arrow.clockwise")
-                    .font(widgetFont(size: 11 * fontScale, weight: .semibold))
-                if let label, !label.isEmpty {
-                    Text(label)
-                        .font(widgetFont(size: 11 * fontScale, weight: .semibold))
-                        .lineLimit(1)
-                }
-            }
-            .padding(.horizontal, label?.isEmpty == false ? 9 : 7)
-            .frame(minHeight: 28)
-            .background(Capsule().fill(bg))
-            .foregroundStyle(fg)
-            .contentShape(Capsule())
-        }
-    }
-
     func scoreTile(_ tile: ScoreTileSpec, expands: Bool = false) -> some View {
-        let value = snapshot.formattedNumber(for: tile.bindKey) ?? "0"
+        let value = formattedKey(tile.value)
         let tileBg = tile.color.map(resolveSurface) ?? colors.ink.opacity(0.10)
         let tileBorder = tile.color.map { resolveColor($0).opacity(0.30) } ?? colors.ink.opacity(0.16)
         let metricColor = resolveColor(tile.color)
         return actionContainer(action: tile.action) {
             VStack(spacing: 3) {
-                Text(value).font(widgetFont(size: (family == .large ? 38 : 30) * displayFontScale, weight: .heavy))
-                    .monospacedDigit().minimumScaleFactor(0.65).lineLimit(1)
+                Text(value)
+                    .font(widgetFont(size: (family == .large ? 38 : 30) * displayFontScale, weight: .heavy))
+                    .monospacedDigit()
+                    .minimumScaleFactor(0.65)
+                    .lineLimit(1)
                     .foregroundStyle(metricColor)
                     .widgetAccentable(isTinted)
-                Text(SnapshotInterpolator.resolve(tile.label, snapshot: snapshot))
+                Text(resolveText(tile.label))
                     .font(widgetFont(size: 12 * fontScale, weight: .semibold))
                     .opacity(0.82)
             }
@@ -216,10 +187,8 @@ extension DeclarativeWidgetView {
         if family == .small {
             EmptyView()
         } else {
-            let items = snapshot.checklist(for: key)
+            let items = checklistValue(key)
             let visibleItems = isShortHeight ? Array(items.prefix(4)) : Array(items.prefix(8))
-            // Use 2 equal-width columns whenever >= 4 items so 4..8 items fit comfortably on Large
-            // even alongside a countdown hero + circuit/trip bento card (0 bottom clipping!).
             let useSingleColumn = family == .large && visibleItems.count <= 3
             let colCount = useSingleColumn ? 1 : 2
             let gridGap: CGFloat = spacious ? 6 : 4
@@ -234,8 +203,8 @@ extension DeclarativeWidgetView {
 
     @ViewBuilder
     func checklistPill(_ item: ChecklistEntry, index: Int, key: String, checkedColor: ColorToken?, spacious: Bool = false) -> some View {
-        let action = WidgetAction.toggleChecklistItem(itemsKey: key, itemIndex: index)
-        let accentToken = checkedColor ?? spec.accentColor
+        let action = WidgetAction.toggleItem(key: key, index: index)
+        let accentToken = checkedColor ?? style.accent
         let doneBg = accentToken.map(resolveSurface) ?? colors.ink.opacity(0.22)
         let doneIcon = accentToken.map { resolveColor($0) } ?? colors.ink
         let rowRadius: CGFloat = spacious ? 10 : 8
@@ -267,55 +236,53 @@ extension DeclarativeWidgetView {
     }
 
     @ViewBuilder
-    func actionButton(label: String, style: ButtonTone, color: ColorToken?, action: WidgetAction, fullWidth: Bool = false) -> some View {
-        let minH: CGFloat = family == .small ? 30 : (style == .undoPill && isShortHeight ? 28 : (style == .primary && family == .large ? 40 : 33))
-        let minW: CGFloat? = fullWidth ? nil : (style == .primary ? (family == .small ? 44 : 68) : nil)
+    func actionButton(label: String, style tone: ButtonTone, color: ColorToken?, action: WidgetAction, fullWidth: Bool = false) -> some View {
+        let minH: CGFloat = family == .small ? 30 : (tone == .undoPill && isShortHeight ? 28 : (tone == .primary && family == .large ? 40 : 33))
+        let minW: CGFloat? = fullWidth ? nil : (tone == .primary ? (family == .small ? 44 : 68) : nil)
         actionContainer(action: action) {
             Text(label)
-                .font(widgetFont(size: isShortHeight && style == .undoPill ? 12 * fontScale : 13 * fontScale, weight: .bold))
+                .font(widgetFont(size: isShortHeight && tone == .undoPill ? 12 * fontScale : 13 * fontScale, weight: .bold))
                 .lineLimit(1)
                 .fixedSize(horizontal: !fullWidth, vertical: false)
-                .padding(.horizontal, family == .small ? 10 : (style == .undoPill && isShortHeight ? 11 : 15))
+                .padding(.horizontal, family == .small ? 10 : (tone == .undoPill && isShortHeight ? 11 : 15))
                 .frame(minWidth: minW, maxWidth: fullWidth ? .infinity : nil, minHeight: minH)
-                .background(Capsule().fill(buttonBackground(style, color: color)))
-                .foregroundStyle(buttonForeground(style, color: color))
+                .background(Capsule().fill(buttonBackground(tone, color: color)))
+                .foregroundStyle(buttonForeground(tone, color: color))
                 .widgetAccentable(isTinted)
                 .contentShape(Capsule())
         }
     }
 
-    func buttonBackground(_ style: ButtonTone, color: ColorToken?) -> Color {
+    func buttonBackground(_ tone: ButtonTone, color: ColorToken?) -> Color {
         if let color, !isTinted {
-            switch style {
+            switch tone {
             case .primary: return resolveColor(color)
             case .subtle, .undoPill: return resolveSurface(color)
             case .whitePill: return .white
             }
         }
-        switch style {
+        switch tone {
         case .whitePill: return .white
-        case .primary: return spec.surfaceTheme == .adaptive ? Color(hex: 0x2563EB) : colors.ink
+        case .primary: return style.theme == .adaptive ? Color(hex: 0x2563EB) : colors.ink
         case .subtle: return colors.ink.opacity(0.12)
         case .undoPill: return colors.ink.opacity(0.14)
         }
     }
-    func buttonForeground(_ style: ButtonTone, color: ColorToken?) -> Color {
+
+    func buttonForeground(_ tone: ButtonTone, color: ColorToken?) -> Color {
         if let color, !isTinted {
-            switch style {
+            switch tone {
             case .primary: return BrandSurface.contrastingInk(for: color, isLightCanvas: isLightCanvas)
-            case .subtle, .undoPill: return resolveColor(color)
-            case .whitePill: return resolveColor(color)
+            case .subtle, .undoPill, .whitePill: return resolveColor(color)
             }
         }
-        switch style {
-        case .whitePill:
-            return spec.surfaceTheme == .cobalt ? BrandSurface.cobalt : Color(hex: 0x0F172A)
-        case .primary: return spec.surfaceTheme == .adaptive ? .white : colors.background
+        switch tone {
+        case .whitePill: return style.theme == .cobalt ? BrandSurface.cobalt : Color(hex: 0x0F172A)
+        case .primary: return style.theme == .adaptive ? .white : colors.background
         default: return colors.ink
         }
     }
 
-    /// In-app: plain Button. In WidgetKit: a real interactive AppIntent / deep Link.
     @ViewBuilder
     func actionContainer(action: WidgetAction, @ViewBuilder label: () -> some View) -> some View {
         if widgetKitMode {
@@ -329,36 +296,45 @@ extension DeclarativeWidgetView {
     @ViewBuilder
     func widgetButton(action: WidgetAction, @ViewBuilder label: () -> some View) -> some View {
         switch action {
-        case .incrementCounter(let key, let step, let minValue, let maxValue, let wrap):
-            Button(intent: IncrementCounterIntent(widgetId: spec.id, counterKey: key, step: step, minValue: minValue, maxValue: maxValue, wrapToZero: wrap)) { label() }
+        case .increment(let key, let step, let wrap):
+            Button(intent: IncrementCounterIntent(widgetId: spec.id, stateKey: key, step: step, wrap: wrap ?? false)) { label() }
                 .buttonStyle(.plain)
-        case .undoCounter(let history):
-            Button(intent: UndoCounterIntent(widgetId: spec.id, historyKey: history)) { label() }
+        case .undo:
+            Button(intent: UndoCounterIntent(widgetId: spec.id)) { label() }
                 .buttonStyle(.plain)
-        case .toggleChecklistItem(let key, let index):
+        case .toggleItem(let key, let index):
             Button(intent: ToggleChecklistItemIntent(widgetId: spec.id, itemsKey: key, itemIndex: index)) { label() }
                 .buttonStyle(.plain)
-        case .confirmableWrite(let actionId, let tool, _):
-            Button(intent: ConfirmWriteActionIntent(widgetId: spec.id, actionId: actionId, mcpToolName: tool)) { label() }
+        case .confirmWrite(let source, let write, let args):
+            let dict = Dictionary(uniqueKeysWithValues: (args ?? []).map { arg -> (String, Any) in
+                switch arg.value {
+                case .string(let s): return (arg.name, s)
+                case .number(let n): return (arg.name, n)
+                case .bool(let b): return (arg.name, b)
+                }
+            })
+            let json = (try? JSONSerialization.data(withJSONObject: dict)).flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
+            Button(intent: ConfirmWriteActionIntent(widgetId: spec.id, sourceId: source, writeTool: write, argumentsJSON: json)) { label() }
                 .buttonStyle(.plain)
         case .toggleFlag(let key):
             Button(intent: ToggleFlagIntent(widgetId: spec.id, flagKey: key)) { label() }
                 .buttonStyle(.plain)
-        case .cycleState(let key, let options):
-            Button(intent: CycleStateIntent(widgetId: spec.id, stateKey: key, options: options)) { label() }
+        case .cycle(let key):
+            Button(intent: CycleStateIntent(widgetId: spec.id, stateKey: key)) { label() }
                 .buttonStyle(.plain)
-        case .setState(let key, let value):
+        case .set(let key, let value):
             Button(intent: SetStateIntent(widgetId: spec.id, stateKey: key, value: value)) { label() }
                 .buttonStyle(.plain)
-        case .refreshData:
+        case .refresh:
             Button(intent: RefreshWidgetDataIntent(widgetId: spec.id)) { label() }
                 .buttonStyle(.plain)
-        case .openURL(let template, _):
-            if let url = URL(string: template) {
+        case .openURL(let urlTemplate):
+            let resolved = resolveText(urlTemplate)
+            if let url = URL(string: resolved), url.scheme?.lowercased() == "https" {
                 Link(destination: url) { label() }
             } else { label() }
-        case .openAskAI(let widgetId):
-            if let url = URL(string: "aiwidgetmaker://ask?widgetId=\(widgetId)") {
+        case .askAI:
+            if let url = URL(string: "aiwidgetmaker://ask?widgetId=\(spec.id)") {
                 Link(destination: url) { label() }
             } else { label() }
         }

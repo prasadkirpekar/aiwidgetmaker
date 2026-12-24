@@ -2,28 +2,22 @@ import SwiftUI
 import SharedKit
 
 extension WidgetCustomizerSheet {
-    // MARK: - Tab 1: Theme (Presets + Colors + Gradient + Accent + Text Color)
-
     func themeTab(_ w: StudioWidget) -> some View {
-        let isGradient = w.spec.customBgEndHex != nil || w.spec.backgroundGradientTo != nil
+        let isGradient = w.spec.style.custom?.bgEnd != nil || w.spec.style.gradientTo != nil
 
         return VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 8) {
-                Text("Presets")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(.secondary)
+                Text("Presets").font(.system(size: 13, weight: .semibold)).foregroundStyle(.secondary)
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
                         ForEach(stylePresets) { preset in
                             Button {
                                 var s = w.spec
-                                s.customBgHex = preset.bg
-                                s.customBgEndHex = preset.end
-                                s.customInkHex = preset.ink
-                                s.fontDesign = preset.font
-                                s.borderStyle = preset.border
-                                s.backgroundPattern = preset.pattern
-                                s.gradientDirection = preset.dir
+                                s.style.custom = CustomPalette(bg: preset.bg, bgEnd: preset.end, ink: preset.ink)
+                                s.style.font = preset.font
+                                s.style.border = preset.border
+                                s.style.pattern = preset.pattern
+                                s.style.gradientDirection = preset.dir
                                 coordinator.updateSpec(s, widgetId: w.id)
                             } label: {
                                 VStack(spacing: 3) {
@@ -37,21 +31,16 @@ extension WidgetCustomizerSheet {
                                 .frame(width: 72, height: 52)
                                 .background(
                                     RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                        .fill(
-                                            LinearGradient(
-                                                colors: [
-                                                    Self.colorFromHex(preset.bg) ?? .blue,
-                                                    Self.colorFromHex(preset.end ?? preset.bg) ?? .blue,
-                                                ],
-                                                startPoint: .topLeading,
-                                                endPoint: .bottomTrailing
-                                            )
-                                        )
+                                        .fill(LinearGradient(
+                                            colors: [
+                                                Self.colorFromHex(preset.bg) ?? .blue,
+                                                Self.colorFromHex(preset.end ?? preset.bg) ?? .blue,
+                                            ],
+                                            startPoint: .topLeading,
+                                            endPoint: .bottomTrailing
+                                        ))
                                 )
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                        .stroke(Color.secondary.opacity(0.25), lineWidth: 1)
-                                )
+                                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Color.secondary.opacity(0.25), lineWidth: 1))
                             }
                             .buttonStyle(.plain)
                         }
@@ -64,17 +53,17 @@ extension WidgetCustomizerSheet {
             VStack(alignment: .leading, spacing: 12) {
                 VStack(alignment: .leading, spacing: 6) {
                     HStack {
-                        Text("Background")
-                            .font(.system(size: 13, weight: .medium))
-                            .foregroundStyle(.secondary)
+                        Text("Background").font(.system(size: 13, weight: .medium)).foregroundStyle(.secondary)
                         Spacer()
                         ColorPicker(
                             "",
                             selection: Binding(
-                                get: { Self.colorFromHex(w.spec.customBgHex) ?? BrandSurface.colors(theme: w.spec.surfaceTheme, dark: false, tinted: false).background },
+                                get: { Self.colorFromHex(w.spec.style.custom?.bg) ?? BrandSurface.colors(theme: w.spec.style.theme, dark: false, tinted: false).background },
                                 set: { c in
                                     var s = w.spec
-                                    s.customBgHex = Self.hexString(from: c)
+                                    var custom = s.style.custom ?? CustomPalette()
+                                    custom.bg = Self.hexString(from: c)
+                                    s.style.custom = custom.isEmpty ? nil : custom
                                     coordinator.updateSpec(s, widgetId: w.id)
                                 }
                             ),
@@ -86,12 +75,15 @@ extension WidgetCustomizerSheet {
                         HStack(spacing: 8) {
                             ForEach(WidgetSurfaceTheme.allCases, id: \.self) { theme in
                                 let c = BrandSurface.colors(theme: theme, dark: false, tinted: false).background
-                                let selected = w.spec.customBgHex == nil && w.spec.surfaceTheme == theme
+                                let selected = w.spec.style.custom?.bg == nil && w.spec.style.theme == theme
                                 Button {
                                     var s = w.spec
-                                    s.surfaceTheme = theme
-                                    s.customBgHex = nil
-                                    s.customInkHex = nil
+                                    s.style.theme = theme
+                                    if var custom = s.style.custom {
+                                        custom.bg = nil
+                                        custom.ink = nil
+                                        s.style.custom = custom.isEmpty ? nil : custom
+                                    }
                                     coordinator.updateSpec(s, widgetId: w.id)
                                 } label: {
                                     Circle().fill(c)
@@ -113,12 +105,15 @@ extension WidgetCustomizerSheet {
                         set: { enable in
                             var s = w.spec
                             if enable {
-                                if s.customBgEndHex == nil && s.backgroundGradientTo == nil {
-                                    s.backgroundGradientTo = .plum
+                                if s.style.custom?.bgEnd == nil && s.style.gradientTo == nil {
+                                    s.style.gradientTo = .plum
                                 }
                             } else {
-                                s.customBgEndHex = nil
-                                s.backgroundGradientTo = nil
+                                s.style.gradientTo = nil
+                                if var custom = s.style.custom {
+                                    custom.bgEnd = nil
+                                    s.style.custom = custom.isEmpty ? nil : custom
+                                }
                             }
                             coordinator.updateSpec(s, widgetId: w.id)
                         }
@@ -127,19 +122,19 @@ extension WidgetCustomizerSheet {
 
                 if isGradient {
                     HStack(spacing: 10) {
-                        Text("End Color")
-                            .font(.system(size: 13, weight: .medium))
-                            .foregroundStyle(.secondary)
+                        Text("End Color").font(.system(size: 13, weight: .medium)).foregroundStyle(.secondary)
                         ColorPicker(
                             "",
                             selection: Binding(
                                 get: {
-                                    Self.colorFromHex(w.spec.customBgEndHex)
-                                        ?? BrandSurface.colors(theme: w.spec.backgroundGradientTo ?? w.spec.surfaceTheme, dark: false, tinted: false).background
+                                    Self.colorFromHex(w.spec.style.custom?.bgEnd)
+                                        ?? BrandSurface.colors(theme: w.spec.style.gradientTo ?? w.spec.style.theme, dark: false, tinted: false).background
                                 },
                                 set: { c in
                                     var s = w.spec
-                                    s.customBgEndHex = Self.hexString(from: c)
+                                    var custom = s.style.custom ?? CustomPalette()
+                                    custom.bgEnd = Self.hexString(from: c)
+                                    s.style.custom = custom.isEmpty ? nil : custom
                                     coordinator.updateSpec(s, widgetId: w.id)
                                 }
                             ),
@@ -149,10 +144,10 @@ extension WidgetCustomizerSheet {
                         Spacer()
                         HStack(spacing: 4) {
                             ForEach(GradientDirectionToken.allCases, id: \.self) { dir in
-                                let selected = (w.spec.gradientDirection ?? .diagonal) == dir
+                                let selected = (w.spec.style.gradientDirection ?? .diagonal) == dir
                                 Button {
                                     var s = w.spec
-                                    s.gradientDirection = dir
+                                    s.style.gradientDirection = dir
                                     coordinator.updateSpec(s, widgetId: w.id)
                                 } label: {
                                     Image(systemName: directionSymbol(dir))
@@ -171,15 +166,13 @@ extension WidgetCustomizerSheet {
                 Divider()
 
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("Accent")
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(.secondary)
+                    Text("Accent").font(.system(size: 13, weight: .medium)).foregroundStyle(.secondary)
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 8) {
-                            let isAuto = (w.spec.accentColor ?? .accent) == .accent
+                            let isAuto = (w.spec.style.accent ?? .accent) == .accent
                             Button("Auto") {
                                 var s = w.spec
-                                s.accentColor = nil
+                                s.style.accent = nil
                                 coordinator.updateSpec(s, widgetId: w.id)
                             }
                             .font(.system(size: 12, weight: .semibold))
@@ -190,10 +183,10 @@ extension WidgetCustomizerSheet {
 
                             ForEach(ColorToken.allCases.filter { $0 != .accent && $0 != .ink && $0 != .muted }, id: \.self) { tok in
                                 let c = BrandSurface.tokenColor(tok, on: .adaptive, dark: false, accent: tok)
-                                let selected = w.spec.accentColor == tok
+                                let selected = w.spec.style.accent == tok
                                 Button {
                                     var s = w.spec
-                                    s.accentColor = tok
+                                    s.style.accent = tok
                                     coordinator.updateSpec(s, widgetId: w.id)
                                 } label: {
                                     Circle().fill(c)
@@ -211,13 +204,15 @@ extension WidgetCustomizerSheet {
                 Divider()
 
                 HStack {
-                    Text("Text Color")
-                        .font(.system(size: 14, weight: .medium))
+                    Text("Text Color").font(.system(size: 14, weight: .medium))
                     Spacer()
-                    if w.spec.customInkHex != nil {
+                    if w.spec.style.custom?.ink != nil {
                         Button("Auto") {
                             var s = w.spec
-                            s.customInkHex = nil
+                            if var custom = s.style.custom {
+                                custom.ink = nil
+                                s.style.custom = custom.isEmpty ? nil : custom
+                            }
                             coordinator.updateSpec(s, widgetId: w.id)
                         }
                         .font(.system(size: 12, weight: .semibold))
@@ -225,10 +220,12 @@ extension WidgetCustomizerSheet {
                     ColorPicker(
                         "",
                         selection: Binding(
-                            get: { Self.colorFromHex(w.spec.customInkHex) ?? BrandSurface.colors(theme: w.spec.surfaceTheme, dark: false, tinted: false).ink },
+                            get: { Self.colorFromHex(w.spec.style.custom?.ink) ?? BrandSurface.colors(theme: w.spec.style.theme, dark: false, tinted: false).ink },
                             set: { c in
                                 var s = w.spec
-                                s.customInkHex = Self.hexString(from: c)
+                                var custom = s.style.custom ?? CustomPalette()
+                                custom.ink = Self.hexString(from: c)
+                                s.style.custom = custom.isEmpty ? nil : custom
                                 coordinator.updateSpec(s, widgetId: w.id)
                             }
                         ),

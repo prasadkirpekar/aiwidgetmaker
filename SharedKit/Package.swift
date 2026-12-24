@@ -9,7 +9,10 @@ let package = Package(
         .target(
             name: "SharedKit",
             dependencies: [],
-            resources: [.copy("PrivacyInfo.xcprivacy")]
+            resources: [
+                .copy("PrivacyInfo.xcprivacy"),
+                .process("Resources"),
+            ]
         )
     ]
 )

@@ -2,8 +2,6 @@ import Foundation
 import SharedKit
 
 extension AppCoordinator {
-    // MARK: Credits / AI gating
-
     public var connectedProviders: [AIProviderConfig] {
         let visible = Set(FeatureFlags.visibleProviders)
         return providers.filter { p in
@@ -21,6 +19,7 @@ extension AppCoordinator {
         }
         return connected.first
     }
+
     public func hasConnectedBYOK() -> Bool { activeProviderWithKey() != nil }
 
     public func selectActiveProvider(_ providerId: AIProviderID, builderModel: String? = nil) {
@@ -44,6 +43,28 @@ extension AppCoordinator {
         }
     }
 
+    func applyServerAIConfig(_ cfg: PublicAIConfigResponse) {
+        for entry in cfg.providers {
+            guard let i = providers.firstIndex(where: { $0.providerId == entry.id }) else { continue }
+            let options = entry.models.map {
+                AIModelOption(id: $0.id, displayName: $0.label, tier: $0.tier, note: $0.note)
+            }
+            if !options.isEmpty && providers[i].modelsLoadedAt == nil {
+                providers[i].availableModels = options
+                if providers[i].builderModel.isEmpty || !options.contains(where: { $0.id == providers[i].builderModel }) {
+                    providers[i].builderModel = entry.defaultModel
+                }
+            }
+        }
+    }
+
+    @MainActor
+    public func refreshAIConfig() async {
+        guard let cfg = try? await WidgetGenerationClient().fetchAIConfig() else { return }
+        applyServerAIConfig(cfg)
+        persistProviders()
+    }
+
     func loadPersistedProviders() {
         guard let data = Self.defaults.data(forKey: "byok.providerConfigs"),
               let saved = try? JSONDecoder().decode([AIProviderConfig].self, from: data) else {
@@ -52,17 +73,11 @@ extension AppCoordinator {
         let byId = Dictionary(uniqueKeysWithValues: saved.map { ($0.providerId, $0) })
         providers = AIProviderID.allCases.map { pid in
             var cfg = byId[pid] ?? AIProviderConfig(providerId: pid)
-            if pid == .gemini && !cfg.builderModel.isEmpty && !cfg.builderModel.lowercased().hasPrefix("gemini-") {
-                cfg.availableModels = []
-                cfg.builderModel = ""
-                cfg.refreshModel = ""
-                cfg.modelsLoadedAt = nil
+            if cfg.availableModels.isEmpty && pid != .custom {
+                cfg.availableModels = AIProviderConfig.seedModels(for: pid)
             }
-            if cfg.builderModel.isEmpty && !cfg.availableModels.isEmpty {
+            if cfg.builderModel.isEmpty {
                 cfg.builderModel = AIProviderConfig.pickDefaultBuilder(from: cfg.availableModels, provider: pid)
-            }
-            if cfg.refreshModel.isEmpty && !cfg.availableModels.isEmpty {
-                cfg.refreshModel = AIProviderConfig.pickDefaultRefresh(from: cfg.availableModels, provider: pid)
             }
             return cfg
         }
@@ -72,21 +87,6 @@ extension AppCoordinator {
         if let data = try? JSONEncoder().encode(providers) {
             Self.defaults.set(data, forKey: "byok.providerConfigs")
         }
-    }
-
-    /// Spends credits (or logs a $0 BYOK row). Throws with balance unchanged if insufficient.
-    public func spend(tier: AITaskTier, title: String, isEdit: Bool = false) throws {
-        dailyCallsUsed += 1
-        DailyCallTracker.record()
-        if mode == .byok {
-            let prov = activeProviderWithKey()
-            let displayTitle = title.hasSuffix("(Own Key)") ? title : title + " (Own Key)"
-            addLedger(type: "byok", title: displayTitle, meta: "Just now · \(prov?.builderModel ?? "Own Key")", delta: 0)
-            return
-        }
-        let cost = CreditCost.cost(tier: tier, mode: mode, isEdit: isEdit)
-        credits = try CreditLedgerLogic.deduct(balance: credits, cost: cost)
-        addLedger(type: tier == .builder ? "build" : "refresh", title: title, meta: "Just now · Widget AI", delta: -cost)
     }
 
     @MainActor
@@ -123,6 +123,9 @@ extension AppCoordinator {
         reloadWidgets()
         if resumePaywall {
             activeSheet = .paywall
+        } else if let rebuildId = pendingLegacyRebuildId {
+            pendingLegacyRebuildId = nil
+            await rebuildLegacyWidget(rebuildId)
         } else if let pending = pendingStudioPrompt {
             pendingStudioPrompt = nil
             submitStudioPrompt(pending)
@@ -146,7 +149,6 @@ extension AppCoordinator {
             toast = "Widget AI account deleted"
             reloadWidgets()
         } catch {
-            // Even if offline or token expired, clear local session on explicit delete
             HostedCreditsAIClient.clearSession()
             isSignedInWithApple = false
             credits = 0
@@ -155,7 +157,7 @@ extension AppCoordinator {
     }
 
     public func canAffordBuild(isEdit: Bool = false) -> Bool {
-        mode == .byok ? hasConnectedBYOK() : credits >= CreditCost.cost(tier: .builder, mode: .credits, isEdit: isEdit)
+        guard isSignedInWithApple else { return false }
+        return mode == .byok ? hasConnectedBYOK() : credits >= CreditCost.cost(tier: .builder, mode: .credits, isEdit: isEdit)
     }
-
 }

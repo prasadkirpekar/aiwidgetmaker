@@ -8,7 +8,7 @@ struct OnboardingFlowView: View {
     @Environment(\.colorScheme) private var colorScheme
 
     @State private var obCustomTheme: WidgetSurfaceTheme = .cobalt
-    @State private var obCustomFont: FontDesignToken = .rounded
+    @State private var obCustomFont: FontToken = .rounded
     @State private var obCustomSize: WidgetFamilySize = .medium
     @State private var obTriedCustomize = false
 
@@ -20,7 +20,7 @@ struct OnboardingFlowView: View {
         (.lime, "Lime"),
         (.cream, "Cream"),
     ]
-    private let customFonts: [FontDesignToken] = [.system, .rounded, .serif, .monospaced]
+    private let customFonts: [FontToken] = [.system, .rounded, .serif, .mono]
     private let customSizes: [(size: WidgetFamilySize, label: String)] = [
         (.small, "Small"),
         (.medium, "Medium"),
@@ -93,13 +93,12 @@ struct OnboardingFlowView: View {
     private func spec(_ id: String) -> WidgetSpec {
         SeedTemplates.canonical.first(where: { $0.id == id }) ?? SeedTemplates.canonical[0]
     }
-    private func snap(_ id: String, cups: Int? = nil, taskDone: Bool? = nil) -> WidgetSnapshot {
-        var s = SeedTemplates.canonicalSnapshot(for: spec(id))
-        if let cups { s.numbers["cups"] = Double(cups); SnapshotMutator.refreshDerivedLabels(&s) }
-        if let taskDone, var tasks = s.checklists["tasks"], tasks.indices.contains(1) {
+    private func state(_ id: String, cups: Int? = nil, taskDone: Bool? = nil) -> WidgetState {
+        var s = SeedTemplates.canonicalState(for: spec(id))
+        if let cups { s.values["cups"] = .number(Double(cups)) }
+        if let taskDone, case .checklist(var tasks) = s.values["tasks"], tasks.indices.contains(1) {
             tasks[1].done = taskDone
-            s.checklists["tasks"] = tasks
-            SnapshotMutator.refreshDerivedLabels(&s)
+            s.values["tasks"] = .checklist(tasks)
         }
         return s
     }
@@ -135,7 +134,7 @@ struct OnboardingFlowView: View {
                     ChipButton(title: h.label, isActive: coordinator.obHeroIdx % heroes.count == i) { coordinator.obHeroIdx = i }
                 }
             }
-            DeclarativeWidgetView(spec: spec(hero.id), snapshot: snap(hero.id))
+            DeclarativeWidgetView(spec: spec(hero.id), state: state(hero.id))
                 .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(Color.secondary.opacity(0.18), lineWidth: 1))
                 .shadow(color: .black.opacity(0.06), radius: 8, y: 3)
             HStack(alignment: .top, spacing: 10) {
@@ -155,16 +154,16 @@ struct OnboardingFlowView: View {
             Text("Log hydration, check off milestones, or tally scores directly inside the widget without opening an app.")
                 .font(.system(size: 16)).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
-            DeclarativeWidgetView(spec: spec("w-water"), snapshot: snap("w-water", cups: coordinator.obDemoCups)) { action in
-                if case .incrementCounter = action {
+            DeclarativeWidgetView(spec: spec("w-water"), state: state("w-water", cups: coordinator.obDemoCups)) { action in
+                if case .increment = action {
                     coordinator.obDemoCups = coordinator.obDemoCups >= 8 ? 5 : coordinator.obDemoCups + 1
                     coordinator.obTriedInteractive = true
                 }
             }
             .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(Color.secondary.opacity(0.18), lineWidth: 1))
             .shadow(color: .black.opacity(0.06), radius: 8, y: 3)
-            DeclarativeWidgetView(spec: spec("w-launch"), snapshot: snap("w-launch", taskDone: coordinator.obDemoTaskDone)) { action in
-                if case .toggleChecklistItem = action {
+            DeclarativeWidgetView(spec: spec("w-launch"), state: state("w-launch", taskDone: coordinator.obDemoTaskDone)) { action in
+                if case .toggleItem = action {
                     coordinator.obDemoTaskDone.toggle()
                     coordinator.obTriedInteractive = true
                 }
@@ -185,10 +184,10 @@ struct OnboardingFlowView: View {
 
     private var customizedDemoSpec: WidgetSpec {
         var s = spec("w-water")
-        s.surfaceTheme = obCustomTheme
-        s.backgroundGradientTo = nil
-        s.fontDesign = obCustomFont
-        s.preferredFamily = obCustomSize
+        s.style.theme = obCustomTheme
+        s.style.gradientTo = nil
+        s.style.font = obCustomFont
+        s.family = obCustomSize
         return s
     }
 
@@ -203,7 +202,7 @@ struct OnboardingFlowView: View {
 
             ScaledWidgetPreview(
                 spec: customizedDemoSpec,
-                snapshot: snap("w-water", cups: coordinator.obDemoCups),
+                state: state("w-water", cups: coordinator.obDemoCups),
                 family: obCustomSize,
                 maxHeight: 210
             )

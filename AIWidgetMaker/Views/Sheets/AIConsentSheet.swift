@@ -28,10 +28,8 @@ struct AIConsentSheet: View {
                         .font(.system(size: 14)).foregroundStyle(.secondary)
                     card(title: "Widget AI (Credits)", badge: ("Cloud", "blue"),
                          body: "Your widget prompts and generated layouts are processed by Widget AI and may be cached or logged anonymously to make responses faster and improve widget quality. Personal Calendar/Reminders data and your own API keys are never stored.")
-                    card(title: "Your Own API Key", badge: ("Secure", "green"),
-                         body: FeatureFlags.customLocalLLM
-                            ? "Prompts go directly from your iPhone to your chosen provider (Anthropic, OpenAI, Google, or local server) using your saved key."
-                            : "Prompts go directly from your iPhone to your chosen provider (Anthropic, OpenAI, or Google) using your saved key.")
+                    card(title: "Your Own API Key", badge: ("Key-Safe", "green"),
+                         body: "Your API key stays on this device and never touches our servers. Widget requests are validated by our server and never stored for BYOK.")
                     card(title: "Never Sent Without Consent", badge: nil,
                          body: neverSentBody)
                     Button("I Understand & Continue") {

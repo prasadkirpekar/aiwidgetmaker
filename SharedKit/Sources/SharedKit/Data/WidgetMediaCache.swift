@@ -34,10 +34,7 @@ public enum WidgetMediaCache {
         let uiImage = UIImage(cgImage: cgImage)
         let alpha = cgImage.alphaInfo
         let hasAlpha = alpha == .premultipliedFirst || alpha == .premultipliedLast || alpha == .first || alpha == .last
-        if hasAlpha {
-            return uiImage.pngData()
-        }
-        return uiImage.jpegData(compressionQuality: 0.82)
+        return hasAlpha ? uiImage.pngData() : uiImage.jpegData(compressionQuality: 0.82)
     }
 
     @discardableResult
@@ -110,28 +107,34 @@ public enum WidgetMediaCache {
     @discardableResult
     public static func prefetchMedia(
         for spec: WidgetSpec,
-        snapshot: WidgetSnapshot,
+        state: WidgetState,
         session: URLSession = .shared,
         store: AppGroupStore = .shared,
         isWidgetExtension: Bool
     ) async -> Bool {
+        let derived = WidgetRuntime.evaluateDerived(spec: spec, values: state.values)
+        let stateTypes = spec.stateTypesMap
+        var merged = state.values
+        for (k, v) in derived { merged[k] = v }
+
         var imageURLs: [String] = []
         var mapCoords: [(Double, Double)] = []
-        collectMediaTargets(
-            in: spec.rootNode,
-            components: spec.components,
-            visited: [],
-            snapshot: snapshot,
-            imageURLs: &imageURLs,
-            mapCoords: &mapCoords
-        )
+        for slot in spec.layout.slots.allNodes {
+            collectMediaTargets(
+                in: slot.node,
+                values: state.values,
+                derived: derived,
+                merged: merged,
+                stateTypes: stateTypes,
+                imageURLs: &imageURLs,
+                mapCoords: &mapCoords
+            )
+        }
 
         var anyUpdated = false
         for url in imageURLs.prefix(4) {
             let key = imageCacheKey(urlString: url)
-            if isWidgetExtension && store.hasImageData(forKey: key) {
-                continue
-            }
+            if isWidgetExtension && store.hasImageData(forKey: key) { continue }
             if await fetchAndCacheImage(urlString: url, session: session, store: store, timeout: isWidgetExtension ? 6 : 8) {
                 anyUpdated = true
             }
@@ -159,48 +162,47 @@ public enum WidgetMediaCache {
         return UIImage(cgImage: cg)
     }
 
+    private static func resolveCoord(_ coord: CoordOperand, merged: [String: StateValue]) -> Double? {
+        switch coord {
+        case .literal(let d): return d
+        case .ref(let key):
+            if case .number(let n) = merged[key] { return n }
+            return nil
+        }
+    }
+
     private static func collectMediaTargets(
         in node: WidgetNode,
-        components: [String: WidgetNode],
-        visited: Set<String>,
-        snapshot: WidgetSnapshot,
+        values: [String: StateValue],
+        derived: [String: StateValue],
+        merged: [String: StateValue],
+        stateTypes: [String: String],
         imageURLs: inout [String],
         mapCoords: inout [(Double, Double)]
     ) {
-        switch node {
-        case .image(let urlBindKey, let url, _, _, _, _, _, _):
-            let raw = (urlBindKey.flatMap { snapshot.strings[$0] } ?? url ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-            let resolved = SnapshotInterpolator.resolve(raw, snapshot: snapshot)
+        switch node.kind {
+        case .image(let url, _, _, _, _, _, _):
+            let resolved = WidgetRuntime.interpolate(url, values: values, derived: derived, stateTypes: stateTypes)
+                .trimmingCharacters(in: .whitespacesAndNewlines)
             if resolved.lowercased().hasPrefix("https://"), !imageURLs.contains(resolved) {
                 imageURLs.append(resolved)
             }
-        case .mapSnapshot(let latKey, let lonKey, let lat, let lon, _, _, _, _):
-            let resolvedLat = latKey.flatMap { snapshot.numbers[$0] } ?? lat
-            let resolvedLon = lonKey.flatMap { snapshot.numbers[$0] } ?? lon
-            if let rLat = resolvedLat, let rLon = resolvedLon,
+        case .mapSnapshot(let lat, let lon, _, _, _, _):
+            if let rLat = resolveCoord(lat, merged: merged),
+               let rLon = resolveCoord(lon, merged: merged),
                !mapCoords.contains(where: { abs($0.0 - rLat) < 0.0005 && abs($0.1 - rLon) < 0.0005 }) {
                 mapCoords.append((rLat, rLon))
             }
-        case .component(let name):
-            guard !visited.contains(name), let component = components[name] else { return }
-            collectMediaTargets(
-                in: component,
-                components: components,
-                visited: visited.union([name]),
-                snapshot: snapshot,
-                imageURLs: &imageURLs,
-                mapCoords: &mapCoords
-            )
-            return
         default:
             break
         }
         for child in node.children {
             collectMediaTargets(
                 in: child,
-                components: components,
-                visited: visited,
-                snapshot: snapshot,
+                values: values,
+                derived: derived,
+                merged: merged,
+                stateTypes: stateTypes,
                 imageURLs: &imageURLs,
                 mapCoords: &mapCoords
             )

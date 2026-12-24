@@ -39,7 +39,7 @@ struct TemplateGalleryView: View {
             let cat = coordinator.galleryFilter == "all" || tpl.category == coordinator.galleryFilter
             guard cat else { return false }
             if tokens.isEmpty { return true }
-            let haystack = Self.normalized([tpl.title, tpl.subtitle, tpl.sourceLabel, tpl.category].joined(separator: " "))
+            let haystack = Self.normalized([tpl.title, tpl.subtitle, tpl.category].joined(separator: " "))
             return tokens.allSatisfy { haystack.contains($0) }
         }
     }
@@ -58,14 +58,14 @@ struct TemplateGalleryView: View {
 
     /// Alternating iOS Home Screen rhythm: 1 full-width (M/L) -> 1 small pair (S+S) -> repeat.
     private func bentoRows(from templates: [SeedTemplates.GalleryTemplate]) -> [BentoRow] {
-        var smalls = templates.filter { $0.showcaseFamily == .small }
-        var wides = templates.filter { $0.showcaseFamily != .small }
+        var smalls = templates.filter { $0.family == .small }
+        var wides = templates.filter { $0.family != .small }
         var rows: [BentoRow] = []
 
         while !wides.isEmpty || !smalls.isEmpty {
             if !wides.isEmpty {
                 let wide = wides.removeFirst()
-                rows.append(.full(wide, wide.showcaseFamily == .large ? .large : .medium))
+                rows.append(.full(wide, wide.family == .large ? .large : .medium))
             }
             if smalls.count >= 2 {
                 let left = smalls.removeFirst()
@@ -222,25 +222,23 @@ struct TemplateGalleryView: View {
 
     @ViewBuilder
     private func bentoTile(_ tpl: SeedTemplates.GalleryTemplate, family: WidgetFamilySize) -> some View {
-        if let spec = try? tpl.makeSpec(newId: tpl.id) {
-            Button {
-                UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                selectedTemplate = tpl
-            } label: {
-                ScaledWidgetPreview(
-                    spec: spec,
-                    snapshot: tpl.snapshot,
-                    family: family,
-                    cornerRadius: 22
-                )
-                .allowsHitTesting(false)
-                .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.35 : 0.08), radius: 10, x: 0, y: 4)
-                .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-            }
-            .buttonStyle(BentoPressStyle())
-            .accessibilityLabel(tpl.title)
-            .accessibilityHint("Preview and customize template")
+        Button {
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            selectedTemplate = tpl
+        } label: {
+            ScaledWidgetPreview(
+                spec: tpl.spec,
+                state: tpl.initialState,
+                family: family,
+                cornerRadius: 22
+            )
+            .allowsHitTesting(false)
+            .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.35 : 0.08), radius: 10, x: 0, y: 4)
+            .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
         }
+        .buttonStyle(BentoPressStyle())
+        .accessibilityLabel(tpl.title)
+        .accessibilityHint("Preview and customize template")
     }
 }
 
@@ -261,12 +259,12 @@ private struct TemplatePreviewSheet: View {
     let template: SeedTemplates.GalleryTemplate
 
     @State private var selectedFamily: WidgetFamilySize
-    @State private var demoSnapshot: WidgetSnapshot
+    @State private var demoState: WidgetState
 
     init(template: SeedTemplates.GalleryTemplate) {
         self.template = template
-        _selectedFamily = State(initialValue: template.showcaseFamily)
-        _demoSnapshot = State(initialValue: template.snapshot)
+        _selectedFamily = State(initialValue: template.family)
+        _demoState = State(initialValue: template.initialState)
     }
 
     var body: some View {
@@ -311,22 +309,19 @@ private struct TemplatePreviewSheet: View {
             // Floating interactive widget stage (no outer white box)
             Spacer(minLength: 16)
             VStack(spacing: 14) {
-                if let spec = try? template.makeSpec(newId: template.id) {
-                    ScaledWidgetPreview(
-                        spec: spec,
-                        snapshot: demoSnapshot,
-                        surfaceMode: .default,
-                        family: selectedFamily,
-                        maxHeight: selectedFamily == .large ? 320 : 190,
-                        cornerRadius: 22
-                    ) { action in
-                        var updated = demoSnapshot
-                        applyDemoAction(action, to: &updated)
-                        demoSnapshot = updated
-                    }
-                    .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.42 : 0.12), radius: 16, x: 0, y: 6)
-                    .animation(.easeInOut(duration: 0.2), value: selectedFamily)
+                ScaledWidgetPreview(
+                    spec: template.spec,
+                    state: demoState,
+                    surfaceMode: .default,
+                    family: selectedFamily,
+                    maxHeight: selectedFamily == .large ? 320 : 190,
+                    cornerRadius: 22
+                ) { action in
+                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                    demoState = WidgetRuntime.applyAction(spec: template.spec, state: demoState, action: action)
                 }
+                .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.42 : 0.12), radius: 16, x: 0, y: 6)
+                .animation(.easeInOut(duration: 0.2), value: selectedFamily)
 
                 Label("Tap buttons inside to try live", systemImage: "hand.tap")
                     .font(.system(size: 12, weight: .medium))
@@ -374,26 +369,6 @@ private struct TemplatePreviewSheet: View {
             .padding(.bottom, 24)
         }
         .background(Color(uiColor: .systemGroupedBackground).ignoresSafeArea())
-    }
-
-    private func applyDemoAction(_ action: WidgetAction, to snap: inout WidgetSnapshot) {
-        UIImpactFeedbackGenerator(style: .light).impactOccurred()
-        switch action {
-        case .incrementCounter(let key, let step, let minValue, let maxValue, let wrap):
-            SnapshotMutator.increment(&snap, counterKey: key, step: step, minValue: minValue, maxValue: maxValue, wrapToZero: wrap)
-        case .undoCounter:
-            SnapshotMutator.undo(&snap)
-        case .toggleChecklistItem(let itemsKey, let index):
-            SnapshotMutator.toggleChecklist(&snap, itemsKey: itemsKey, index: index)
-        case .toggleFlag(let key):
-            SnapshotMutator.toggleFlag(&snap, flagKey: key)
-        case .cycleState(let key, let options):
-            SnapshotMutator.cycleState(&snap, stateKey: key, options: options)
-        case .setState(let key, let value):
-            SnapshotMutator.setState(&snap, stateKey: key, value: value)
-        default:
-            break
-        }
     }
 }
 

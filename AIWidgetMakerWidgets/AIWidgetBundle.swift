@@ -23,7 +23,8 @@ struct AIWidgetEntry: TimelineEntry {
     var date: Date
     var configuration: WidgetConfigEntity?
     var spec: WidgetSpec?
-    var snapshot: WidgetSnapshot?
+    var state: WidgetState?
+    var legacyTitle: String? = nil
     var isPreview: Bool = false
 }
 
@@ -33,16 +34,22 @@ struct AIWidgetEntryView: View {
     var entry: AIWidgetEntry
 
     var body: some View {
-        if let spec = entry.spec, let snapshot = entry.snapshot {
+        if let spec = entry.spec, let state = entry.state {
             if isAccessory {
-                accessoryView(spec: spec, snapshot: snapshot)
+                accessoryView(spec: spec, state: state)
             } else {
-                DeclarativeWidgetView(spec: spec, snapshot: snapshot, family: familySize, widgetKitMode: true, cornerRadius: 0)
+                DeclarativeWidgetView(spec: spec, state: state, family: familySize, widgetKitMode: true, cornerRadius: 0)
                     .containerBackground(for: .widget) {
                         let dark = scheme == .dark
-                        BrandSurface.backgroundGradient(theme: spec.surfaceTheme, gradientTo: spec.backgroundGradientTo, dark: dark, tinted: false)
+                        BrandSurface.backgroundGradient(theme: spec.style.theme, gradientTo: spec.style.gradientTo, dark: dark, tinted: false)
                     }
             }
+        } else if let legacyTitle = entry.legacyTitle {
+            LegacyWidgetCardView(title: legacyTitle, family: familySize)
+                .widgetURL(entry.configuration.flatMap { URL(string: "aiwidgetmaker://rebuild?widgetId=\($0.id)") })
+                .containerBackground(for: .widget) {
+                    scheme == .dark ? Color(hex: 0x1C1F26) : Color.white
+                }
         } else {
             genericUnconfiguredView
         }
@@ -71,10 +78,8 @@ struct AIWidgetEntryView: View {
             ZStack {
                 AccessoryWidgetBackground()
                 VStack(spacing: 2) {
-                    Image(systemName: "sparkles")
-                        .font(.system(size: 15, weight: .bold))
-                    Text(entry.isPreview ? "AI" : "Pick")
-                        .font(.system(size: 11, weight: .bold))
+                    Image(systemName: "sparkles").font(.system(size: 15, weight: .bold))
+                    Text(entry.isPreview ? "AI" : "Pick").font(.system(size: 11, weight: .bold))
                 }
             }
             .containerBackground(for: .widget) { Color.clear }
@@ -82,16 +87,11 @@ struct AIWidgetEntryView: View {
         case .accessoryRectangular:
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 5) {
-                    Image(systemName: "sparkles")
-                        .font(.caption.bold())
-                    Text("AI Widget Maker")
-                        .font(.caption.bold())
-                        .lineLimit(1)
+                    Image(systemName: "sparkles").font(.caption.bold())
+                    Text("AI Widget Maker").font(.caption.bold()).lineLimit(1)
                 }
                 Text(entry.isPreview ? "Choose any custom widget" : "Tap to choose widget")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(2)
+                    .font(.caption2).foregroundStyle(.secondary).lineLimit(2)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .containerBackground(for: .widget) { Color.clear }
@@ -104,15 +104,8 @@ struct AIWidgetEntryView: View {
                     .frame(width: 32, height: 32)
                     .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(.white.opacity(0.20)))
                 Spacer(minLength: 4)
-                Text("AI Widget Maker")
-                    .font(.system(size: 16, weight: .bold))
-                    .foregroundStyle(.white)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-                Text(entry.isPreview ? "Any custom widget" : "Hold → Edit Widget")
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.84))
-                    .lineLimit(2)
+                Text("AI Widget Maker").font(.system(size: 16, weight: .bold)).foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.8)
+                Text(entry.isPreview ? "Any custom widget" : "Hold → Edit Widget").font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.84)).lineLimit(2)
             }
             .padding(16)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -127,20 +120,11 @@ struct AIWidgetEntryView: View {
                             .foregroundStyle(.white)
                             .frame(width: 26, height: 26)
                             .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(.white.opacity(0.20)))
-                        Text("AI Widget Maker")
-                            .font(.system(size: 15, weight: .bold))
-                            .foregroundStyle(.white)
-                            .lineLimit(1)
+                        Text("AI Widget Maker").font(.system(size: 15, weight: .bold)).foregroundStyle(.white).lineLimit(1)
                     }
                     Spacer(minLength: 2)
-                    Text(entry.isPreview ? "Add to Home Screen to pick any widget you built" : "Select a Widget")
-                        .font(.system(size: 16, weight: .bold))
-                        .foregroundStyle(.white)
-                        .lineLimit(2)
-                    Text(entry.isPreview ? "Charts · Live APIs · Interactive" : "Touch & hold → Edit Widget")
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.84))
-                        .lineLimit(1)
+                    Text(entry.isPreview ? "Add to Home Screen to pick any widget you built" : "Select a Widget").font(.system(size: 16, weight: .bold)).foregroundStyle(.white).lineLimit(2)
+                    Text(entry.isPreview ? "Charts · Live APIs · Interactive" : "Touch & hold → Edit Widget").font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.84)).lineLimit(1)
                 }
                 Spacer(minLength: 0)
                 VStack(spacing: 8) {
@@ -160,14 +144,11 @@ struct AIWidgetEntryView: View {
                         .foregroundStyle(.white)
                         .frame(width: 32, height: 32)
                         .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(.white.opacity(0.20)))
-                    Text("AI Widget Maker")
-                        .font(.system(size: 18, weight: .bold))
-                        .foregroundStyle(.white)
+                    Text("AI Widget Maker").font(.system(size: 18, weight: .bold)).foregroundStyle(.white)
                     Spacer()
                 }
                 Text(entry.isPreview ? "Choose any custom widget from your library when you add this widget." : "No widget selected yet.")
-                    .font(.system(size: 17, weight: .semibold))
-                    .foregroundStyle(.white)
+                    .font(.system(size: 17, weight: .semibold)).foregroundStyle(.white)
                 HStack(spacing: 10) {
                     miniShowcaseTile(icon: "chart.line.uptrend.xyaxis", label: "Charts & Rings")
                     miniShowcaseTile(icon: "dot.radiowaves.up.forward", label: "APIs & RSS")
@@ -175,8 +156,7 @@ struct AIWidgetEntryView: View {
                 }
                 Spacer(minLength: 4)
                 Text(entry.isPreview ? "Works on Home Screen & Lock Screen" : "Touch & hold → Edit Widget → Widget")
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.86))
+                    .font(.system(size: 13, weight: .medium)).foregroundStyle(.white.opacity(0.86))
             }
             .padding(18)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -196,11 +176,8 @@ struct AIWidgetEntryView: View {
 
     private func miniShowcaseTile(icon: String, label: String) -> some View {
         VStack(spacing: 4) {
-            Image(systemName: icon)
-                .font(.system(size: 14, weight: .semibold))
-            Text(label)
-                .font(.system(size: 11, weight: .semibold))
-                .lineLimit(1)
+            Image(systemName: icon).font(.system(size: 14, weight: .semibold))
+            Text(label).font(.system(size: 11, weight: .semibold)).lineLimit(1)
         }
         .foregroundStyle(.white)
         .frame(maxWidth: .infinity)
@@ -210,15 +187,14 @@ struct AIWidgetEntryView: View {
     }
 
     @ViewBuilder
-    private func accessoryView(spec: WidgetSpec, snapshot rawSnapshot: WidgetSnapshot) -> some View {
-        let snapshot = spec.resolvedSnapshot(from: rawSnapshot)
-        let titleRaw = spec.accessorySummary.map { s in s.titleBindKey.flatMap { snapshot.strings[$0] } ?? s.title }
-            ?? (snapshot.strings["headline"] ?? snapshot.strings["meetingTitle"] ?? spec.title)
-        let subRaw = spec.accessorySummary.map { s in s.subtitleBindKey.flatMap { snapshot.strings[$0] } ?? s.subtitle }
-            ?? (snapshot.strings["kicker"] ?? snapshot.strings["inMinutes"] ?? snapshot.strings["cupsLabel"] ?? spec.title)
-        let title = SnapshotInterpolator.resolve(titleRaw, snapshot: snapshot)
-        let subtitle = SnapshotInterpolator.resolve(subRaw, snapshot: snapshot)
-        let symbol = spec.accessorySummary?.sfSymbol ?? "sparkles"
+    private func accessoryView(spec: WidgetSpec, state: WidgetState) -> some View {
+        let derived = WidgetRuntime.evaluateDerived(spec: spec, values: state.values)
+        let types = spec.stateTypesMap
+        let titleRaw = spec.accessory?.title ?? spec.title
+        let subRaw = spec.accessory?.subtitle ?? ""
+        let title = WidgetRuntime.interpolate(titleRaw, values: state.values, derived: derived, stateTypes: types)
+        let subtitle = WidgetRuntime.interpolate(subRaw, values: state.values, derived: derived, stateTypes: types)
+        let symbol = spec.accessory?.icon.map(IconRegistry.sfSymbol) ?? "sparkles"
 
         switch family {
         case .accessoryInline:
@@ -228,13 +204,8 @@ struct AIWidgetEntryView: View {
             ZStack {
                 AccessoryWidgetBackground()
                 VStack(spacing: 1) {
-                    if !symbol.isEmpty {
-                        Image(systemName: symbol).font(.system(size: 12, weight: .bold))
-                    }
-                    Text(title)
-                        .font(.system(size: 11, weight: .bold))
-                        .minimumScaleFactor(0.6)
-                        .lineLimit(1)
+                    if !symbol.isEmpty { Image(systemName: symbol).font(.system(size: 12, weight: .bold)) }
+                    Text(title).font(.system(size: 11, weight: .bold)).minimumScaleFactor(0.6).lineLimit(1)
                 }
                 .padding(4)
             }
@@ -242,9 +213,7 @@ struct AIWidgetEntryView: View {
         default:
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 4) {
-                    if !symbol.isEmpty {
-                        Image(systemName: symbol).font(.caption.bold())
-                    }
+                    if !symbol.isEmpty { Image(systemName: symbol).font(.caption.bold()) }
                     Text(title).font(.caption.bold()).lineLimit(1)
                 }
                 if !subtitle.isEmpty {
@@ -257,13 +226,14 @@ struct AIWidgetEntryView: View {
     }
 }
 
-// MARK: - Widget Canvas Previews (per-family, fixed entries)
 private func previewEntry(_ id: String) -> AIWidgetEntry {
     let spec = SeedTemplates.canonical.first { $0.id == id }!
-    return AIWidgetEntry(date: Date(),
-                         configuration: WidgetConfigEntity(id: spec.id, title: spec.title),
-                         spec: spec,
-                         snapshot: SeedTemplates.canonicalSnapshot(for: spec))
+    return AIWidgetEntry(
+        date: Date(),
+        configuration: WidgetConfigEntity(id: spec.id, title: spec.title),
+        spec: spec,
+        state: SeedTemplates.canonicalState(for: spec)
+    )
 }
 
 private struct FixedEntryProvider: AppIntentTimelineProvider, TimelineProvider {
@@ -273,29 +243,18 @@ private struct FixedEntryProvider: AppIntentTimelineProvider, TimelineProvider {
     func timeline(for configuration: WidgetConfigIntent, in context: Context) async -> Timeline<AIWidgetEntry> {
         Timeline(entries: [previewEntry(widgetId)], policy: .never)
     }
-    func getSnapshot(in context: Context, completion: @escaping (AIWidgetEntry) -> Void) {
-        completion(previewEntry(widgetId))
-    }
+    func getSnapshot(in context: Context, completion: @escaping (AIWidgetEntry) -> Void) { completion(previewEntry(widgetId)) }
     func getTimeline(in context: Context, completion: @escaping (Timeline<AIWidgetEntry>) -> Void) {
         completion(Timeline(entries: [previewEntry(widgetId)], policy: .never))
     }
 }
 
-#Preview("Generic Preview — Medium", as: .systemMedium, widget: { ConfigurableAIWidget() }) {
-    FixedEntryProvider(widgetId: "w-meeting")
-}
 #Preview("Meeting — Medium", as: .systemMedium, widget: { ConfigurableAIWidget() }) {
     FixedEntryProvider(widgetId: "w-meeting")
 }
 #Preview("Launch — Large", as: .systemLarge, widget: { ConfigurableAIWidget() }) {
     FixedEntryProvider(widgetId: "w-launch")
 }
-#Preview("Pickleball — Small", as: .systemSmall, widget: { ConfigurableAIWidget() }) {
-    FixedEntryProvider(widgetId: "w-pickleball")
-}
 #Preview("Water — Medium", as: .systemMedium, widget: { ConfigurableAIWidget() }) {
     FixedEntryProvider(widgetId: "w-water")
-}
-#Preview("Lock Screen", as: .accessoryRectangular, widget: { ConfigurableAIWidget() }) {
-    FixedEntryProvider(widgetId: "w-meeting")
 }

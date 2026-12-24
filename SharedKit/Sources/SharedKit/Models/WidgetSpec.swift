@@ -1,271 +1,26 @@
 import Foundation
 
-// LLD §4.1 — Declarative WidgetSpec AST (Codable). The LLM may ONLY emit this
-// typed JSON (App Store 2.5.2). Rendering happens through pre-compiled SwiftUI
-// in DeclarativeWidgetView; unknown node types are rejected at decode time.
+// Widget Engine v2 canonical Codable spec (format == 2).
+// Kept strictly in sync with BackendProxy/src/engine/schema/*.ts via shared fixtures.
 
 public enum RelativeDateStyle: String, Codable, Sendable { case relative, timer, offset }
 public enum ImageContentMode: String, Codable, Sendable { case fill, fit }
 public enum GaugeDisplayStyle: String, Codable, Sendable { case arc, linear }
+public enum StackAlign: String, Codable, Sendable { case leading, center, trailing }
 
-public struct ActivityRingSpec: Codable, Equatable, Sendable {
-    public var label: String
-    public var valueBindKey: String
-    public var goalBindKey: String
-    public var color: ColorToken
-    public init(label: String, valueBindKey: String, goalBindKey: String, color: ColorToken = .accent) {
-        self.label = label; self.valueBindKey = valueBindKey; self.goalBindKey = goalBindKey; self.color = color
-    }
+public enum WidgetRefreshCadence: String, Codable, Sendable {
+    case fifteenMin = "15min"
+    case thirtyMin = "30min"
+    case hourly = "hourly"
+    case daily = "daily"
+    case manual = "manual"
 }
 
-public struct StackedBarSegmentSpec: Codable, Equatable, Sendable {
-    public var label: String
-    public var valueBindKey: String
-    public var color: ColorToken
-    public init(label: String, valueBindKey: String, color: ColorToken = .accent) {
-        self.label = label; self.valueBindKey = valueBindKey; self.color = color
-    }
-}
-
-public struct AccessorySummarySpec: Codable, Equatable, Sendable {
-    public var title: String
-    public var titleBindKey: String?
-    public var subtitle: String
-    public var subtitleBindKey: String?
-    public var sfSymbol: String?
-
-    private enum CodingKeys: String, CodingKey {
-        case title, titleBindKey, subtitle, subtitleBindKey, sfSymbol
-    }
-
-    public init(title: String, titleBindKey: String? = nil, subtitle: String = "", subtitleBindKey: String? = nil, sfSymbol: String? = nil) {
-        self.title = title; self.titleBindKey = titleBindKey; self.subtitle = subtitle
-        self.subtitleBindKey = subtitleBindKey; self.sfSymbol = sfSymbol
-    }
-
-    public init(from decoder: Decoder) throws {
-        let c = try decoder.container(keyedBy: CodingKeys.self)
-        title = try c.decodeIfPresent(String.self, forKey: .title) ?? ""
-        titleBindKey = try c.decodeIfPresent(String.self, forKey: .titleBindKey)
-        subtitle = try c.decodeIfPresent(String.self, forKey: .subtitle) ?? ""
-        subtitleBindKey = try c.decodeIfPresent(String.self, forKey: .subtitleBindKey)
-        sfSymbol = try c.decodeIfPresent(String.self, forKey: .sfSymbol)
-    }
-}
-
-public struct WidgetBuildResult: Codable, Equatable, Sendable {
-    public var spec: WidgetSpec
-    public var initialSnapshot: WidgetSnapshot?
-    public var isSnapshotPatch: Bool
-
-    private enum CodingKeys: String, CodingKey {
-        case spec, initialSnapshot
-    }
-
-    public init(spec: WidgetSpec, initialSnapshot: WidgetSnapshot? = nil, isSnapshotPatch: Bool = false) {
-        self.spec = spec
-        self.initialSnapshot = initialSnapshot
-        self.isSnapshotPatch = isSnapshotPatch
-    }
-
-    public init(from decoder: Decoder) throws {
-        let c = try decoder.container(keyedBy: CodingKeys.self)
-        spec = try c.decode(WidgetSpec.self, forKey: .spec)
-        initialSnapshot = try c.decodeIfPresent(WidgetSnapshot.self, forKey: .initialSnapshot)
-        isSnapshotPatch = false
-    }
-}
-
-public struct WidgetSpec: Codable, Equatable, Sendable {
-    public var schemaVersion: Int
-    public var id: String
-    public var title: String
-    public var kind: WidgetKind
-    public var surfaceTheme: WidgetSurfaceTheme
-    public var typographyScale: TypographyScale
-    public var showProgress: Bool
-    public var refreshPolicy: WidgetRefreshPolicy
-    public var dataSourceBindings: [WidgetDataBinding]
-    public var allowedDomains: [String]
-    public var confirmWriteActions: Bool
-    public var allowRoundedLocation: Bool
-    public var pauseAfter7DaysInactive: Bool
-    public var backgroundGradientTo: WidgetSurfaceTheme?
-    public var accentColor: ColorToken?
-    public var fontDesign: FontDesignToken?
-    public var customBgHex: String?
-    public var customBgEndHex: String?
-    public var customInkHex: String?
-    public var gradientDirection: GradientDirectionToken?
-    public var borderStyle: WidgetBorderStyle?
-    public var backgroundPattern: BackgroundPatternToken?
-    public var preferredFamily: WidgetFamilySize?
-    public var accessorySummary: AccessorySummarySpec?
-    /// Safe derived snapshot expressions evaluated at render time (never persisted over raw state).
-    public var computed: [String: WidgetComputedExpression]?
-    /// Optional designer-tuned layout shell; omit or use `.custom` to render `rootNode` directly.
-    public var layout: WidgetLayoutShell?
-    /// Named content slots used when `layout` is one of the designer shells.
-    public var slots: WidgetLayoutSlots?
-    /// Reusable, named layout fragments. Component bodies share the widget snapshot.
-    public var components: [String: WidgetNode]
-    public var rootNode: WidgetNode
-
-    private enum CodingKeys: String, CodingKey {
-        case schemaVersion, id, title, kind, surfaceTheme, typographyScale
-        case showProgress, refreshPolicy, dataSourceBindings, allowedDomains
-        case confirmWriteActions, allowRoundedLocation, pauseAfter7DaysInactive
-        case backgroundGradientTo, accentColor, fontDesign
-        case customBgHex, customBgEndHex, customInkHex
-        case gradientDirection, borderStyle, backgroundPattern, preferredFamily
-        case accessorySummary, computed, layout, slots, components, rootNode
-    }
-
-    public init(schemaVersion: Int = WidgetSpecMigrator.currentVersion, id: String, title: String, kind: WidgetKind,
-                surfaceTheme: WidgetSurfaceTheme, typographyScale: TypographyScale = .normal,
-                showProgress: Bool = true, refreshPolicy: WidgetRefreshPolicy,
-                dataSourceBindings: [WidgetDataBinding] = [], allowedDomains: [String] = [],
-                confirmWriteActions: Bool = true, allowRoundedLocation: Bool = false,
-                pauseAfter7DaysInactive: Bool = false,
-                backgroundGradientTo: WidgetSurfaceTheme? = nil,
-                accentColor: ColorToken? = nil,
-                fontDesign: FontDesignToken? = nil,
-                customBgHex: String? = nil,
-                customBgEndHex: String? = nil,
-                customInkHex: String? = nil,
-                gradientDirection: GradientDirectionToken? = nil,
-                borderStyle: WidgetBorderStyle? = nil,
-                backgroundPattern: BackgroundPatternToken? = nil,
-                preferredFamily: WidgetFamilySize? = nil,
-                accessorySummary: AccessorySummarySpec? = nil,
-                computed: [String: WidgetComputedExpression]? = nil,
-                layout: WidgetLayoutShell? = nil,
-                slots: WidgetLayoutSlots? = nil,
-                components: [String: WidgetNode] = [:],
-                rootNode: WidgetNode) {
-        self.schemaVersion = schemaVersion
-        self.id = id
-        self.title = title
-        self.kind = kind
-        self.surfaceTheme = surfaceTheme
-        self.typographyScale = typographyScale
-        self.showProgress = showProgress
-        self.refreshPolicy = refreshPolicy
-        self.dataSourceBindings = dataSourceBindings
-        self.allowedDomains = allowedDomains
-        self.confirmWriteActions = confirmWriteActions
-        self.allowRoundedLocation = allowRoundedLocation
-        self.pauseAfter7DaysInactive = pauseAfter7DaysInactive
-        self.backgroundGradientTo = backgroundGradientTo
-        self.accentColor = accentColor
-        self.fontDesign = fontDesign
-        self.customBgHex = customBgHex
-        self.customBgEndHex = customBgEndHex
-        self.customInkHex = customInkHex
-        self.gradientDirection = gradientDirection
-        self.borderStyle = borderStyle
-        self.backgroundPattern = backgroundPattern
-        self.preferredFamily = preferredFamily
-        self.accessorySummary = accessorySummary
-        self.computed = computed
-        self.layout = layout
-        self.slots = slots
-        self.components = components
-        self.rootNode = rootNode
-    }
-
-    public init(from decoder: Decoder) throws {
-        let c = try decoder.container(keyedBy: CodingKeys.self)
-        schemaVersion = try c.decode(Int.self, forKey: .schemaVersion)
-        id = try c.decodeIfPresent(String.self, forKey: .id) ?? ("w-custom-" + UUID().uuidString.prefix(8).lowercased())
-        title = try c.decode(String.self, forKey: .title)
-        kind = try c.decodeIfPresent(WidgetKind.self, forKey: .kind) ?? .custom
-        surfaceTheme = try c.decodeIfPresent(WidgetSurfaceTheme.self, forKey: .surfaceTheme) ?? .adaptive
-        typographyScale = try c.decodeIfPresent(TypographyScale.self, forKey: .typographyScale) ?? .normal
-        showProgress = try c.decodeIfPresent(Bool.self, forKey: .showProgress) ?? true
-        refreshPolicy = try c.decodeIfPresent(WidgetRefreshPolicy.self, forKey: .refreshPolicy)
-            ?? WidgetRefreshPolicy(mode: .local, cadence: .manualTap)
-        dataSourceBindings = try c.decodeIfPresent([WidgetDataBinding].self, forKey: .dataSourceBindings)
-            ?? [WidgetDataBinding(sourceType: .local)]
-        allowedDomains = try c.decodeIfPresent([String].self, forKey: .allowedDomains) ?? []
-        confirmWriteActions = try c.decodeIfPresent(Bool.self, forKey: .confirmWriteActions) ?? true
-        allowRoundedLocation = try c.decodeIfPresent(Bool.self, forKey: .allowRoundedLocation) ?? false
-        pauseAfter7DaysInactive = try c.decodeIfPresent(Bool.self, forKey: .pauseAfter7DaysInactive) ?? false
-        backgroundGradientTo = try c.decodeIfPresent(WidgetSurfaceTheme.self, forKey: .backgroundGradientTo)
-        accentColor = try c.decodeIfPresent(ColorToken.self, forKey: .accentColor)
-        fontDesign = try c.decodeIfPresent(FontDesignToken.self, forKey: .fontDesign)
-        customBgHex = try c.decodeIfPresent(String.self, forKey: .customBgHex)
-        customBgEndHex = try c.decodeIfPresent(String.self, forKey: .customBgEndHex)
-        customInkHex = try c.decodeIfPresent(String.self, forKey: .customInkHex)
-        gradientDirection = try c.decodeIfPresent(GradientDirectionToken.self, forKey: .gradientDirection)
-        borderStyle = try c.decodeIfPresent(WidgetBorderStyle.self, forKey: .borderStyle)
-        backgroundPattern = try c.decodeIfPresent(BackgroundPatternToken.self, forKey: .backgroundPattern)
-        preferredFamily = try c.decodeIfPresent(WidgetFamilySize.self, forKey: .preferredFamily)
-        accessorySummary = try c.decodeIfPresent(AccessorySummarySpec.self, forKey: .accessorySummary)
-        computed = try c.decodeIfPresent([String: WidgetComputedExpression].self, forKey: .computed)
-        layout = try c.decodeIfPresent(WidgetLayoutShell.self, forKey: .layout)
-        slots = try c.decodeIfPresent(WidgetLayoutSlots.self, forKey: .slots)
-        components = try c.decodeIfPresent([String: WidgetNode].self, forKey: .components) ?? [:]
-        if let decodedRoot = try c.decodeIfPresent(WidgetNode.self, forKey: .rootNode) {
-            rootNode = decodedRoot
-        } else if let slots, !slots.isEmpty, let layout, layout != .custom {
-            // Allow compact shell-only specs to omit rootNode; synthesize a clean fallback tree.
-            rootNode = .vStack(spacing: 8, alignment: "leading", surfaceColor: nil, children: slots.allNodes.map(\.node))
-        } else {
-            throw DecodingError.keyNotFound(
-                CodingKeys.rootNode,
-                DecodingError.Context(codingPath: c.codingPath, debugDescription: "rootNode is required unless layout (non-custom) and non-empty slots are provided.")
-            )
-        }
-    }
-}
-
-public enum WidgetKind: String, Codable, Sendable { case meeting, launch, pickleball, water, github, custom }
 public enum WidgetSurfaceTheme: String, Codable, Sendable, CaseIterable {
     case adaptive, obsidian, slate, cream, cobalt, berry, lime, teal, sky, amber, plum, emerald
 }
+
 public enum TypographyScale: String, Codable, Sendable { case normal, large }
-public enum FontDesignToken: String, Codable, Sendable, CaseIterable {
-    case system, rounded, serif, monospaced
-    case avenirNext, futura, georgia, helveticaNeue
-    case americanTypewriter, menlo, copperplate, optima
-
-    public var displayName: String {
-        switch self {
-        case .system: return "System"
-        case .rounded: return "Rounded"
-        case .serif: return "Serif"
-        case .monospaced: return "Mono"
-        case .avenirNext: return "Avenir"
-        case .futura: return "Futura"
-        case .georgia: return "Georgia"
-        case .helveticaNeue: return "Helvetica"
-        case .americanTypewriter: return "Typewriter"
-        case .menlo: return "Menlo"
-        case .copperplate: return "Copperplate"
-        case .optima: return "Optima"
-        }
-    }
-
-    /// Returns concrete PostScript font names for custom typefaces, or nil for system design tokens.
-    public var customFontName: String? {
-        customFontName(bold: false)
-    }
-
-    public func customFontName(bold: Bool) -> String? {
-        switch self {
-        case .system, .rounded, .serif, .monospaced: return nil
-        case .avenirNext: return bold ? "AvenirNext-Bold" : "AvenirNext-Medium"
-        case .futura: return bold ? "Futura-Bold" : "Futura-Medium"
-        case .georgia: return bold ? "Georgia-Bold" : "Georgia"
-        case .helveticaNeue: return bold ? "HelveticaNeue-Bold" : "HelveticaNeue"
-        case .americanTypewriter: return bold ? "AmericanTypewriter-Bold" : "AmericanTypewriter"
-        case .menlo: return bold ? "Menlo-Bold" : "Menlo-Regular"
-        case .copperplate: return bold ? "Copperplate-Bold" : "Copperplate"
-        case .optima: return bold ? "Optima-Bold" : "Optima-Regular"
-        }
-    }
-}
 
 public enum GradientDirectionToken: String, Codable, Sendable, CaseIterable {
     case vertical, diagonal, horizontal, radial
@@ -303,52 +58,6 @@ public enum BackgroundPatternToken: String, Codable, Sendable, CaseIterable {
         }
     }
 }
-public enum RefreshMode: String, Codable, Sendable { case local, aiSummary }
-public enum RefreshCadence: String, Codable, Sendable { case autoIOS, hourly, manualTap, whenUnlocked }
-
-public struct WidgetRefreshPolicy: Codable, Equatable, Sendable {
-    public var mode: RefreshMode
-    public var cadence: RefreshCadence
-    public init(mode: RefreshMode, cadence: RefreshCadence) { self.mode = mode; self.cadence = cadence }
-}
-
-public struct WidgetDataBinding: Codable, Equatable, Sendable {
-    public var sourceType: BindingSourceType
-    public var sourceId: String?
-    public var mcpToolName: String?
-    public var mcpArgumentsJSON: String?
-    public var fieldMap: [String: String]?
-    public var readOnly: Bool
-    private enum CodingKeys: String, CodingKey {
-        case sourceType, sourceId, mcpToolName, mcpArgumentsJSON, fieldMap, readOnly
-    }
-    public init(
-        sourceType: BindingSourceType,
-        sourceId: String? = nil,
-        mcpToolName: String? = nil,
-        mcpArgumentsJSON: String? = nil,
-        fieldMap: [String: String]? = nil,
-        readOnly: Bool = true
-    ) {
-        self.sourceType = sourceType
-        self.sourceId = sourceId
-        self.mcpToolName = mcpToolName
-        self.mcpArgumentsJSON = mcpArgumentsJSON
-        self.fieldMap = fieldMap
-        self.readOnly = readOnly
-    }
-    public init(from decoder: Decoder) throws {
-        let c = try decoder.container(keyedBy: CodingKeys.self)
-        sourceType = try c.decode(BindingSourceType.self, forKey: .sourceType)
-        sourceId = try c.decodeIfPresent(String.self, forKey: .sourceId)
-        mcpToolName = try c.decodeIfPresent(String.self, forKey: .mcpToolName)
-        mcpArgumentsJSON = try c.decodeIfPresent(String.self, forKey: .mcpArgumentsJSON)
-        fieldMap = try c.decodeIfPresent([String: String].self, forKey: .fieldMap)
-        readOnly = try c.decodeIfPresent(Bool.self, forKey: .readOnly) ?? true
-    }
-}
-
-public enum BindingSourceType: String, Codable, Sendable { case local, eventKit, healthKit, openMeteo, restToken, remoteMCP }
 
 public enum TextStyleToken: String, Codable, Sendable {
     case caption, kicker, body, headline, metric
@@ -366,96 +75,564 @@ public enum TextStyleToken: String, Codable, Sendable {
 public enum ColorToken: String, Codable, Sendable, CaseIterable {
     case ink, muted, accent, blue, indigo, purple, pink, coral, red, orange, amber, yellow, lime, green, mint, teal, cyan
 }
-public enum ButtonTone: String, Codable, Sendable { case whitePill, primary, subtle, undoPill }
 
-public struct ScoreTileSpec: Codable, Equatable, Sendable {
+public enum ButtonTone: String, Codable, Sendable {
+    case whitePill, primary, subtle, undoPill
+}
+
+public struct CustomPalette: Codable, Equatable, Sendable {
+    public var bg: String?
+    public var bgEnd: String?
+    public var ink: String?
+
+    public init(bg: String? = nil, bgEnd: String? = nil, ink: String? = nil) {
+        self.bg = Self.normalizeHex(bg)
+        self.bgEnd = Self.normalizeHex(bgEnd)
+        self.ink = Self.normalizeHex(ink)
+    }
+
+    public var isEmpty: Bool { bg == nil && bgEnd == nil && ink == nil }
+
+    private enum CodingKeys: String, CodingKey {
+        case bg, bgEnd, ink
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.bg = Self.normalizeHex(try c.decodeIfPresent(String.self, forKey: .bg))
+        self.bgEnd = Self.normalizeHex(try c.decodeIfPresent(String.self, forKey: .bgEnd))
+        self.ink = Self.normalizeHex(try c.decodeIfPresent(String.self, forKey: .ink))
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encodeIfPresent(Self.normalizeHex(bg), forKey: .bg)
+        try c.encodeIfPresent(Self.normalizeHex(bgEnd), forKey: .bgEnd)
+        try c.encodeIfPresent(Self.normalizeHex(ink), forKey: .ink)
+    }
+
+    public static func normalizeHex(_ raw: String?) -> String? {
+        guard let raw else { return nil }
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        let clean = trimmed.hasPrefix("#") ? String(trimmed.dropFirst()) : trimmed
+        guard clean.count == 6, clean.allSatisfy({ $0.isHexDigit }) else {
+            return nil
+        }
+        return "#" + clean.uppercased()
+    }
+}
+
+public struct WidgetStyle: Codable, Equatable, Sendable {
+    public var theme: WidgetSurfaceTheme
+    public var gradientTo: WidgetSurfaceTheme?
+    public var gradientDirection: GradientDirectionToken?
+    public var accent: ColorToken?
+    public var font: FontToken?
+    public var custom: CustomPalette?
+    public var border: WidgetBorderStyle?
+    public var pattern: BackgroundPatternToken?
+    public var typeScale: TypographyScale?
+
+    public init(
+        theme: WidgetSurfaceTheme = .adaptive,
+        gradientTo: WidgetSurfaceTheme? = nil,
+        gradientDirection: GradientDirectionToken? = nil,
+        accent: ColorToken? = nil,
+        font: FontToken? = nil,
+        custom: CustomPalette? = nil,
+        border: WidgetBorderStyle? = nil,
+        pattern: BackgroundPatternToken? = nil,
+        typeScale: TypographyScale? = nil
+    ) {
+        self.theme = theme
+        self.gradientTo = gradientTo
+        self.gradientDirection = gradientDirection
+        self.accent = accent
+        self.font = font
+        self.custom = (custom?.isEmpty == true) ? nil : custom
+        self.border = border
+        self.pattern = pattern
+        self.typeScale = typeScale
+    }
+}
+
+public struct WidgetStateFrom: Codable, Equatable, Sendable {
+    public var source: String
+    public var field: String
+
+    public init(source: String, field: String) {
+        self.source = source
+        self.field = field
+    }
+}
+
+public struct ChecklistEntry: Codable, Equatable, Sendable {
     public var label: String
-    public var bindKey: String
-    public var color: ColorToken?
-    public var action: WidgetAction
-    public init(label: String, bindKey: String, color: ColorToken? = nil, action: WidgetAction) {
-        self.label = label; self.bindKey = bindKey; self.color = color; self.action = action
+    public var done: Bool
+
+    public init(label: String, done: Bool) {
+        self.label = label
+        self.done = done
     }
 }
 
-public indirect enum WidgetNode: Equatable, Sendable {
-    case vStack(spacing: Double?, alignment: String?, surfaceColor: ColorToken?, children: [WidgetNode])
-    case hStack(spacing: Double?, surfaceColor: ColorToken?, children: [WidgetNode])
-    case zStack(alignment: String?, surfaceColor: ColorToken?, children: [WidgetNode])
-    case spacer
-    case text(content: String, style: TextStyleToken, maxLines: Int?, bindKey: String?, color: ColorToken?)
-    case badge(label: String, color: ColorToken, bindKey: String?)
-    case bulletList(bindKey: String, fallbackItems: [String])
-    case dotMatrix(totalDots: Int, completedBindKey: String, totalBindKey: String, color: ColorToken?)
-    case progressRing(valueBindKey: String, goalBindKey: String, unitLabel: String, color: ColorToken?)
-    case scoreGrid(left: ScoreTileSpec, right: ScoreTileSpec)
-    case checklist(itemsBindKey: String, checkedColor: ColorToken?)
-    case actionButton(label: String, style: ButtonTone, color: ColorToken?, action: WidgetAction)
-    case icon(sfSymbol: String, size: Double?, color: ColorToken?, chip: Bool)
-    case divider
-    case progressBar(valueBindKey: String, goalBindKey: String, label: String?, color: ColorToken?)
-    case barChart(valuesBindKey: String, labelsBindKey: String?, maxBars: Int?, color: ColorToken?, highlightColor: ColorToken?, barColors: [ColorToken]?)
-    case relativeDate(timestampBindKey: String, style: RelativeDateStyle, fallbackText: String?, color: ColorToken?)
-    case familyFilter(families: [WidgetFamilySize], child: WidgetNode)
-    case grid(columns: Int, spacing: Double?, children: [WidgetNode])
-    case image(urlBindKey: String?, url: String?, width: Double?, height: Double?, cornerRadius: Double?, contentMode: ImageContentMode, circular: Bool, fallbackSymbol: String?)
-    case qrCode(content: String, bindKey: String?, size: Double?, color: ColorToken?)
-    case mapSnapshot(latBindKey: String?, lonBindKey: String?, latitude: Double?, longitude: Double?, label: String?, width: Double?, height: Double?, cornerRadius: Double?)
-    case sparkline(valuesBindKey: String, color: ColorToken?, filled: Bool, height: Double?)
-    case gauge(valueBindKey: String, minValue: Double, maxValue: Double, label: String?, unitLabel: String?, style: GaugeDisplayStyle, color: ColorToken?)
-    case activityRings(rings: [ActivityRingSpec], size: Double?)
-    case heatmap(valuesBindKey: String, columns: Int, color: ColorToken?, maxIntensity: Double?)
-    case stackedBar(segments: [StackedBarSegmentSpec], height: Double?, showLegend: Bool)
-    case deltaBadge(valueBindKey: String, suffix: String?, positiveColor: ColorToken?, negativeColor: ColorToken?)
-    case weekStrip(highlightedDaysBindKey: String?, color: ColorToken?)
-    case miniCalendar(highlightedDaysBindKey: String?, color: ColorToken?)
-    case component(name: String)
-    case when(condition: WidgetExpression, show: WidgetNode, otherwise: WidgetNode?)
-    case toggleButton(label: String, stateKey: String, onLabel: String?, offLabel: String?, onColor: ColorToken?, offColor: ColorToken?, icon: String?)
-    case stepper(counterKey: String, label: String?, step: Double, minValue: Double?, maxValue: Double?, unitLabel: String?, color: ColorToken?)
-    case quickAddRow(counterKey: String, amounts: [Double], unitLabel: String?, maxValue: Double?, color: ColorToken?)
-    case statePicker(stateKey: String, options: [String], color: ColorToken?)
-    case refreshButton(label: String?, color: ColorToken?)
+public enum WidgetStateType: String, Codable, Sendable {
+    case number, text, flag, choice, date, list, series, checklist
+}
 
-    public var children: [WidgetNode] {
+public enum WidgetStateDecl: Codable, Equatable, Sendable {
+    case number(key: String, initial: Double, min: Double? = nil, max: Double? = nil, from: WidgetStateFrom? = nil)
+    case text(key: String, initial: String, from: WidgetStateFrom? = nil)
+    case flag(key: String, initial: Bool, from: WidgetStateFrom? = nil)
+    case choice(key: String, options: [String], initial: String, from: WidgetStateFrom? = nil)
+    case date(key: String, initial: String?, from: WidgetStateFrom? = nil)
+    case list(key: String, initial: [String], from: WidgetStateFrom? = nil)
+    case series(key: String, initial: [Double], from: WidgetStateFrom? = nil)
+    case checklist(key: String, initial: [ChecklistEntry], from: WidgetStateFrom? = nil)
+
+    public var key: String {
         switch self {
-        case .vStack(_, _, _, let c), .hStack(_, _, let c), .zStack(_, _, let c), .grid(_, _, let c): return c
-        case .familyFilter(_, let child): return [child]
-        case .when(_, let show, let otherwise): return [show] + (otherwise.map { [$0] } ?? [])
-        default: return []
+        case .number(let k, _, _, _, _),
+             .text(let k, _, _),
+             .flag(let k, _, _),
+             .choice(let k, _, _, _),
+             .date(let k, _, _),
+             .list(let k, _, _),
+             .series(let k, _, _),
+             .checklist(let k, _, _):
+            return k
         }
     }
 
-    func mapChildren(_ transform: (WidgetNode) throws -> WidgetNode) rethrows -> WidgetNode {
+    public var stateType: WidgetStateType {
         switch self {
-        case .vStack(let spacing, let alignment, let surfaceColor, let children):
-            return .vStack(spacing: spacing, alignment: alignment, surfaceColor: surfaceColor, children: try children.map(transform))
-        case .hStack(let spacing, let surfaceColor, let children):
-            return .hStack(spacing: spacing, surfaceColor: surfaceColor, children: try children.map(transform))
-        case .zStack(let alignment, let surfaceColor, let children):
-            return .zStack(alignment: alignment, surfaceColor: surfaceColor, children: try children.map(transform))
-        case .familyFilter(let families, let child):
-            return .familyFilter(families: families, child: try transform(child))
-        case .grid(let columns, let spacing, let children):
-            return .grid(columns: columns, spacing: spacing, children: try children.map(transform))
-        case .when(let condition, let show, let otherwise):
-            return .when(condition: condition, show: try transform(show), otherwise: try otherwise.map(transform))
+        case .number: return .number
+        case .text: return .text
+        case .flag: return .flag
+        case .choice: return .choice
+        case .date: return .date
+        case .list: return .list
+        case .series: return .series
+        case .checklist: return .checklist
+        }
+    }
+
+    public var from: WidgetStateFrom? {
+        switch self {
+        case .number(_, _, _, _, let f),
+             .text(_, _, let f),
+             .flag(_, _, let f),
+             .choice(_, _, _, let f),
+             .date(_, _, let f),
+             .list(_, _, let f),
+             .series(_, _, let f),
+             .checklist(_, _, let f):
+            return f
+        }
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case key, type, initial, min, max, options, from
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let key = try c.decode(String.self, forKey: .key)
+        let type = try c.decode(WidgetStateType.self, forKey: .type)
+        let from = try c.decodeIfPresent(WidgetStateFrom.self, forKey: .from)
+
+        switch type {
+        case .number:
+            let initial = try c.decode(Double.self, forKey: .initial)
+            let minVal = try c.decodeIfPresent(Double.self, forKey: .min)
+            let maxVal = try c.decodeIfPresent(Double.self, forKey: .max)
+            self = .number(key: key, initial: initial == 0 ? 0 : initial, min: minVal, max: maxVal, from: from)
+        case .text:
+            let initial = try c.decode(String.self, forKey: .initial)
+            self = .text(key: key, initial: initial, from: from)
+        case .flag:
+            let initial = try c.decode(Bool.self, forKey: .initial)
+            self = .flag(key: key, initial: initial, from: from)
+        case .choice:
+            let options = try c.decode([String].self, forKey: .options)
+            let initial = try c.decode(String.self, forKey: .initial)
+            self = .choice(key: key, options: options, initial: initial, from: from)
+        case .date:
+            let initial = try c.decodeIfPresent(String.self, forKey: .initial)
+            self = .date(key: key, initial: initial, from: from)
+        case .list:
+            let initial = try c.decode([String].self, forKey: .initial)
+            self = .list(key: key, initial: initial, from: from)
+        case .series:
+            let initial = try c.decode([Double].self, forKey: .initial)
+            self = .series(key: key, initial: initial, from: from)
+        case .checklist:
+            let initial = try c.decode([ChecklistEntry].self, forKey: .initial)
+            self = .checklist(key: key, initial: initial, from: from)
+        }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(key, forKey: .key)
+        try c.encode(stateType, forKey: .type)
+        switch self {
+        case .number(_, let initial, let minVal, let maxVal, let from):
+            try c.encode(initial == 0 ? 0 : initial, forKey: .initial)
+            try c.encodeIfPresent(minVal, forKey: .min)
+            try c.encodeIfPresent(maxVal, forKey: .max)
+            try c.encodeIfPresent(from, forKey: .from)
+        case .text(_, let initial, let from):
+            try c.encode(initial, forKey: .initial)
+            try c.encodeIfPresent(from, forKey: .from)
+        case .flag(_, let initial, let from):
+            try c.encode(initial, forKey: .initial)
+            try c.encodeIfPresent(from, forKey: .from)
+        case .choice(_, let options, let initial, let from):
+            try c.encode(options, forKey: .options)
+            try c.encode(initial, forKey: .initial)
+            try c.encodeIfPresent(from, forKey: .from)
+        case .date(_, let initial, let from):
+            // DateStateDeclSchema requires `"initial": null` when empty (not omitted)
+            if let initial {
+                try c.encode(initial, forKey: .initial)
+            } else {
+                try c.encodeNil(forKey: .initial)
+            }
+            try c.encodeIfPresent(from, forKey: .from)
+        case .list(_, let initial, let from):
+            try c.encode(initial, forKey: .initial)
+            try c.encodeIfPresent(from, forKey: .from)
+        case .series(_, let initial, let from):
+            try c.encode(initial, forKey: .initial)
+            try c.encodeIfPresent(from, forKey: .from)
+        case .checklist(_, let initial, let from):
+            try c.encode(initial, forKey: .initial)
+            try c.encodeIfPresent(from, forKey: .from)
+        }
+    }
+}
+
+public enum WidgetScalarValue: Codable, Equatable, Sendable {
+    case string(String)
+    case number(Double)
+    case bool(Bool)
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.singleValueContainer()
+        if let b = try? c.decode(Bool.self) { self = .bool(b) }
+        else if let n = try? c.decode(Double.self) { self = .number(n) }
+        else if let s = try? c.decode(String.self) { self = .string(s) }
+        else { throw DecodingError.dataCorruptedError(in: c, debugDescription: "Invalid scalar value") }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.singleValueContainer()
+        switch self {
+        case .string(let s): try c.encode(s)
+        case .number(let n): try c.encode(n)
+        case .bool(let b): try c.encode(b)
+        }
+    }
+}
+
+public struct WidgetSourceParam: Codable, Equatable, Sendable {
+    public var name: String
+    public var value: WidgetScalarValue
+
+    public init(name: String, value: WidgetScalarValue) {
+        self.name = name
+        self.value = value
+    }
+}
+
+public struct WidgetSourceDecl: Codable, Equatable, Sendable {
+    public var id: String
+    public var kind: String
+    public var params: [WidgetSourceParam]?
+    public var refresh: WidgetRefreshCadence?
+
+    public init(id: String, kind: String, params: [WidgetSourceParam]? = nil, refresh: WidgetRefreshCadence? = nil) {
+        self.id = id
+        self.kind = kind
+        self.params = params
+        self.refresh = refresh
+    }
+}
+
+public struct WidgetAccessorySpec: Codable, Equatable, Sendable {
+    public var title: String
+    public var subtitle: String?
+    public var icon: String?
+
+    public init(title: String, subtitle: String? = nil, icon: String? = nil) {
+        self.title = title
+        self.subtitle = subtitle
+        self.icon = icon
+    }
+}
+
+public struct WidgetActionArg: Codable, Equatable, Sendable {
+    public var name: String
+    public var value: WidgetScalarValue
+
+    public init(name: String, value: WidgetScalarValue) {
+        self.name = name
+        self.value = value
+    }
+}
+
+public enum WidgetAction: Codable, Equatable, Sendable {
+    case increment(key: String, step: Double, wrap: Bool? = nil)
+    case toggleItem(key: String, index: Int)
+    case toggleFlag(key: String)
+    case cycle(key: String)
+    case set(key: String, value: String)
+    case undo
+    case openURL(url: String)
+    case refresh
+    case askAI
+    case confirmWrite(source: String, write: String, args: [WidgetActionArg]? = nil)
+
+    private enum CodingKeys: String, CodingKey {
+        case type, key, step, wrap, index, value, url, source, write, args
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let type = try c.decode(String.self, forKey: .type)
+        switch type {
+        case "increment":
+            self = .increment(
+                key: try c.decode(String.self, forKey: .key),
+                step: try c.decode(Double.self, forKey: .step),
+                wrap: try c.decodeIfPresent(Bool.self, forKey: .wrap)
+            )
+        case "toggleItem":
+            self = .toggleItem(
+                key: try c.decode(String.self, forKey: .key),
+                index: try c.decode(Int.self, forKey: .index)
+            )
+        case "toggleFlag":
+            self = .toggleFlag(key: try c.decode(String.self, forKey: .key))
+        case "cycle":
+            self = .cycle(key: try c.decode(String.self, forKey: .key))
+        case "set":
+            self = .set(
+                key: try c.decode(String.self, forKey: .key),
+                value: try c.decode(String.self, forKey: .value)
+            )
+        case "undo":
+            self = .undo
+        case "openURL":
+            self = .openURL(url: try c.decode(String.self, forKey: .url))
+        case "refresh":
+            self = .refresh
+        case "askAI":
+            self = .askAI
+        case "confirmWrite":
+            self = .confirmWrite(
+                source: try c.decode(String.self, forKey: .source),
+                write: try c.decode(String.self, forKey: .write),
+                args: try c.decodeIfPresent([WidgetActionArg].self, forKey: .args)
+            )
         default:
-            return self
+            throw DecodingError.dataCorruptedError(forKey: .type, in: c, debugDescription: "Unknown action type: \(type)")
+        }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        switch self {
+        case .increment(let key, let step, let wrap):
+            try c.encode("increment", forKey: .type)
+            try c.encode(key, forKey: .key)
+            try c.encode(step, forKey: .step)
+            try c.encodeIfPresent(wrap, forKey: .wrap)
+        case .toggleItem(let key, let index):
+            try c.encode("toggleItem", forKey: .type)
+            try c.encode(key, forKey: .key)
+            try c.encode(index, forKey: .index)
+        case .toggleFlag(let key):
+            try c.encode("toggleFlag", forKey: .type)
+            try c.encode(key, forKey: .key)
+        case .cycle(let key):
+            try c.encode("cycle", forKey: .type)
+            try c.encode(key, forKey: .key)
+        case .set(let key, let value):
+            try c.encode("set", forKey: .type)
+            try c.encode(key, forKey: .key)
+            try c.encode(value, forKey: .value)
+        case .undo:
+            try c.encode("undo", forKey: .type)
+        case .openURL(let url):
+            try c.encode("openURL", forKey: .type)
+            try c.encode(url, forKey: .url)
+        case .refresh:
+            try c.encode("refresh", forKey: .type)
+        case .askAI:
+            try c.encode("askAI", forKey: .type)
+        case .confirmWrite(let source, let write, let args):
+            try c.encode("confirmWrite", forKey: .type)
+            try c.encode(source, forKey: .source)
+            try c.encode(write, forKey: .write)
+            try c.encodeIfPresent(args, forKey: .args)
         }
     }
 }
 
-public enum WidgetAction: Equatable, Sendable {
-    case incrementCounter(counterKey: String, step: Double, minValue: Double?, maxValue: Double?, wrapToZero: Bool)
-    case undoCounter(historyKey: String)
-    case toggleChecklistItem(itemsKey: String, itemIndex: Int)
-    case openURL(urlTemplate: String, domainHost: String)
-    case openAskAI(widgetId: String)
-    case confirmableWrite(actionId: String, mcpToolName: String, requiresTapAgain: Bool)
-    case toggleFlag(flagKey: String)
-    case cycleState(stateKey: String, options: [String])
-    case setState(stateKey: String, value: String)
-    case refreshData
+public struct WidgetSpec: Codable, Equatable, Sendable {
+    public var format: Int
+    public var id: String
+    public var title: String
+    public var family: WidgetFamilySize
+    public var style: WidgetStyle
+    public var state: [WidgetStateDecl]
+    public var derived: [WidgetDerivedDecl]?
+    public var sources: [WidgetSourceDecl]?
+    public var layout: WidgetLayout
+    public var accessory: WidgetAccessorySpec?
+
+    private enum CodingKeys: String, CodingKey {
+        case format, id, title, family, style, state, derived, sources, layout, accessory
+    }
+
+    public init(
+        format: Int = 2,
+        id: String = "w-" + UUID().uuidString.prefix(8).lowercased(),
+        title: String,
+        family: WidgetFamilySize = .medium,
+        style: WidgetStyle = WidgetStyle(),
+        state: [WidgetStateDecl] = [],
+        derived: [WidgetDerivedDecl]? = nil,
+        sources: [WidgetSourceDecl]? = nil,
+        layout: WidgetLayout,
+        accessory: WidgetAccessorySpec? = nil
+    ) {
+        self.format = format
+        self.id = id
+        self.title = title
+        self.family = family
+        self.style = style
+        self.state = state
+        self.derived = derived
+        self.sources = sources
+        self.layout = layout
+        self.accessory = accessory
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let decodedFormat = try c.decodeIfPresent(Int.self, forKey: .format)
+        guard decodedFormat == 2 else {
+            throw DecodingError.dataCorruptedError(
+                forKey: .format,
+                in: c,
+                debugDescription: "Expected WidgetSpec format == 2, got \(String(describing: decodedFormat))"
+            )
+        }
+        format = 2
+        id = try c.decodeIfPresent(String.self, forKey: .id) ?? ("w-" + UUID().uuidString.prefix(8).lowercased())
+        title = try c.decode(String.self, forKey: .title)
+        family = try c.decode(WidgetFamilySize.self, forKey: .family)
+        style = try c.decode(WidgetStyle.self, forKey: .style)
+        state = try c.decode([WidgetStateDecl].self, forKey: .state)
+        derived = try c.decodeIfPresent([WidgetDerivedDecl].self, forKey: .derived)
+        sources = try c.decodeIfPresent([WidgetSourceDecl].self, forKey: .sources)
+        layout = try c.decode(WidgetLayout.self, forKey: .layout)
+        accessory = try c.decodeIfPresent(WidgetAccessorySpec.self, forKey: .accessory)
+    }
+
+    public func stateDecl(for key: String) -> WidgetStateDecl? {
+        state.first(where: { $0.key == key })
+    }
+
+    public var hasLiveSources: Bool {
+        !(sources ?? []).isEmpty
+    }
+
+    public var primaryCadence: WidgetRefreshCadence {
+        let cadences = (sources ?? []).compactMap(\.refresh)
+        if cadences.contains(.fifteenMin) { return .fifteenMin }
+        if cadences.contains(.thirtyMin) { return .thirtyMin }
+        if cadences.contains(.hourly) { return .hourly }
+        if cadences.contains(.daily) { return .daily }
+        return hasLiveSources ? .hourly : .manual
+    }
+
+    public var stateTypesMap: [String: String] {
+        Dictionary(uniqueKeysWithValues: state.map { ($0.key, $0.stateType.rawValue) })
+    }
 }
 
+// MARK: - Platform-Neutral Capabilities
+
+public struct SourceManifestField: Codable, Equatable, Sendable {
+    public var name: String
+    public var type: WidgetStateType
+
+    public init(name: String, type: WidgetStateType) {
+        self.name = name
+        self.type = type
+    }
+}
+
+public struct CustomSourceCapability: Codable, Equatable, Sendable {
+    public var id: String
+    public var kind: String // rest | rss | mcp | shortcut
+    public var name: String
+    public var fields: [SourceManifestField]
+
+    public init(id: String, kind: String, name: String, fields: [SourceManifestField]) {
+        self.id = id
+        self.kind = kind
+        self.name = name
+        self.fields = fields
+    }
+}
+
+public struct WidgetCapabilities: Codable, Equatable, Sendable {
+    public var platform: String
+    public var sources: [String: String]
+    public var custom: [CustomSourceCapability]
+
+    public init(platform: String = "ios", sources: [String: String] = [:], custom: [CustomSourceCapability] = []) {
+        self.platform = platform
+        self.sources = sources
+        self.custom = custom
+    }
+}
+
+// MARK: - Legacy Format-1 Detection (no migrator on client)
+
+public struct LegacyV1WidgetPayload: Codable, Equatable, Sendable {
+    public var id: String
+    public var title: String
+    public var rawSpecJSON: Data
+    public var rawSnapshotJSON: Data?
+
+    public init(id: String, title: String, rawSpecJSON: Data, rawSnapshotJSON: Data? = nil) {
+        self.id = id
+        self.title = title
+        self.rawSpecJSON = rawSpecJSON
+        self.rawSnapshotJSON = rawSnapshotJSON
+    }
+
+    public static func detect(
+        idFallback: String,
+        titleFallback: String,
+        specData: Data,
+        snapshotData: Data? = nil
+    ) -> LegacyV1WidgetPayload? {
+        guard let obj = try? JSONSerialization.jsonObject(with: specData) as? [String: Any] else {
+            return nil
+        }
+        if let fmt = obj["format"] as? Int, fmt == 2 {
+            return nil
+        }
+        let id = (obj["id"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? idFallback
+        let title = (obj["title"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? titleFallback
+        return LegacyV1WidgetPayload(id: id, title: title, rawSpecJSON: specData, rawSnapshotJSON: snapshotData)
+    }
+}

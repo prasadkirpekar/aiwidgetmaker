@@ -1,6 +1,6 @@
 import Foundation
 
-// LLD §1 — Open-Meteo: free, no key, rounded ~1km lat/lon, hourly cadence.
+// Open-Meteo: free, no key, rounded ~1km lat/lon, hourly cadence.
 public struct OpenMeteoClient: Sendable {
     public var session: URLSession
     public init(session: URLSession = .shared) { self.session = session }
@@ -39,37 +39,42 @@ public struct OpenMeteoClient: Sendable {
             return parts.isEmpty ? "Open-Meteo" : parts.joined(separator: " · ")
         }
 
-        public func apply(to snapshot: inout WidgetSnapshot) {
+        public func asFields() -> [String: StateValue] {
+            var out: [String: StateValue] = [
+                "condition": .text(conditionLabel),
+                "summaryLine": .text(summaryLine),
+                "kicker": .text(summaryLine),
+                "headline": .text(bestHourLabel ?? conditionLabel),
+            ]
             if let tempF = temperatureF {
-                snapshot.numbers["tempF"] = tempF.rounded()
-                snapshot.strings["tempLabel"] = "\(Int(tempF.rounded()))°F"
+                out["tempF"] = .number(tempF.rounded())
+                out["tempLabel"] = .text("\(Int(tempF.rounded()))°F")
             }
             if let tempC = temperatureC {
-                snapshot.numbers["tempC"] = tempC.rounded()
-                snapshot.strings["tempCLabel"] = "\(Int(tempC.rounded()))°C"
+                out["tempC"] = .number(tempC.rounded())
+                out["tempCLabel"] = .text("\(Int(tempC.rounded()))°C")
             }
             if let windMph {
-                snapshot.numbers["windMph"] = windMph.rounded()
-                snapshot.strings["windLabel"] = "\(Int(windMph.rounded())) mph"
+                out["windMph"] = .number(windMph.rounded())
+                out["windLabel"] = .text("\(Int(windMph.rounded())) mph")
             }
             if let precipProb {
-                snapshot.numbers["precipProb"] = precipProb.rounded()
-                snapshot.strings["precipLabel"] = "\(Int(precipProb.rounded()))% rain"
+                out["precipProb"] = .number(precipProb.rounded())
+                out["precipLabel"] = .text("\(Int(precipProb.rounded()))% rain")
             }
             if let uvIndex {
-                snapshot.numbers["uvIndex"] = (uvIndex * 10).rounded() / 10
+                out["uvIndex"] = .number((uvIndex * 10).rounded() / 10)
             }
-            snapshot.strings["condition"] = conditionLabel
-            snapshot.strings["summaryLine"] = summaryLine
-            snapshot.strings["kicker"] = summaryLine
             if let bestHourLabel {
-                snapshot.strings["bestHourLabel"] = bestHourLabel
-                snapshot.strings["headline"] = bestHourLabel
-            } else if snapshot.strings["headline"] == nil {
-                snapshot.strings["headline"] = conditionLabel
+                out["bestHourLabel"] = .text(bestHourLabel)
             }
-            if !hourlyTempsF.isEmpty { snapshot.numberArrays["hourlyTemps"] = hourlyTempsF }
-            if !hourlyLabels.isEmpty { snapshot.stringArrays["hourlyLabels"] = hourlyLabels }
+            if !hourlyTempsF.isEmpty {
+                out["hourlyTemps"] = .series(hourlyTempsF)
+            }
+            if !hourlyLabels.isEmpty {
+                out["hourlyLabels"] = .list(hourlyLabels)
+            }
+            return out
         }
     }
 
@@ -149,7 +154,6 @@ public struct OpenMeteoClient: Sendable {
     }
 }
 
-// LLD §6.5 REST PAT / RSS fetcher — generic read-only HTTPS GET with optional Keychain token.
 public struct RESTTokenClient: Sendable {
     public var session: URLSession
     public init(session: URLSession = .shared) { self.session = session }

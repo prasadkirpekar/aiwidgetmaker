@@ -16,9 +16,7 @@ public struct ToggleFlagIntent: AppIntent {
     }
 
     public func perform() async throws -> some IntentResult {
-        _ = AppGroupStore.shared.mutateSnapshot(widgetId: widgetId) { snap in
-            SnapshotMutator.toggleFlag(&snap, flagKey: flagKey)
-        }
+        _ = AppGroupStore.shared.applyWidgetAction(widgetId: widgetId, action: .toggleFlag(key: flagKey))
         WidgetCenter.shared.reloadAllTimelines()
         return .result()
     }
@@ -26,23 +24,19 @@ public struct ToggleFlagIntent: AppIntent {
 
 public struct CycleStateIntent: AppIntent {
     public static var title: LocalizedStringResource = "Cycle State"
-    public static var description = IntentDescription("Cycle a widget state between options.")
+    public static var description = IntentDescription("Cycle a widget choice state between options.")
 
     @Parameter(title: "Widget ID") public var widgetId: String
     @Parameter(title: "State Key") public var stateKey: String
-    @Parameter(title: "Options") public var options: [String]
 
-    public init() { widgetId = ""; stateKey = "state"; options = [] }
-    public init(widgetId: String, stateKey: String, options: [String]) {
+    public init() { widgetId = ""; stateKey = "state" }
+    public init(widgetId: String, stateKey: String) {
         self.widgetId = widgetId
         self.stateKey = stateKey
-        self.options = options
     }
 
     public func perform() async throws -> some IntentResult {
-        _ = AppGroupStore.shared.mutateSnapshot(widgetId: widgetId) { snap in
-            SnapshotMutator.cycleState(&snap, stateKey: stateKey, options: options)
-        }
+        _ = AppGroupStore.shared.applyWidgetAction(widgetId: widgetId, action: .cycle(key: stateKey))
         WidgetCenter.shared.reloadAllTimelines()
         return .result()
     }
@@ -50,7 +44,7 @@ public struct CycleStateIntent: AppIntent {
 
 public struct SetStateIntent: AppIntent {
     public static var title: LocalizedStringResource = "Select Option"
-    public static var description = IntentDescription("Set a widget state option directly from the Home Screen.")
+    public static var description = IntentDescription("Set a widget choice option directly from the Home Screen.")
 
     @Parameter(title: "Widget ID") public var widgetId: String
     @Parameter(title: "State Key") public var stateKey: String
@@ -64,9 +58,7 @@ public struct SetStateIntent: AppIntent {
     }
 
     public func perform() async throws -> some IntentResult {
-        _ = AppGroupStore.shared.mutateSnapshot(widgetId: widgetId) { snap in
-            SnapshotMutator.setState(&snap, stateKey: stateKey, value: value)
-        }
+        _ = AppGroupStore.shared.applyWidgetAction(widgetId: widgetId, action: .set(key: stateKey, value: value))
         WidgetCenter.shared.reloadAllTimelines()
         return .result()
     }
@@ -83,10 +75,10 @@ public struct RefreshWidgetDataIntent: AppIntent {
 
     public func perform() async throws -> some IntentResult {
         if let spec = AppGroupStore.shared.loadSpec(widgetId: widgetId) {
-            let current = AppGroupStore.shared.loadSnapshot(widgetId: widgetId) ?? WidgetSnapshot(widgetId: spec.id)
-            let refreshed = await WidgetDataRefresher().refresh(spec: spec, snapshot: current, isWidgetExtension: true)
-            if refreshed.snapshot != current {
-                AppGroupStore.shared.saveSnapshot(refreshed.snapshot)
+            let current = AppGroupStore.shared.loadState(widgetId: widgetId) ?? WidgetRuntime.initialState(for: spec, widgetId: spec.id)
+            let refreshed = await WidgetDataRefresher().refresh(spec: spec, state: current, isWidgetExtension: true)
+            if refreshed.state != current {
+                AppGroupStore.shared.saveState(refreshed.state)
             }
         }
         WidgetCenter.shared.reloadAllTimelines()

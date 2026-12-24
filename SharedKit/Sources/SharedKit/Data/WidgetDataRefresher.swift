@@ -1,157 +1,171 @@
 import Foundation
 
-/// Unified deterministic data-source refresher shared by the main app (on Studio
-/// create/edit, foreground sync, Ask refresh) and the WidgetKit extension (<8s per call,
-/// reading App Group `sources-index.json` and shared Keychain tokens).
+/// Manifest-driven data-source refresher for Widget Engine v2.
+/// Populates `state.values[decl.key]` for every `stateDecl` with `from: { source, field }`.
 public struct WidgetDataRefresher: Sendable {
     public var session: URLSession
     public init(session: URLSession = .shared) { self.session = session }
 
     public func refresh(
         spec: WidgetSpec,
-        snapshot: WidgetSnapshot,
+        state: WidgetState,
         isWidgetExtension: Bool,
         sources: [SharedDataSourceConfig]? = nil
-    ) async -> (snapshot: WidgetSnapshot, healthLocked: Bool) {
-        var snap = snapshot
-        snap.widgetId = spec.id
+    ) async -> (state: WidgetState, healthLocked: Bool) {
+        var next = state.reconciled(with: spec)
+        next.widgetId = spec.id
         var healthLocked = false
         var anyUpdated = false
 
         let catalog = sources ?? AppGroupStore.shared.loadSources()
+        let declaredSources = spec.sources ?? []
+        var fetchedBySourceId: [String: [String: StateValue]] = [:]
+        var rawDataBySourceId: [String: (kind: RemoteSourceKind, data: Data)] = [:]
 
-        for binding in spec.dataSourceBindings {
-            switch binding.sourceType {
-            case .local:
-                break
-
-            case .eventKit:
-                let ok = await EventKitSnapshotReader().refresh(into: &snap, requestIfNeeded: false)
-                if ok { anyUpdated = true }
-
-            case .healthKit:
+        for src in declaredSources {
+            switch src.kind {
+            case "calendar":
+                if let fields = await EventKitSnapshotReader().readCalendarFields(requestIfNeeded: false) {
+                    fetchedBySourceId[src.id] = fields
+                }
+            case "reminders":
+                if let fields = await EventKitSnapshotReader().readReminderFields(requestIfNeeded: false) {
+                    fetchedBySourceId[src.id] = fields
+                }
+            case "health":
                 do {
-                    let ok = try await HealthKitSnapshotReader().refresh(into: &snap, requestIfNeeded: false)
-                    if ok { anyUpdated = true }
+                    let goal: Int = {
+                        if case .number(let n) = next.values["stepGoal"] { return Int(n) }
+                        if case .number(let n) = next.values["goal"] { return Int(n) }
+                        return 10_000
+                    }()
+                    let fields = try await HealthKitSnapshotReader().readFields(requestIfNeeded: false, stepGoal: goal)
+                    fetchedBySourceId[src.id] = fields
                 } catch HealthKitSnapshotReader.HealthError.databaseInaccessible {
                     healthLocked = true
                 } catch {
-                    // Not authorized or unavailable — keep cached snapshot silently.
+                    // Keep cached state silently
                 }
-
-            case .openMeteo:
+            case "weather":
                 let d = AppGroupStore.defaults
                 if d.object(forKey: "weatherLat") != nil && d.object(forKey: "weatherLon") != nil {
                     let lat = d.double(forKey: "weatherLat")
                     let lon = d.double(forKey: "weatherLon")
                     if let forecast = try? await OpenMeteoClient(session: session).fetch(latitude: lat, longitude: lon) {
-                        forecast.apply(to: &snap)
-                        anyUpdated = true
+                        fetchedBySourceId[src.id] = forecast.asFields()
                     }
                 }
-
-            case .restToken:
-                if let source = resolveSource(for: binding, preferredKinds: [.restAPI, .rss], in: catalog), source.enabled {
-                    let token = KeychainStore.read(key: "source.secret.\(source.id)")
-                    if let (status, data) = try? await RESTTokenClient(session: session).fetchData(urlString: source.url, authHeader: source.authHeader, token: token),
+            default:
+                // Custom REST / RSS / MCP source matching src.kind (normalized ID or exact ID)
+                guard let custom = resolveCustomSource(kindOrId: src.kind, in: catalog), custom.enabled else {
+                    continue
+                }
+                let token = KeychainStore.read(key: "source.secret.\(custom.id)")
+                switch custom.kind {
+                case .restAPI:
+                    if let (status, data) = try? await RESTTokenClient(session: session).fetchData(urlString: custom.url, authHeader: custom.authHeader, token: token),
                        (200..<300).contains(status) {
-                        if source.kind == .rss, let feed = RSSFeedParser.parse(data: data) {
-                            RSSFeedParser.apply(feed, fieldMap: binding.fieldMap, to: &snap)
-                            snap.lastError = nil
-                            anyUpdated = true
-                        } else if let fieldMap = binding.fieldMap, JSONPathExtractor.apply(fieldMap: fieldMap, jsonData: data, to: &snap) {
-                            snap.lastError = nil
-                            anyUpdated = true
-                        } else if let compacted = JSONSampleCompactor.compactAndDescribe(data: data) {
-                            // Best-effort headline fallback if no fieldMap was provided.
-                            if snap.strings["headline"] == nil {
-                                snap.strings["headline"] = String(compacted.sample.prefix(64))
-                            }
-                            anyUpdated = true
-                        }
+                        rawDataBySourceId[src.id] = (.restAPI, data)
+                        fetchedBySourceId[src.id] = JSONPathExtractor.extractAllFields(jsonData: data)
+                    }
+                case .rss:
+                    if let (status, data) = try? await RESTTokenClient(session: session).fetchData(urlString: custom.url, authHeader: custom.authHeader, token: token),
+                       (200..<300).contains(status),
+                       let feed = RSSFeedParser.parse(data: data) {
+                        rawDataBySourceId[src.id] = (.rss, data)
+                        fetchedBySourceId[src.id] = RSSFeedParser.asFields(feed)
+                    }
+                case .remoteMCP:
+                    let client = StreamableMCPClient(session: session, timeout: isWidgetExtension ? 8 : 12)
+                    let tools = custom.tools.isEmpty ? ((try? await client.listTools(serverURL: custom.url, token: token)) ?? []) : custom.tools
+                    let explicitTool = src.params?.first(where: { $0.name == "tool" }).flatMap { param -> String? in
+                        if case .string(let s) = param.value { return s }
+                        return nil
+                    }
+                    let toolName = explicitTool ?? (tools.first(where: { !$0.isWrite }) ?? tools.first)?.name
+                    if let toolName,
+                       let text = try? await client.callTool(serverURL: custom.url, token: token, toolName: toolName, readOnly: custom.readOnly),
+                       let data = text.data(using: .utf8) {
+                        rawDataBySourceId[src.id] = (.remoteMCP, data)
+                        fetchedBySourceId[src.id] = JSONPathExtractor.extractAllFields(jsonData: data)
                     }
                 }
+            }
+        }
 
-            case .remoteMCP:
-                if let source = resolveSource(for: binding, preferredKinds: [.remoteMCP], in: catalog), source.enabled {
-                    let token = KeychainStore.read(key: "source.secret.\(source.id)")
-                    let client = StreamableMCPClient(session: session, timeout: isWidgetExtension ? 8 : 12)
-                    let readOnly = binding.readOnly || source.readOnly
-                    let toolName: String?
-                    if let explicit = binding.mcpToolName, !explicit.isEmpty {
-                        toolName = explicit
-                    } else {
-                        let tools = source.tools.isEmpty ? ((try? await client.listTools(serverURL: source.url, token: token)) ?? []) : source.tools
-                        toolName = (tools.first(where: { !$0.isWrite }) ?? tools.first)?.name
-                    }
-                    if let toolName,
-                       let text = try? await client.callTool(
-                           serverURL: source.url,
-                           token: token,
-                           toolName: toolName,
-                           argumentsJSON: binding.mcpArgumentsJSON ?? "{}",
-                           readOnly: readOnly
-                       ),
-                       let data = text.data(using: .utf8) {
-                        if let fieldMap = binding.fieldMap, JSONPathExtractor.apply(fieldMap: fieldMap, jsonData: data, to: &snap) {
-                            snap.lastError = nil
-                            anyUpdated = true
-                        } else {
-                            snap.strings["footerMeta"] = "\(source.name) · updated"
-                            snap.stringArrays["bullets"] = Array((snap.stringArrays["bullets"] ?? []).prefix(2)) + [String(text.prefix(120))]
-                            anyUpdated = true
-                        }
-                    }
+        for decl in spec.state {
+            guard let from = decl.from else { continue }
+            var candidate = fetchedBySourceId[from.source]?[from.field]
+            if candidate == nil, let raw = rawDataBySourceId[from.source], raw.kind != .rss {
+                candidate = JSONPathExtractor.extractField(from.field, jsonData: raw.data)
+            }
+            if let value = candidate, let coerced = coerce(value, to: decl.stateType) {
+                if next.values[decl.key] != coerced {
+                    next.values[decl.key] = coerced
+                    anyUpdated = true
                 }
             }
         }
 
         let mediaUpdated = await WidgetMediaCache.prefetchMedia(
             for: spec,
-            snapshot: snap,
+            state: next,
             session: session,
             isWidgetExtension: isWidgetExtension
         )
 
         if anyUpdated || mediaUpdated {
-            SnapshotMutator.refreshDerivedLabels(&snap)
-            snap.updatedAt = Date()
+            next.lastError = nil
+            next.updatedAt = Date()
         }
-        return (snap, healthLocked)
+        return (next, healthLocked)
     }
 
     public static func hasMediaNodes(in spec: WidgetSpec) -> Bool {
-        hasMediaNodes(spec.rootNode, components: spec.components, visited: [])
+        spec.layout.slots.allNodes.contains { hasMediaNodes($0.node) }
     }
 
     public static func hasMediaNodes(_ node: WidgetNode) -> Bool {
-        hasMediaNodes(node, components: [:], visited: [])
+        switch node.kind {
+        case .image, .mapSnapshot: return true
+        default: return node.children.contains(where: hasMediaNodes)
+        }
     }
 
-    private static func hasMediaNodes(
-        _ node: WidgetNode,
-        components: [String: WidgetNode],
-        visited: Set<String>
-    ) -> Bool {
-        switch node {
-        case .image, .mapSnapshot:
-            return true
-        case .component(let name):
-            guard !visited.contains(name), let component = components[name] else { return false }
-            return hasMediaNodes(component, components: components, visited: visited.union([name]))
+    private func coerce(_ value: StateValue, to target: WidgetStateType) -> StateValue? {
+        switch (target, value) {
+        case (.number, .number),
+             (.text, .text),
+             (.flag, .flag),
+             (.choice, .text),
+             (.date, .text),
+             (.date, .null),
+             (.list, .list),
+             (.series, .series),
+             (.checklist, .checklist):
+            return value
+        case (.text, .number(let n)):
+            return .text(WidgetRuntime.formatRuntimeNumber(n))
+        case (.number, .text(let s)):
+            if let d = Double(s.trimmingCharacters(in: .whitespaces)) { return .number(d) }
+            return nil
+        case (.checklist, .list(let items)):
+            return .checklist(items.prefix(12).map { ChecklistEntry(label: String($0.prefix(40)), done: false) })
         default:
-            return node.children.contains { hasMediaNodes($0, components: components, visited: visited) }
+            return nil
         }
     }
 
-    private func resolveSource(
-        for binding: WidgetDataBinding,
-        preferredKinds: [RemoteSourceKind],
-        in catalog: [SharedDataSourceConfig]
-    ) -> SharedDataSourceConfig? {
-        if let sourceId = binding.sourceId, let exact = catalog.first(where: { $0.id == sourceId }) {
-            return exact
+    public static func capabilityId(for sourceId: String) -> String {
+        let cleaned = sourceId.map { ($0.isLetter || $0.isNumber || $0 == "_") ? $0 : "_" }
+        var str = String(cleaned)
+        if str.isEmpty || !(str.first?.isLetter == true) {
+            str = "src_" + str
         }
-        return catalog.first(where: { $0.enabled && preferredKinds.contains($0.kind) })
+        return String(str.prefix(32))
+    }
+
+    private func resolveCustomSource(kindOrId: String, in catalog: [SharedDataSourceConfig]) -> SharedDataSourceConfig? {
+        catalog.first { $0.id == kindOrId || Self.capabilityId(for: $0.id) == kindOrId }
     }
 }

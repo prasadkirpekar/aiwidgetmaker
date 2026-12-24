@@ -18,11 +18,7 @@ extension DeclarativeWidgetView {
                 let p0 = points[i]
                 let p1 = points[i + 1]
                 let midX = (p0.x + p1.x) * 0.5
-                path.addCurve(
-                    to: p1,
-                    control1: CGPoint(x: midX, y: p0.y),
-                    control2: CGPoint(x: midX, y: p1.y)
-                )
+                path.addCurve(to: p1, control1: CGPoint(x: midX, y: p0.y), control2: CGPoint(x: midX, y: p1.y))
             }
         }
         if let bottomY, let last = points.last {
@@ -34,12 +30,12 @@ extension DeclarativeWidgetView {
 
     @ViewBuilder
     func progressRingNodeView(valueKey: String, goalKey: String, unit: String, color: ColorToken?, explicitSize: CGFloat? = nil) -> some View {
-        let value = snapshot.numbers[valueKey] ?? 0
-        let goal = max(0.0001, snapshot.numbers[goalKey] ?? 1)
+        let value = numberValue(valueKey) ?? 0
+        let goal = max(0.0001, numberValue(goalKey) ?? 1)
         let ratio = min(1, max(0, value / goal))
-        let valLabel = snapshot.formattedNumber(for: valueKey) ?? "0"
-        let goalLabel = snapshot.formattedNumber(for: goalKey) ?? "1"
-        let strokeColor = resolveColor(color ?? spec.accentColor, fallback: spec.surfaceTheme == .adaptive ? Color(hex: 0x2563EB) : colors.ink)
+        let valLabel = WidgetRuntime.formatRuntimeNumber(value)
+        let goalLabel = WidgetRuntime.formatRuntimeNumber(goal)
+        let strokeColor = resolveColor(color ?? style.accent, fallback: style.theme == .adaptive ? Color(hex: 0x2563EB) : colors.ink)
         let ringSide: CGFloat = explicitSize ?? (family == .small ? 50 : (family == .medium ? 60 : 72))
         let lineW: CGFloat = ringSide >= 80 ? 8.0 : 6.5
         ZStack {
@@ -70,8 +66,8 @@ extension DeclarativeWidgetView {
 
     @ViewBuilder
     func sparklineView(valuesKey: String, color: ColorToken?, filled: Bool, height: Double?) -> some View {
-        let values = Array((snapshot.numberArrays[valuesKey] ?? []).suffix(32))
-        let strokeColor = resolveColor(color ?? spec.accentColor, fallback: spec.surfaceTheme == .adaptive ? Color(hex: 0x2563EB) : colors.ink)
+        let values = Array((seriesValue(valuesKey) ?? []).suffix(32))
+        let strokeColor = resolveColor(color ?? style.accent, fallback: style.theme == .adaptive ? Color(hex: 0x2563EB) : colors.ink)
         let h = CGFloat(height ?? (family == .large ? 56 : 38))
         if values.count < 2 {
             EmptyView()
@@ -100,17 +96,9 @@ extension DeclarativeWidgetView {
                     smoothSparklinePath(points: pts)
                         .stroke(strokeColor, style: StrokeStyle(lineWidth: 2.4, lineCap: .round, lineJoin: .round))
                         .widgetAccentable(isTinted)
-
                     if let last = pts.last {
-                        Circle()
-                            .fill(strokeColor.opacity(0.28))
-                            .frame(width: 12, height: 12)
-                            .position(last)
-                        Circle()
-                            .fill(strokeColor)
-                            .frame(width: 5.5, height: 5.5)
-                            .position(last)
-                            .widgetAccentable(isTinted)
+                        Circle().fill(strokeColor.opacity(0.28)).frame(width: 12, height: 12).position(last)
+                        Circle().fill(strokeColor).frame(width: 5.5, height: 5.5).position(last).widgetAccentable(isTinted)
                     }
                 }
             }
@@ -125,20 +113,21 @@ extension DeclarativeWidgetView {
         maxValue: Double,
         label: String?,
         unitLabel: String?,
-        style: GaugeDisplayStyle,
+        style gaugeStyle: GaugeDisplayStyle,
         color: ColorToken?
     ) -> some View {
-        let raw = snapshot.numbers[valueKey] ?? minValue
-        let clamped = min(maxValue, max(minValue, raw))
-        let valText = WidgetSnapshot.formatNumber(raw) + (unitLabel.map { " \($0)" } ?? "")
-        let tint = resolveColor(color ?? spec.accentColor, fallback: spec.surfaceTheme == .adaptive ? Color(hex: 0x2563EB) : colors.ink)
+        let raw = numberValue(valueKey) ?? minValue
+        let safeMax = max(minValue + 0.0001, maxValue)
+        let clamped = min(safeMax, max(minValue, raw))
+        let valText = WidgetRuntime.formatRuntimeNumber(raw) + (unitLabel.map { " \($0)" } ?? "")
+        let tint = resolveColor(color ?? self.style.accent, fallback: self.style.theme == .adaptive ? Color(hex: 0x2563EB) : colors.ink)
 
-        if style == .arc {
-            Gauge(value: clamped, in: minValue...maxValue) {
-                Text(label ?? "")
+        if gaugeStyle == .arc {
+            Gauge(value: clamped, in: minValue...safeMax) {
+                Text(label.map(resolveText) ?? "")
                     .font(widgetFont(size: 11 * fontScale, weight: .medium))
             } currentValueLabel: {
-                Text(WidgetSnapshot.formatNumber(raw))
+                Text(WidgetRuntime.formatRuntimeNumber(raw))
                     .font(widgetFont(size: 14 * fontScale, weight: .bold))
                     .monospacedDigit()
             }
@@ -149,7 +138,7 @@ extension DeclarativeWidgetView {
             VStack(alignment: .leading, spacing: 4) {
                 if let label, !label.isEmpty {
                     HStack {
-                        Text(SnapshotInterpolator.resolve(label, snapshot: snapshot))
+                        Text(resolveText(label))
                             .font(widgetFont(size: 11 * fontScale, weight: .semibold))
                             .opacity(0.85)
                         Spacer(minLength: 4)
@@ -159,7 +148,7 @@ extension DeclarativeWidgetView {
                             .opacity(0.85)
                     }
                 }
-                Gauge(value: clamped, in: minValue...maxValue) {
+                Gauge(value: clamped, in: minValue...safeMax) {
                     EmptyView()
                 }
                 .gaugeStyle(.accessoryLinearCapacity)
@@ -170,24 +159,22 @@ extension DeclarativeWidgetView {
     }
 
     @ViewBuilder
-    func activityRingsView(rings: [ActivityRingSpec], size: Double?) -> some View {
+    func activityRingsView(rings: [ActivityRingItem], size: Double?) -> some View {
         let rawSize = CGFloat(size ?? (family == .small ? 54 : 74))
         let outer: CGFloat = family == .small ? min(rawSize, 62) : (family == .medium ? min(rawSize, 84) : rawSize)
         let lineWidth: CGFloat = family == .small ? 5.5 : 7
         let gap: CGFloat = 2.5
         ZStack {
             ForEach(Array(rings.prefix(3).enumerated()), id: \.offset) { idx, ring in
-                let val = snapshot.numbers[ring.valueBindKey] ?? 0
-                let goal = max(0.0001, snapshot.numbers[ring.goalBindKey] ?? 1)
+                let val = numberValue(ring.value) ?? 0
+                let goal = max(0.0001, numberValue(ring.goal) ?? 1)
                 let ratio = min(1, max(0, val / goal))
                 let ringColor = resolveColor(ring.color)
                 let inset = CGFloat(idx) * (lineWidth + gap)
                 let diameter = max(12, outer - inset * 2)
                 ZStack {
-                    Circle()
-                        .stroke(ringColor.opacity(0.20), lineWidth: lineWidth)
-                    Circle()
-                        .trim(from: 0, to: ratio)
+                    Circle().stroke(ringColor.opacity(0.20), lineWidth: lineWidth)
+                    Circle().trim(from: 0, to: ratio)
                         .stroke(ringColor, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
                         .rotationEffect(.degrees(-90))
                         .widgetAccentable(isTinted)
@@ -201,16 +188,14 @@ extension DeclarativeWidgetView {
     @ViewBuilder
     func heatmapView(valuesKey: String, columns: Int, color: ColorToken?, maxIntensity: Double?) -> some View {
         let requestedCols = max(3, min(14, columns))
-        let rawValues = snapshot.numberArrays[valuesKey] ?? snapshot.checklists[valuesKey]?.map { $0.done ? 1.0 : 0.0 } ?? []
+        let rawValues = seriesValue(valuesKey) ?? []
         let values = Array(rawValues.suffix(requestedCols * 6))
-        // On short (Medium/Small) cards, reflow 21..42-day grids (e.g. 28-day 7x4) into 14x2 or 14x3
-        // so cells render as crisp GitHub-style squares instead of 7 skinny columns separated by 29pt gaps!
         let colCount = (isShortHeight && values.count >= 20 && requestedCols <= 7) ? 14 : requestedCols
         let rowCount = max(1, Int(ceil(Double(values.count) / Double(colCount))))
         let gap: CGFloat = isShortHeight ? 4 : 5
         let cellH: CGFloat = isShortHeight ? (rowCount <= 2 ? 18 : 13) : 16
         let totalH: CGFloat = CGFloat(rowCount) * cellH + CGFloat(max(0, rowCount - 1)) * gap
-        let baseColor = resolveColor(color ?? spec.accentColor, fallback: spec.surfaceTheme == .adaptive ? Color(hex: 0x16A34A) : colors.ink)
+        let baseColor = resolveColor(color ?? style.accent, fallback: style.theme == .adaptive ? Color(hex: 0x16A34A) : colors.ink)
         let peak = max(1e-6, maxIntensity ?? values.max() ?? 1)
         if values.isEmpty {
             EmptyView()
@@ -229,9 +214,7 @@ extension DeclarativeWidgetView {
                                     .frame(height: cellH)
                                     .widgetAccentable(isTinted)
                             } else {
-                                Color.clear
-                                    .frame(maxWidth: .infinity)
-                                    .frame(height: cellH)
+                                Color.clear.frame(maxWidth: .infinity).frame(height: cellH)
                             }
                         }
                     }
@@ -242,8 +225,8 @@ extension DeclarativeWidgetView {
     }
 
     @ViewBuilder
-    func stackedBarView(segments: [StackedBarSegmentSpec], height: Double?, showLegend: Bool) -> some View {
-        let vals = segments.map { max(0, snapshot.numbers[$0.valueBindKey] ?? 0) }
+    func stackedBarView(segments: [StackedBarSegment], height: Double?, showLegend: Bool) -> some View {
+        let vals = segments.map { max(0, numberValue($0.value) ?? 0) }
         let total = vals.reduce(0, +)
         let barHeight = CGFloat(height ?? 10)
         VStack(alignment: .leading, spacing: isShortHeight ? 4 : 6) {
@@ -267,7 +250,7 @@ extension DeclarativeWidgetView {
                     ForEach(Array(segments.prefix(4).enumerated()), id: \.offset) { idx, seg in
                         HStack(spacing: 4) {
                             Circle().fill(resolveColor(seg.color)).frame(width: 6, height: 6)
-                            Text("\(seg.label) \(WidgetSnapshot.formatNumber(vals[idx]))")
+                            Text("\(seg.label) \(WidgetRuntime.formatRuntimeNumber(vals[idx]))")
                                 .font(widgetFont(size: 11 * fontScale, weight: .medium))
                                 .lineLimit(1)
                                 .opacity(0.85)
@@ -280,11 +263,11 @@ extension DeclarativeWidgetView {
 
     @ViewBuilder
     func deltaBadgeView(valueKey: String, suffix: String?, posColor: ColorToken?, negColor: ColorToken?) -> some View {
-        let num = snapshot.numbers[valueKey] ?? snapshot.strings[valueKey].flatMap(Double.init) ?? 0
+        let num = numberValue(valueKey) ?? 0
         let arrow = num > 0 ? "↑" : (num < 0 ? "↓" : "→")
         let sign = num > 0 ? "+" : ""
-        let text = "\(arrow) \(sign)\(WidgetSnapshot.formatNumber(num))\(suffix ?? "")"
-        let token: ColorToken = num > 0 ? (posColor ?? .green) : (num < 0 ? (negColor ?? .red) : .muted)
-        badgeView(text, color: token)
+        let text = "\(arrow) \(sign)\(WidgetRuntime.formatRuntimeNumber(num))\(suffix ?? "")"
+        let token: ColorToken = num > 0 ? (posColor ?? .green) : (negColor ?? .red)
+        badgeView(text, color: num == 0 ? .muted : token)
     }
 }

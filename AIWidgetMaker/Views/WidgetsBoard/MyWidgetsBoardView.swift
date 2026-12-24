@@ -26,14 +26,14 @@ struct MyWidgetsBoardView: View {
 
     /// Alternating iOS Home Screen rhythm: 1 full-width (M/L) -> 1 small pair (S+S) -> repeat.
     private func bentoRows(from items: [StudioWidget]) -> [BentoRow] {
-        var smalls = items.filter { ($0.spec.preferredFamily ?? .medium) == .small }
-        var wides = items.filter { ($0.spec.preferredFamily ?? .medium) != .small }
+        var smalls = items.filter { $0.spec.family == .small && !$0.isLegacyFormat1 }
+        var wides = items.filter { $0.spec.family != .small || $0.isLegacyFormat1 }
         var rows: [BentoRow] = []
 
         while !wides.isEmpty || !smalls.isEmpty {
             if !wides.isEmpty {
                 let wide = wides.removeFirst()
-                let fam: WidgetFamilySize = (wide.spec.preferredFamily ?? .medium) == .large ? .large : .medium
+                let fam: WidgetFamilySize = (wide.spec.family == .large && !wide.isLegacyFormat1) ? .large : .medium
                 rows.append(.full(wide, fam))
             }
             if smalls.count >= 2 {
@@ -191,12 +191,15 @@ struct MyWidgetsBoardView: View {
                             importError = nil
                         }.secondaryButtonStyle()
                         Button("Import Widget") {
-                            do {
-                                let imported = try coordinator.importWidgetJSON(importText)
-                                showImportSheet = false
-                                coordinator.openWidgetInStudio(imported.id)
-                            } catch {
-                                importError = FriendlyError.message(for: error)
+                            let raw = importText
+                            Task { @MainActor in
+                                do {
+                                    let imported = try await coordinator.importWidgetJSON(raw)
+                                    showImportSheet = false
+                                    coordinator.openWidgetInStudio(imported.id)
+                                } catch {
+                                    importError = FriendlyError.message(for: error)
+                                }
                             }
                         }.primaryButtonStyle()
                         .disabled(importText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
@@ -216,17 +219,28 @@ struct MyWidgetsBoardView: View {
     private func bentoTile(_ w: StudioWidget, family: WidgetFamilySize) -> some View {
         Button {
             UIImpactFeedbackGenerator(style: .light).impactOccurred()
-            coordinator.openWidgetInStudio(w.id)
+            if w.isLegacyFormat1 {
+                Task { await coordinator.rebuildLegacyWidget(w.id) }
+            } else {
+                coordinator.openWidgetInStudio(w.id)
+            }
         } label: {
-            ScaledWidgetPreview(
-                spec: w.spec,
-                snapshot: w.snapshot,
-                family: family,
-                cornerRadius: 22
-            )
-            .allowsHitTesting(false)
-            .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.35 : 0.08), radius: 10, x: 0, y: 4)
-            .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+            if w.isLegacyFormat1 {
+                LegacyWidgetCardView(title: w.title, family: family)
+                    .frame(height: 158)
+                    .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.35 : 0.08), radius: 10, x: 0, y: 4)
+                    .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+            } else {
+                ScaledWidgetPreview(
+                    spec: w.spec,
+                    state: w.state,
+                    family: family,
+                    cornerRadius: 22
+                )
+                .allowsHitTesting(false)
+                .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.35 : 0.08), radius: 10, x: 0, y: 4)
+                .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+            }
         }
         .buttonStyle(MyWidgetsBentoPressStyle())
         .contextMenu {

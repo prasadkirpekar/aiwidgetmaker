@@ -2,42 +2,31 @@ import SwiftUI
 import SharedKit
 
 extension WidgetCustomizerSheet {
-    // MARK: - Tab 2: Style (Fonts 3x4 Grid, Larger Text, Pattern, Border)
-
     func styleTab(_ w: StudioWidget) -> some View {
         let cols = [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)]
 
         return VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 8) {
-                Text("Font")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(.secondary)
+                Text("Font").font(.system(size: 13, weight: .semibold)).foregroundStyle(.secondary)
                 LazyVGrid(columns: cols, spacing: 8) {
-                    ForEach(FontDesignToken.allCases, id: \.self) { tok in
-                        let selected = (w.spec.fontDesign ?? .system) == tok
+                    ForEach(FontToken.allCases, id: \.self) { tok in
+                        let selected = (w.spec.style.font ?? .system) == tok
                         Button {
                             var s = w.spec
-                            s.fontDesign = tok
+                            s.style.font = tok
                             coordinator.updateSpec(s, widgetId: w.id)
                         } label: {
                             VStack(spacing: 2) {
-                                Text("Aa")
-                                    .font(Self.chipFont(for: tok, size: 17))
-                                Text(tok.displayName)
-                                    .font(.system(size: 10, weight: .medium))
-                                    .lineLimit(1)
+                                Text("Aa").font(Self.chipFont(for: tok, size: 17))
+                                Text(tok.displayName).font(.system(size: 10, weight: .medium)).lineLimit(1)
                             }
                             .foregroundStyle(selected ? .white : .primary)
                             .frame(maxWidth: .infinity)
                             .frame(height: 50)
-                            .background(
-                                RoundedRectangle(cornerRadius: 11, style: .continuous)
-                                    .fill(selected ? Color(hex: 0x2563EB) : Color(uiColor: .secondarySystemGroupedBackground))
-                            )
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 11, style: .continuous)
-                                    .stroke(selected ? Color.clear : Color.secondary.opacity(0.18), lineWidth: 1)
-                            )
+                            .background(RoundedRectangle(cornerRadius: 11, style: .continuous)
+                                .fill(selected ? Color(hex: 0x2563EB) : Color(uiColor: .secondarySystemGroupedBackground)))
+                            .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous)
+                                .stroke(selected ? Color.clear : Color.secondary.opacity(0.18), lineWidth: 1))
                         }
                         .buttonStyle(.plain)
                     }
@@ -54,10 +43,10 @@ extension WidgetCustomizerSheet {
                     Toggle(
                         "",
                         isOn: Binding(
-                            get: { w.spec.typographyScale == .large },
+                            get: { w.spec.style.typeScale == .large },
                             set: { v in
                                 var s = w.spec
-                                s.typographyScale = v ? .large : .normal
+                                s.style.typeScale = v ? .large : .normal
                                 coordinator.updateSpec(s, widgetId: w.id)
                             }
                         )
@@ -69,16 +58,14 @@ extension WidgetCustomizerSheet {
                 Divider()
 
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("Pattern")
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(.secondary)
+                    Text("Pattern").font(.system(size: 13, weight: .medium)).foregroundStyle(.secondary)
                     SegmentedControl(
                         options: BackgroundPatternToken.allCases.map { ($0, $0.displayName) },
                         selection: Binding(
-                            get: { w.spec.backgroundPattern ?? .none },
+                            get: { w.spec.style.pattern ?? .none },
                             set: { v in
                                 var s = w.spec
-                                s.backgroundPattern = v
+                                s.style.pattern = v
                                 coordinator.updateSpec(s, widgetId: w.id)
                             }
                         )
@@ -86,16 +73,14 @@ extension WidgetCustomizerSheet {
                 }
 
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("Border")
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(.secondary)
+                    Text("Border").font(.system(size: 13, weight: .medium)).foregroundStyle(.secondary)
                     SegmentedControl(
                         options: WidgetBorderStyle.allCases.map { ($0, $0.displayName) },
                         selection: Binding(
-                            get: { w.spec.borderStyle ?? .none },
+                            get: { w.spec.style.border ?? .none },
                             set: { v in
                                 var s = w.spec
-                                s.borderStyle = v
+                                s.style.border = v
                                 coordinator.updateSpec(s, widgetId: w.id)
                             }
                         )

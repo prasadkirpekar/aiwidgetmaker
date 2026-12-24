@@ -2,7 +2,6 @@ import Foundation
 import AppIntents
 import WidgetKit
 
-// LLD §7.3.3 — Toggle a checklist pill from the Home Screen / Lock Screen.
 public struct ToggleChecklistItemIntent: AppIntent {
     public static var title: LocalizedStringResource = "Toggle Task"
     public static var description = IntentDescription("Check off a checklist task inside the widget.")
@@ -17,9 +16,10 @@ public struct ToggleChecklistItemIntent: AppIntent {
     }
 
     public func perform() async throws -> some IntentResult {
-        _ = AppGroupStore.shared.mutateSnapshot(widgetId: widgetId) { snap in
-            SnapshotMutator.toggleChecklist(&snap, itemsKey: itemsKey, index: itemIndex)
-        }
+        _ = AppGroupStore.shared.applyWidgetAction(
+            widgetId: widgetId,
+            action: .toggleItem(key: itemsKey, index: itemIndex)
+        )
         WidgetCenter.shared.reloadAllTimelines()
         return .result()
     }

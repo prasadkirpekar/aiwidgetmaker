@@ -2,7 +2,7 @@ import Foundation
 import AppIntents
 import WidgetKit
 
-// LLD §7.3.4 — 5-second Tap-Again safeguard for MCP write actions.
+// 5-second Tap-Again safeguard for write actions on live sources.
 public enum ConfirmWriteGate {
     public enum Outcome: Equatable { case awaitingSecondTap, confirmed }
 
@@ -10,10 +10,12 @@ public enum ConfirmWriteGate {
         "pendingConfirm_\(widgetId)_\(actionId)"
     }
 
-    /// First tap (or tap after >5s) arms the confirm and returns .awaitingSecondTap;
-    /// a second tap within 5.0s returns .confirmed and clears the timestamp.
-    public static func evaluate(widgetId: String, actionId: String, now: Date = Date(),
-                                defaults: UserDefaults = AppGroupStore.defaults) -> Outcome {
+    public static func evaluate(
+        widgetId: String,
+        actionId: String,
+        now: Date = Date(),
+        defaults: UserDefaults = AppGroupStore.defaults
+    ) -> Outcome {
         let key = pendingKey(widgetId: widgetId, actionId: actionId)
         let pending = defaults.double(forKey: key)
         if pending > 0, now.timeIntervalSince1970 - pending <= 5.0 {
@@ -24,40 +26,41 @@ public enum ConfirmWriteGate {
         return .awaitingSecondTap
     }
 
-    /// Executes the confirmed MCP tool if a Remote MCP source is bound to `widgetId`,
-    /// enforcing the read-only guard on mutating tool names.
     public static func executeConfirmedMCPWrite(
         widgetId: String,
-        mcpToolName: String,
+        sourceId: String,
+        writeTool: String,
+        argumentsJSON: String = "{}",
         session: URLSession = .shared,
         store: AppGroupStore = .shared
     ) async -> String {
         guard let spec = store.loadSpec(widgetId: widgetId),
-              let binding = spec.dataSourceBindings.first(where: { $0.sourceType == .remoteMCP }) else {
-            return "Confirmed · \(mcpToolName)"
+              let srcDecl = spec.sources?.first(where: { $0.id == sourceId }) else {
+            return "Confirmed · \(writeTool)"
         }
         let sources = store.loadSources()
-        let source = binding.sourceId.flatMap { sid in sources.first(where: { $0.id == sid }) }
-            ?? sources.first(where: { $0.enabled && $0.kind == .remoteMCP })
-        guard let source, source.enabled else {
-            return "Confirmed · \(mcpToolName)"
+        let custom = sources.first(where: {
+            $0.enabled && ($0.id == srcDecl.kind || WidgetDataRefresher.capabilityId(for: $0.id) == srcDecl.kind)
+        }) ?? sources.first(where: { $0.enabled && $0.kind == .remoteMCP })
+        guard let custom, custom.enabled else {
+            return "Confirmed · \(writeTool)"
         }
-        if (binding.readOnly || source.readOnly), WidgetSpecValidator.isMutatingToolName(mcpToolName) {
+        if custom.readOnly && MCPToolDescriptor.isMutatingToolName(writeTool) {
             return "Blocked · Read-only MCP"
         }
-        let token = KeychainStore.read(key: "source.secret.\(source.id)")
+        let token = KeychainStore.read(key: "source.secret.\(custom.id)")
         let client = StreamableMCPClient(session: session, timeout: 8)
         do {
             _ = try await client.callTool(
-                serverURL: source.url,
+                serverURL: custom.url,
                 token: token,
-                toolName: mcpToolName,
-                argumentsJSON: binding.mcpArgumentsJSON ?? "{}",
+                toolName: writeTool,
+                argumentsJSON: argumentsJSON,
                 readOnly: false
             )
-            return "Done · \(mcpToolName)"
+            return "Done · \(writeTool)"
         } catch {
-            return "Failed · \(mcpToolName)"
+            return "Failed · \(writeTool)"
         }
     }
 }
@@ -67,26 +70,35 @@ public struct ConfirmWriteActionIntent: AppIntent {
     public static var description = IntentDescription("Tap again within 5 seconds to confirm a write action.")
 
     @Parameter(title: "Widget ID") public var widgetId: String
-    @Parameter(title: "Action ID") public var actionId: String
-    @Parameter(title: "MCP Tool") public var mcpToolName: String
+    @Parameter(title: "Source ID") public var sourceId: String
+    @Parameter(title: "Write Tool") public var writeTool: String
+    @Parameter(title: "Arguments JSON") public var argumentsJSON: String
 
-    public init() { widgetId = ""; actionId = ""; mcpToolName = "" }
-    public init(widgetId: String, actionId: String, mcpToolName: String) {
-        self.widgetId = widgetId; self.actionId = actionId; self.mcpToolName = mcpToolName
+    public init() { widgetId = ""; sourceId = ""; writeTool = ""; argumentsJSON = "{}" }
+    public init(widgetId: String, sourceId: String, writeTool: String, argumentsJSON: String = "{}") {
+        self.widgetId = widgetId
+        self.sourceId = sourceId
+        self.writeTool = writeTool
+        self.argumentsJSON = argumentsJSON
     }
 
     public func perform() async throws -> some IntentResult {
+        let actionId = "\(sourceId):\(writeTool)"
         let outcome = ConfirmWriteGate.evaluate(widgetId: widgetId, actionId: actionId)
         switch outcome {
         case .awaitingSecondTap:
-            _ = AppGroupStore.shared.mutateSnapshot(widgetId: widgetId) { snap in
-                snap.lastError = "Tap again to confirm"
+            _ = AppGroupStore.shared.mutateState(widgetId: widgetId) { st in
+                st.lastError = "Tap again to confirm"
             }
         case .confirmed:
-            let footerStatus = await ConfirmWriteGate.executeConfirmedMCPWrite(widgetId: widgetId, mcpToolName: mcpToolName)
-            _ = AppGroupStore.shared.mutateSnapshot(widgetId: widgetId) { snap in
-                snap.lastError = nil
-                snap.strings["footerMeta"] = footerStatus
+            let status = await ConfirmWriteGate.executeConfirmedMCPWrite(
+                widgetId: widgetId,
+                sourceId: sourceId,
+                writeTool: writeTool,
+                argumentsJSON: argumentsJSON
+            )
+            _ = AppGroupStore.shared.mutateState(widgetId: widgetId) { st in
+                st.lastError = status
             }
         }
         WidgetCenter.shared.reloadAllTimelines()
