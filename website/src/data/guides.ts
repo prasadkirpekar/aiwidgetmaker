@@ -19,6 +19,8 @@ export type GuideBlock =
       body: string;
       copyValue?: string;
       copyLabel?: string;
+      ctaHref?: string;
+      ctaLabel?: string;
     }
   | {
       type: "table";
@@ -208,13 +210,13 @@ export const GUIDES: Guide[] = [
     shortTitle: "Can ChatGPT Make iPhone Widgets?",
     description:
       "Yes — ChatGPT can create interactive iPhone Home Screen widgets using the free AI Widget Maker MCP plugin. Copy one URL, describe a widget in any language, and import in one tap.",
-    kicker: "CHATGPT & CLAUDE",
+    kicker: "CHATGPT GUIDE",
     readTime: "4 min read",
     updated: "2026-12-24",
     tldr: {
       label: "DIRECT ANSWER",
       body: "ChatGPT cannot install widgets on your iPhone natively out of the box — but by connecting the free AI Widget Maker MCP endpoint (https://aiwidgetmaker.app/mcp), ChatGPT designs, validates, and builds native interactive iPhone & iPad widgets you import in one tap with zero API keys and zero extra fees.",
-      meta: ["Auth: None", "Zero API keys", "24h temp links", "One-tap import"],
+      meta: ["ChatGPT Plugin", "Auth: None", "Zero API keys", "One-tap import"],
     },
     sections: [
       {
@@ -232,43 +234,17 @@ export const GUIDES: Guide[] = [
       },
       {
         id: "connection-link",
-        heading: "1. Copy the remote connection link",
+        heading: "1. Connect AI Widget Maker in ChatGPT",
         blocks: [
           {
             type: "callout",
             tone: "info",
-            title: "Use this exact URL in ChatGPT, Claude, or Gemini CLI",
-            body: "No account sign-in or password required. The server validates every widget layout before returning your preview link.",
+            title: "Connect in 30 seconds — zero API keys",
+            body: "Follow our dedicated ChatGPT Plugin setup page for step-by-step instructions, or copy the MCP link directly below.",
             copyValue: "https://aiwidgetmaker.app/mcp",
             copyLabel: "Copy MCP link",
-          },
-          {
-            type: "table",
-            rowHeader: "Assistant",
-            caption: "Assistant compatibility overview (ChatGPT, Claude & Gemini).",
-            columns: ["Setup Type", "Where to Add It", "Status"],
-            rows: [
-              { label: "ChatGPT", values: ["Plugin", "Settings → Apps & Connectors (Developer Mode)", "Supported"] },
-              { label: "Claude", values: ["Connector", "Settings → Connectors → Add custom connector", "Supported"] },
-              { label: "Google Gemini", values: ["Custom MCP / CLI", "Gemini Enterprise or ~/.gemini/settings.json", "Manual setup (no public directory)"] },
-            ],
-          },
-          {
-            type: "steps",
-            steps: [
-              {
-                title: "ChatGPT (Plugin) — click-by-click setup",
-                body: "Open ChatGPT on web or desktop → go to Settings → Apps & Connectors → enable Developer Mode if prompted → click Create / Add custom MCP. Enter Name: AI Widget Maker, URL: https://aiwidgetmaker.app/mcp, Authentication: None → Save, then start a chat. Shortcut: https://aiwidgetmaker.app/chatgpt",
-              },
-              {
-                title: "Claude (Connector) — click-by-click setup",
-                body: "Open Claude on web or desktop → go to Settings → Connectors → Add custom connector. Enter Name: AI Widget Maker, URL: https://aiwidgetmaker.app/mcp, Authentication: None → Add. Shortcut (opens modal directly): https://aiwidgetmaker.app/claude",
-              },
-              {
-                title: "Google Gemini (Custom MCP / CLI)",
-                body: "Google does not offer a public connector directory yet. Run `gemini extensions install https://github.com/prasadkirpekar/aiwidgetmaker-plugin`, or add https://aiwidgetmaker.app/mcp to ~/.gemini/settings.json or Gemini Enterprise custom MCP connections. Setup page: https://aiwidgetmaker.app/gemini",
-              },
-            ],
+            ctaHref: "https://aiwidgetmaker.app/chatgpt",
+            ctaLabel: "Open ChatGPT setup page →",
           },
         ],
       },
@@ -280,12 +256,12 @@ export const GUIDES: Guide[] = [
             type: "steps",
             steps: [
               {
-                title: "Ask for the widget you want",
+                title: "Ask ChatGPT for the widget you want",
                 body: "Chat normally in any language. Mention what metric or checklist you want, your preferred theme (obsidian, cream, cobalt, lime, berry), and button actions.",
               },
               {
                 title: "Preview and iterate in place",
-                body: "The assistant validates your layout, shows a live preview across S / M / L, and returns a share link. Ask for tweaks like “change the theme to emerald” and the exact same link updates.",
+                body: "ChatGPT validates your layout, shows a live preview across S / M / L, and returns a share link. Ask for tweaks like “change the theme to emerald” and the exact same link updates.",
               },
               {
                 title: "Tap once on iPhone to save forever",
@@ -297,12 +273,12 @@ export const GUIDES: Guide[] = [
       },
       {
         id: "starter-prompts",
-        heading: "3. Copy a prompt to test right now",
+        heading: "3. Copy a prompt to test in ChatGPT",
         blocks: [
           {
             type: "prose",
             paragraphs: [
-              "Each card below is a real interactive preview — tap buttons inside, then copy the prompt straight into ChatGPT or Claude.",
+              "Each card below is a real interactive preview — tap buttons inside, then copy the prompt straight into ChatGPT.",
             ],
           },
           {
@@ -331,27 +307,23 @@ export const GUIDES: Guide[] = [
         a: "Yes — while ChatGPT can't install WidgetKit widgets directly on its own, connecting the free AI Widget Maker MCP endpoint (https://aiwidgetmaker.app/mcp) lets ChatGPT design, validate, and deliver native interactive iPhone & iPad widgets you import in one tap.",
       },
       {
-        q: "Can ChatGPT make widgets without a paid Claude subscription?",
-        a: "Yes. Anthropic's built-in Claude iOS widgets beta requires Claude Pro, Max, or Ultra. With AI Widget Maker's MCP endpoint, you can build custom iPhone widgets from ChatGPT, Claude (including Free), or Gemini CLI — with zero subscriptions.",
-      },
-      {
-        q: "Does connecting AI Widget Maker to ChatGPT or Claude cost extra?",
-        a: "No. You use your existing ChatGPT or Claude account with zero separate API keys and zero AI Widget Maker fees.",
+        q: "Does connecting AI Widget Maker to ChatGPT cost extra?",
+        a: "No. You use your existing ChatGPT account with zero separate API keys and zero AI Widget Maker fees.",
       },
       {
         q: "How long do generated import links stay active?",
         a: "Temporary links expire automatically after 24 hours. Once you open a link in AI Widget Maker, your widget is saved locally on your iPhone forever.",
       },
       {
-        q: "Does Google Gemini have a public connector directory?",
-        a: "Not yet. You can still connect https://aiwidgetmaker.app/mcp manually in Gemini CLI or Gemini Enterprise custom connections.",
+        q: "Can ChatGPT make interactive widgets that update offline?",
+        a: "Yes. Counters, checklists, progress rings, and countdowns imported from ChatGPT run natively on your iPhone using SwiftUI and WidgetKit — completely offline with zero ongoing AI token usage.",
       },
     ],
     relatedLinks: [
-      { label: "12 Best Claude iOS Widgets (prompts)", href: "/guides/best-claude-ios-widgets/" },
-      { label: "Claude iOS Widgets vs AI Widget Maker", href: "/guides/claude-ios-widgets-vs-ai-widget-maker/" },
-      { label: "ChatGPT, Claude & Gemini setup page", href: "/plugins/" },
+      { label: "ChatGPT setup page", href: "https://aiwidgetmaker.app/chatgpt" },
+      { label: "All Plugins & Connectors", href: "/plugins/" },
       { label: "Explore full Prompt Cookbook", href: "/guides/ai-widget-prompts-cookbook/" },
+      { label: "Browse all 142 templates", href: "/gallery/" },
     ],
   },
 
@@ -897,9 +869,11 @@ export const GUIDES: Guide[] = [
             type: "callout",
             tone: "tip",
             title: "Remote MCP Endpoint",
-            body: "Claude: Settings → Connectors → Add custom connector · ChatGPT: Settings → Apps & Connectors · Auth: None. Need click-by-click steps? See aiwidgetmaker.app/claude or aiwidgetmaker.app/chatgpt.",
+            body: "Connect once with zero API keys and zero subscriptions — or open our dedicated Claude setup page for one-click steps.",
             copyValue: "https://aiwidgetmaker.app/mcp",
             copyLabel: "Copy MCP URL",
+            ctaHref: "https://aiwidgetmaker.app/claude",
+            ctaLabel: "Open Claude setup page →",
           },
         ],
       },
@@ -1097,10 +1071,12 @@ export const GUIDES: Guide[] = [
           {
             type: "callout",
             tone: "tip",
-            title: "Free Remote MCP Endpoint for Claude, ChatGPT & Gemini",
-            body: "Claude: Settings → Connectors → Add custom connector · ChatGPT: Settings → Apps & Connectors · Auth: None. Need click-by-click steps? See aiwidgetmaker.app/claude or aiwidgetmaker.app/chatgpt.",
+            title: "Free Remote MCP Endpoint for Claude",
+            body: "Connect once with zero API keys and zero subscriptions — open our dedicated Claude setup page for one-click connector steps.",
             copyValue: "https://aiwidgetmaker.app/mcp",
             copyLabel: "Copy MCP URL",
+            ctaHref: "https://aiwidgetmaker.app/claude",
+            ctaLabel: "Open Claude setup page →",
           },
         ],
       },

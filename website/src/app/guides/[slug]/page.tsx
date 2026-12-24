@@ -128,6 +128,25 @@ function renderBlock(block: GuideBlock, idx: number, tplMap: Map<string, Catalog
               <CopyTextButton text={block.copyValue} label={block.copyLabel || "Copy URL"} />
             </div>
           )}
+          {block.ctaHref && block.ctaLabel && (
+            <div className="mt-4">
+              {block.ctaHref.startsWith("http") ? (
+                <a
+                  href={block.ctaHref}
+                  className="inline-flex min-h-10 items-center rounded-full bg-ink px-5 text-xs font-bold text-white transition hover:opacity-90"
+                >
+                  {block.ctaLabel}
+                </a>
+              ) : (
+                <Link
+                  href={block.ctaHref}
+                  className="inline-flex min-h-10 items-center rounded-full bg-ink px-5 text-xs font-bold text-white transition hover:opacity-90"
+                >
+                  {block.ctaLabel}
+                </Link>
+              )}
+            </div>
+          )}
         </div>
       );
     }
