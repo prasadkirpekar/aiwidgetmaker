@@ -12,6 +12,7 @@ struct BYOKProviderDetailView: View {
     @State private var testing = false
     @State private var loaded = false
     @State private var modelSearch = ""
+    @State private var showLightweightModels = false
 
     private var provider: AIProviderConfig {
         coordinator.providers.first(where: { $0.providerId.rawValue == providerId }) ?? AIProviderConfig(providerId: .anthropic)
@@ -50,7 +51,7 @@ struct BYOKProviderDetailView: View {
                     .background(RoundedRectangle(cornerRadius: 12).fill(Color(uiColor: .secondarySystemGroupedBackground)))
                 }
                 HStack {
-                    SectionLabel(text: "Model")
+                    SectionLabel(text: "Widget Builder Model")
                     Spacer()
                     if (provider.connected || provider.providerId == .custom) && !testing {
                         Button("Refresh") {
@@ -61,9 +62,9 @@ struct BYOKProviderDetailView: View {
                         .foregroundStyle(Color(hex: 0x2563EB))
                     }
                 }
-                modelList(options: filteredModels, selected: provider.builderModel, badge: "Selected", badgeTone: "blue", isBuilder: true)
-                Text("Models load directly from \(provider.providerId.displayName). Your API key stays private on this device.")
-                    .font(.system(size: 14)).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                tieredModelPickerSection
+                Text("Used only when designing or editing widgets. Background data refreshes automatically use a lightweight model, and your API key stays private on this device.")
+                    .font(.system(size: 13)).foregroundStyle(.secondary).multilineTextAlignment(.center)
                 HStack(spacing: 10) {
                     Button("Save Key") {
                         saveKey()
@@ -159,21 +160,32 @@ struct BYOKProviderDetailView: View {
                         .font(.system(size: 13)).foregroundStyle(.secondary)
                 }
             }
-            HStack(spacing: 8) {
-                PasteButton(payloadType: String.self) { items in
-                    if let paste = items.first?.trimmingCharacters(in: .whitespacesAndNewlines), !paste.isEmpty {
-                        keyText = paste
+            HStack(spacing: 10) {
+                Button {
+                    if let clip = UIPasteboard.general.string?.trimmingCharacters(in: .whitespacesAndNewlines), !clip.isEmpty {
+                        keyText = clip
                     }
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "doc.on.clipboard")
+                            .font(.system(size: 13, weight: .semibold))
+                        Text("Paste Key")
+                            .font(.system(size: 14, weight: .semibold))
+                    }
+                    .foregroundStyle(Color.primary)
+                    .padding(.horizontal, 12)
+                    .frame(maxWidth: .infinity, minHeight: 42)
+                    .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color(uiColor: .tertiarySystemFill)))
+                    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(Color.primary.opacity(0.08), lineWidth: 1))
                 }
-                .labelStyle(.titleOnly)
-                .tint(Color(hex: 0x2563EB))
-                .frame(maxWidth: .infinity, minHeight: 40)
-                .background(RoundedRectangle(cornerRadius: 10).fill(Color.secondary.opacity(0.10)))
-                .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.secondary.opacity(0.25), lineWidth: 1))
+                .buttonStyle(PressableRowStyle())
+
                 Button(testing ? "Fetching Models…" : "Test & Fetch Models") {
                     saveKey()
                     fetchModels()
-                }.smallSolidButton().disabled(testing)
+                }
+                .smallSolidButton()
+                .disabled(testing)
             }
             if let tested = provider.lastTested, provider.keyError == nil {
                 statusBanner(tested, ok: true)
@@ -213,73 +225,194 @@ struct BYOKProviderDetailView: View {
         .overlay(RoundedRectangle(cornerRadius: 12).stroke((ok ? Color(hex: 0x16A34A) : Color(hex: 0xDC2626)).opacity(0.3), lineWidth: 1))
     }
 
-    private func modelList(options: [AIModelOption], selected: String, badge: String, badgeTone: String, isBuilder: Bool) -> some View {
-        VStack(spacing: 0) {
-            if testing && options.isEmpty {
-                HStack(spacing: 10) {
-                    ProgressView()
-                    Text("Fetching allowed models…")
-                        .font(.system(size: 14))
-                        .foregroundStyle(.secondary)
-                    Spacer()
-                }
-                .padding(.horizontal, 14).frame(minHeight: 54)
-            } else if provider.availableModels.isEmpty {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(provider.connected
-                         ? "No allowed models loaded yet."
-                         : "Add your API key and tap \"Test & Fetch Models\" to load models allowed for your key.")
-                        .font(.system(size: 14))
-                        .foregroundStyle(.secondary)
-                    if provider.connected || provider.providerId == .custom {
-                        Button("Fetch Models") {
-                            saveKey()
-                            fetchModels()
-                        }
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(Color(hex: 0x2563EB))
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(14)
-            } else if options.isEmpty {
-                Text("No models match \"\(modelSearch)\".")
+    @ViewBuilder
+    private var tieredModelPickerSection: some View {
+        let selected = provider.builderModel
+        let tiers = AIProviderConfig.groupedModelsByTier(filteredModels, provider: provider.providerId)
+        let topRecommendedId = AIProviderConfig.pickDefaultBuilder(from: provider.availableModels, provider: provider.providerId)
+        let selectedIsLightweight = !selected.isEmpty && AIProviderConfig.modelQualityTier(id: selected, provider: provider.providerId) == .lightweight
+        let isSearching = !modelSearch.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+
+        if testing && provider.availableModels.isEmpty {
+            HStack(spacing: 10) {
+                ProgressView()
+                Text("Fetching allowed models…")
                     .font(.system(size: 14))
                     .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(14)
-            } else {
-                ForEach(Array(options.enumerated()), id: \.element.id) { idx, option in
-                    let checked = selected == option.id
-                    Button {
-                        coordinator.selectProviderModel(providerId: providerId, isBuilder: isBuilder, modelId: option.id)
-                    } label: {
-                        HStack(spacing: 10) {
-                            VStack(alignment: .leading, spacing: 3) {
-                                HStack(spacing: 8) {
-                                    Text(option.displayName)
-                                        .font(.system(size: 16, weight: .medium))
-                                        .lineLimit(1)
-                                        .minimumScaleFactor(0.85)
-                                    if checked { PillBadge(text: badge, tone: badgeTone) }
-                                }
-                                if option.displayName != option.id {
-                                    Text(option.id)
-                                        .font(.system(size: 12, design: .monospaced))
-                                        .foregroundStyle(.secondary)
-                                        .lineLimit(1)
-                                }
-                            }
-                            Spacer()
-                            Image(systemName: checked ? "checkmark.circle.fill" : "circle")
-                                .foregroundStyle(checked ? Color(hex: 0x2563EB) : Color.secondary)
-                        }
-                        .padding(.horizontal, 14).frame(minHeight: 54)
-                    }.buttonStyle(PressableRowStyle())
-                    if idx < options.count - 1 { Divider().padding(.leading, 14) }
+                Spacer()
+            }
+            .padding(.horizontal, 14).frame(minHeight: 54).groupedCard()
+        } else if provider.availableModels.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(provider.connected
+                     ? "No allowed models loaded yet."
+                     : "Add your API key and tap \"Test & Fetch Models\" to load models allowed for your key.")
+                    .font(.system(size: 14))
+                    .foregroundStyle(.secondary)
+                if provider.connected || provider.providerId == .custom {
+                    Button("Fetch Models") {
+                        saveKey()
+                        fetchModels()
+                    }
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(Color(hex: 0x2563EB))
                 }
             }
-        }.groupedCard()
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(14).groupedCard()
+        } else if filteredModels.isEmpty {
+            Text("No models match \"\(modelSearch)\".")
+                .font(.system(size: 14))
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(14).groupedCard()
+        } else {
+            VStack(alignment: .leading, spacing: 12) {
+                if selectedIsLightweight {
+                    HStack(alignment: .top, spacing: 8) {
+                        Image(systemName: "sparkles")
+                            .font(.system(size: 14, weight: .semibold))
+                        Text("Lightweight model selected — great for quick counters, though Recommended models produce much richer layouts and color craft.")
+                            .font(.system(size: 13, weight: .medium))
+                        Spacer(minLength: 0)
+                    }
+                    .foregroundStyle(Color(hex: 0xD97706))
+                    .padding(11)
+                    .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color(hex: 0xD97706).opacity(0.11)))
+                    .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Color(hex: 0xD97706).opacity(0.28), lineWidth: 1))
+                }
+
+                if !tiers.recommended.isEmpty {
+                    tierGroupCard(
+                        header: "Recommended · Best Widget Design",
+                        options: tiers.recommended,
+                        selected: selected,
+                        topRecommendedId: topRecommendedId,
+                        defaultHintBadge: nil
+                    )
+                }
+
+                if !tiers.balanced.isEmpty {
+                    tierGroupCard(
+                        header: "Balanced · Fast & Capable",
+                        options: tiers.balanced,
+                        selected: selected,
+                        topRecommendedId: topRecommendedId,
+                        defaultHintBadge: ("Fast", "muted")
+                    )
+                }
+
+                if !tiers.lightweight.isEmpty {
+                    let expanded = showLightweightModels || selectedIsLightweight || isSearching
+                    VStack(spacing: 0) {
+                        Button {
+                            withAnimation(.easeInOut(duration: 0.18)) {
+                                showLightweightModels.toggle()
+                            }
+                        } label: {
+                            HStack(spacing: 8) {
+                                Text("Lightweight Models (\(tiers.lightweight.count))")
+                                    .font(.system(size: 13, weight: .semibold))
+                                    .foregroundStyle(.secondary)
+                                Text("Not for complex layouts")
+                                    .font(.system(size: 12))
+                                    .foregroundStyle(.tertiary)
+                                    .lineLimit(1)
+                                Spacer()
+                                Image(systemName: expanded ? "chevron.up" : "chevron.down")
+                                    .font(.system(size: 12, weight: .semibold))
+                                    .foregroundStyle(.secondary)
+                            }
+                            .padding(.horizontal, 14)
+                            .frame(minHeight: 44)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+
+                        if expanded {
+                            Divider()
+                            modelRows(
+                                options: tiers.lightweight,
+                                selected: selected,
+                                topRecommendedId: topRecommendedId,
+                                defaultHintBadge: ("Lite", "muted")
+                            )
+                        }
+                    }
+                    .groupedCard()
+                }
+            }
+        }
+    }
+
+    private func tierGroupCard(
+        header: String,
+        options: [AIModelOption],
+        selected: String,
+        topRecommendedId: String,
+        defaultHintBadge: (text: String, tone: String)?
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(header.uppercased())
+                .font(.system(size: 11.5, weight: .bold))
+                .tracking(0.5)
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 4)
+            modelRows(
+                options: options,
+                selected: selected,
+                topRecommendedId: topRecommendedId,
+                defaultHintBadge: defaultHintBadge
+            )
+            .groupedCard()
+        }
+    }
+
+    private func modelRows(
+        options: [AIModelOption],
+        selected: String,
+        topRecommendedId: String,
+        defaultHintBadge: (text: String, tone: String)?
+    ) -> some View {
+        VStack(spacing: 0) {
+            ForEach(Array(options.enumerated()), id: \.element.id) { idx, option in
+                let checked = selected == option.id
+                let isTopPick = option.id == topRecommendedId
+                Button {
+                    coordinator.selectProviderModel(providerId: providerId, isBuilder: true, modelId: option.id)
+                } label: {
+                    HStack(spacing: 10) {
+                        VStack(alignment: .leading, spacing: 3) {
+                            HStack(spacing: 6) {
+                                Text(option.displayName)
+                                    .font(.system(size: 16, weight: checked ? .semibold : .medium))
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.85)
+                                if isTopPick {
+                                    PillBadge(text: "Recommended", tone: "green")
+                                } else if let hint = defaultHintBadge, !checked {
+                                    PillBadge(text: hint.text, tone: hint.tone)
+                                }
+                                if checked {
+                                    PillBadge(text: "Active", tone: "blue")
+                                }
+                            }
+                            if option.displayName != option.id {
+                                Text(option.id)
+                                    .font(.system(size: 12, design: .monospaced))
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                            }
+                        }
+                        Spacer()
+                        Image(systemName: checked ? "checkmark.circle.fill" : "circle")
+                            .foregroundStyle(checked ? Color(hex: 0x2563EB) : Color.secondary)
+                    }
+                    .padding(.horizontal, 14).frame(minHeight: 54)
+                }.buttonStyle(PressableRowStyle())
+                if idx < options.count - 1 { Divider().padding(.leading, 14) }
+            }
+        }
     }
 }
 
@@ -290,8 +423,8 @@ extension View {
             .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.secondary.opacity(0.25), lineWidth: 1))
     }
     func smallSolidButton() -> some View {
-        font(.system(size: 14, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.85).foregroundStyle(.white).padding(.horizontal, 12).frame(maxWidth: .infinity, minHeight: 40)
-            .background(RoundedRectangle(cornerRadius: 10).fill(Color(hex: 0x2563EB)))
+        font(.system(size: 14, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.85).foregroundStyle(.white).padding(.horizontal, 12).frame(maxWidth: .infinity, minHeight: 42)
+            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color(hex: 0x2563EB)))
     }
 }
 

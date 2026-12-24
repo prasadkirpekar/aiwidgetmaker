@@ -3,28 +3,28 @@
 
 export const SIZE_PROFILES = {
   small: {
-    width: 170,
-    height: 170,
+    width: 158,
+    height: 158,
     aspectRatio: "1:1 (compact square)",
-    usablePt: "146x146",
+    usablePt: "132x132",
     maxRows: 3,
     bestFor: "Single focus: icon + kicker + 1 hero metric, countdown, or ring/gauge.",
     avoid: ["quickAddRow", "checklist", "bulletList", "stepper with label", "barChart > 5 bars"],
   },
   medium: {
-    width: 360,
-    height: 170,
+    width: 338,
+    height: 158,
     aspectRatio: "2.1:1 (wide and short horizontal)",
-    usablePt: "332x142",
-    maxRows: 4,
+    usablePt: "312x132",
+    maxRows: 3,
     bestFor: "Header + horizontal split (metric left, ring/sparkline right) + optional 1 short button row.",
-    avoid: ["tall stacked sections", "instructional prose", "quickAddRow > 3 buttons"],
+    avoid: ["tall stacked sections", "instructional prose", "quickAddRow > 3 buttons", "activityRings > 76pt"],
   },
   large: {
-    width: 360,
-    height: 360,
+    width: 338,
+    height: 345,
     aspectRatio: "1:1 (tall full square)",
-    usablePt: "328x328",
+    usablePt: "306x313",
     maxRows: 6,
     bestFor: "Two clear bands: top hero tracker/metric + bottom 7-day barChart, sparkline, checklist, heatmap, or calendar.",
     avoid: ["sparse single-purpose trackers (use medium instead!)"],
@@ -132,6 +132,108 @@ function estimateNodeHeight(node: Record<string, unknown>): number {
     return kids.reduce((a, k) => a + estimateNodeHeight(k), 0) + Math.max(0, kids.length - 1) * gap;
   }
   return 24;
+}
+
+export function checkCriticalDesignIssues(
+  spec: Record<string, unknown>,
+  snapshot: Record<string, unknown>
+): string[] {
+  const critical: string[] = [];
+  const family = String(spec.preferredFamily || "medium");
+  const numbers = (snapshot.numbers && typeof snapshot.numbers === "object" ? snapshot.numbers : {}) as Record<string, unknown>;
+  const numberArrays = (snapshot.numberArrays && typeof snapshot.numberArrays === "object" ? snapshot.numberArrays : {}) as Record<string, unknown>;
+  const checklists = (snapshot.checklists && typeof snapshot.checklists === "object" ? snapshot.checklists : {}) as Record<string, unknown>;
+  const computed = (spec.computed && typeof spec.computed === "object" ? spec.computed : {}) as Record<string, unknown>;
+
+  const roots: Record<string, unknown>[] = [];
+  if (spec.layout && spec.layout !== "custom" && spec.slots && typeof spec.slots === "object") {
+    for (const v of Object.values(spec.slots as Record<string, unknown>)) {
+      if (v && typeof v === "object" && !Array.isArray(v)) roots.push(v as Record<string, unknown>);
+    }
+  } else if (spec.rootNode && typeof spec.rootNode === "object") {
+    roots.push(spec.rootNode as Record<string, unknown>);
+  }
+  if (roots.length === 0) return critical;
+
+  const components = spec.components && typeof spec.components === "object" && !Array.isArray(spec.components)
+    ? spec.components as Record<string, unknown>
+    : {};
+
+  let nodeCount = 0;
+  let hasRichLarge = false;
+  let hasCounter = false;
+  const staticTexts: string[] = [];
+  const smallAvoid = new Set<string>();
+
+  for (const r of roots) {
+    const expanded = expandComponents(r, components);
+    walk(expanded, (n) => {
+      nodeCount += 1;
+      const t = String(n.type || "");
+      if (RICH_LARGE_NODES.has(t)) hasRichLarge = true;
+      if (t === "quickAddRow" || t === "stepper" || t === "scoreGrid") hasCounter = true;
+      if (t === "actionButton" && (n.action as Record<string, unknown> | undefined)?.type === "incrementCounter") hasCounter = true;
+      if (family === "small") {
+        if (t === "quickAddRow" || t === "checklist" || t === "bulletList") smallAvoid.add(t);
+        if (t === "stepper" && n.label) smallAvoid.add("labeled stepper");
+        if (t === "barChart" && Number(n.maxBars || 6) > 5) smallAvoid.add("barChart > 5 bars");
+      }
+      if (t === "text" && typeof n.content === "string" && !n.bindKey && !n.content.includes("{")) {
+        staticTexts.push(n.content);
+      }
+      if (t === "activityRings" && family === "medium" && Number(n.size || 74) > 90) {
+        critical.push(`activityRings size ${String(n.size)}pt exceeds medium height (132pt usable). Set size <= 74.`);
+      }
+      if ((t === "barChart" || t === "sparkline" || t === "heatmap") && typeof n.valuesBindKey === "string") {
+        const arr = numberArrays[n.valuesBindKey];
+        if (!Array.isArray(arr) || arr.length < 2) {
+          critical.push(`${t} '${n.valuesBindKey}' needs >= 2 numbers in initialSnapshot.numberArrays.`);
+        }
+      }
+      if (t === "checklist" && typeof n.itemsBindKey === "string") {
+        const arr = checklists[n.itemsBindKey];
+        if (!Array.isArray(arr) || arr.length === 0) {
+          critical.push(`checklist '${n.itemsBindKey}' needs items in initialSnapshot.checklists.`);
+        }
+      }
+      if ((t === "progressRing" || t === "progressBar") && typeof n.valueBindKey === "string" && typeof n.goalBindKey === "string") {
+        const hasV = numbers[n.valueBindKey] !== undefined || computed[n.valueBindKey] !== undefined;
+        const hasG = (numbers[n.goalBindKey] !== undefined && Number(numbers[n.goalBindKey]) > 0) || computed[n.goalBindKey] !== undefined;
+        if (!hasV || !hasG) {
+          critical.push(`${t} requires numeric '${n.valueBindKey}' and '${n.goalBindKey}' (>0) in initialSnapshot or computed.`);
+        }
+      }
+    });
+  }
+
+  for (const [k, expr] of Object.entries(computed)) {
+    if (expr && typeof expr === "object" && (expr as Record<string, unknown>).op === "countWhere") {
+      const args = (expr as Record<string, unknown>).args;
+      const first = Array.isArray(args) ? args[0] : null;
+      const target = first && typeof first === "object" ? (first as Record<string, unknown>).$bind : null;
+      if (typeof target !== "string" || !checklists[target]) {
+        critical.push(`computed '${k}' countWhere must target a checklist in initialSnapshot.checklists.`);
+      }
+    }
+  }
+
+  if (family === "small" && (smallAvoid.size > 0 || nodeCount > 9)) {
+    critical.push(`Small widget (158×158) is too dense (${smallAvoid.size > 0 ? Array.from(smallAvoid).join(", ") : `${nodeCount} nodes`}).`);
+  }
+  if (family === "large" && !hasRichLarge) {
+    critical.push("Large widget (338×345) is sparse — add a second band (chart, checklist, heatmap, calendar) or switch preferredFamily to 'medium'.");
+  }
+  if (hasCounter) {
+    const stale = staticTexts.find((s) => /(\d+%|\b(left|remaining|to go)\b)/i.test(s));
+    if (stale) critical.push(`Static label "${stale.slice(0, 36)}" won't update on tap — use spec.computed + {placeholder}.`);
+  }
+  if (family === "medium" && roots.length === 1 && roots[0].type === "vStack") {
+    const estH = estimateNodeHeight(expandComponents(roots[0], components));
+    if (estH > 136) {
+      critical.push(`Medium widget height ~${Math.round(estH)}pt exceeds 132pt usable height. Combine horizontally or remove a row.`);
+    }
+  }
+  return critical.slice(0, 6);
 }
 
 export function checkDesignWarnings(

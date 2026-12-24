@@ -29,7 +29,7 @@ const ROWS = [
   {
     n: "02",
     title: "Widget AI or Keychain-First BYOK",
-    body: "Use built-in Widget AI with zero setup (5 free starter credits via anonymous Sign in with Apple; optional non-expiring packs of 60 / 240 / 800 credits), or store your own OpenAI, Anthropic, or Google Gemini key strictly in your iOS Keychain — requests go directly from your iPhone, never through our servers.",
+    body: "Use built-in Widget AI with zero setup (9 free starter credits via anonymous Sign in with Apple; optional non-expiring packs of 60 / 240 / 800 credits), or store your own OpenAI, Anthropic, or Google Gemini key strictly in your iOS Keychain — requests go directly from your iPhone, never through our servers.",
     href: "/byok/",
     cta: "BYOK providers →",
   },

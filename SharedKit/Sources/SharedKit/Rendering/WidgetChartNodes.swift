@@ -2,11 +2,77 @@ import SwiftUI
 import WidgetKit
 
 extension DeclarativeWidgetView {
+    private func smoothSparklinePath(points: [CGPoint], closeToBottom bottomY: CGFloat? = nil) -> Path {
+        var path = Path()
+        guard let first = points.first else { return path }
+        if let bottomY {
+            path.move(to: CGPoint(x: first.x, y: bottomY))
+            path.addLine(to: first)
+        } else {
+            path.move(to: first)
+        }
+        if points.count == 2, let second = points.last {
+            path.addLine(to: second)
+        } else if points.count > 2 {
+            for i in 0..<(points.count - 1) {
+                let p0 = points[i]
+                let p1 = points[i + 1]
+                let midX = (p0.x + p1.x) * 0.5
+                path.addCurve(
+                    to: p1,
+                    control1: CGPoint(x: midX, y: p0.y),
+                    control2: CGPoint(x: midX, y: p1.y)
+                )
+            }
+        }
+        if let bottomY, let last = points.last {
+            path.addLine(to: CGPoint(x: last.x, y: bottomY))
+            path.closeSubpath()
+        }
+        return path
+    }
+
+    @ViewBuilder
+    func progressRingNodeView(valueKey: String, goalKey: String, unit: String, color: ColorToken?, explicitSize: CGFloat? = nil) -> some View {
+        let value = snapshot.numbers[valueKey] ?? 0
+        let goal = max(0.0001, snapshot.numbers[goalKey] ?? 1)
+        let ratio = min(1, max(0, value / goal))
+        let valLabel = snapshot.formattedNumber(for: valueKey) ?? "0"
+        let goalLabel = snapshot.formattedNumber(for: goalKey) ?? "1"
+        let strokeColor = resolveColor(color ?? spec.accentColor, fallback: spec.surfaceTheme == .adaptive ? Color(hex: 0x2563EB) : colors.ink)
+        let ringSide: CGFloat = explicitSize ?? (family == .small ? 50 : (family == .medium ? 60 : 72))
+        let lineW: CGFloat = ringSide >= 80 ? 8.0 : 6.5
+        ZStack {
+            Circle().stroke(colors.ink.opacity(isLightCanvas ? 0.12 : 0.16), lineWidth: lineW)
+            Circle().trim(from: 0, to: ratio)
+                .stroke(strokeColor, style: StrokeStyle(lineWidth: lineW, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+                .widgetAccentable(isTinted)
+            VStack(spacing: 1) {
+                Text("\(valLabel)/\(goalLabel)")
+                    .font(widgetFont(size: (ringSide >= 80 ? 15 : 12.5) * fontScale, weight: .bold))
+                    .monospacedDigit()
+                    .minimumScaleFactor(0.45)
+                    .lineLimit(1)
+                if ringSide >= 80 && !unit.isEmpty && unit.count <= 8 {
+                    Text(unit.uppercased())
+                        .font(widgetFont(size: 8.5, weight: .bold))
+                        .tracking(0.6)
+                        .opacity(0.64)
+                        .lineLimit(1)
+                }
+            }
+            .padding(lineW + 3)
+        }
+        .frame(width: ringSide, height: ringSide)
+        .accessibilityLabel("\(valLabel) of \(goalLabel) \(unit)")
+    }
+
     @ViewBuilder
     func sparklineView(valuesKey: String, color: ColorToken?, filled: Bool, height: Double?) -> some View {
         let values = Array((snapshot.numberArrays[valuesKey] ?? []).suffix(32))
         let strokeColor = resolveColor(color ?? spec.accentColor, fallback: spec.surfaceTheme == .adaptive ? Color(hex: 0x2563EB) : colors.ink)
-        let h = CGFloat(height ?? 34)
+        let h = CGFloat(height ?? (family == .large ? 56 : 38))
         if values.count < 2 {
             EmptyView()
         } else {
@@ -15,37 +81,34 @@ extension DeclarativeWidgetView {
             let span = max(1e-6, maxV - minV)
             GeometryReader { geo in
                 let w = max(1, geo.size.width)
+                let insetX: CGFloat = 4
+                let usableW = max(1, w - insetX * 2)
                 let pts: [CGPoint] = values.enumerated().map { idx, val in
-                    let x = w * CGFloat(idx) / CGFloat(max(1, values.count - 1))
+                    let x = insetX + usableW * CGFloat(idx) / CGFloat(max(1, values.count - 1))
                     let norm = CGFloat((val - minV) / span)
-                    let y = (h - 6) * (1 - norm) + 3
+                    let y = (h - 10) * (1 - norm) + 5
                     return CGPoint(x: x, y: y)
                 }
                 ZStack {
-                    if filled, let first = pts.first, let last = pts.last {
-                        Path { p in
-                            p.move(to: CGPoint(x: first.x, y: h))
-                            for pt in pts { p.addLine(to: pt) }
-                            p.addLine(to: CGPoint(x: last.x, y: h))
-                            p.closeSubpath()
-                        }
-                        .fill(LinearGradient(
-                            colors: [strokeColor.opacity(0.32), strokeColor.opacity(0.02)],
-                            startPoint: .top, endPoint: .bottom
-                        ))
+                    if filled {
+                        smoothSparklinePath(points: pts, closeToBottom: h)
+                            .fill(LinearGradient(
+                                colors: [strokeColor.opacity(0.32), strokeColor.opacity(0.0)],
+                                startPoint: .top, endPoint: .bottom
+                            ))
                     }
-                    Path { p in
-                        guard let first = pts.first else { return }
-                        p.move(to: first)
-                        for pt in pts.dropFirst() { p.addLine(to: pt) }
-                    }
-                    .stroke(strokeColor, style: StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round))
-                    .widgetAccentable(isTinted)
+                    smoothSparklinePath(points: pts)
+                        .stroke(strokeColor, style: StrokeStyle(lineWidth: 2.4, lineCap: .round, lineJoin: .round))
+                        .widgetAccentable(isTinted)
 
                     if let last = pts.last {
                         Circle()
+                            .fill(strokeColor.opacity(0.28))
+                            .frame(width: 12, height: 12)
+                            .position(last)
+                        Circle()
                             .fill(strokeColor)
-                            .frame(width: 6, height: 6)
+                            .frame(width: 5.5, height: 5.5)
                             .position(last)
                             .widgetAccentable(isTinted)
                     }
@@ -108,7 +171,8 @@ extension DeclarativeWidgetView {
 
     @ViewBuilder
     func activityRingsView(rings: [ActivityRingSpec], size: Double?) -> some View {
-        let outer = CGFloat(size ?? (family == .small ? 54 : 74))
+        let rawSize = CGFloat(size ?? (family == .small ? 54 : 74))
+        let outer: CGFloat = family == .small ? min(rawSize, 62) : (family == .medium ? min(rawSize, 84) : rawSize)
         let lineWidth: CGFloat = family == .small ? 5.5 : 7
         let gap: CGFloat = 2.5
         ZStack {
@@ -136,24 +200,44 @@ extension DeclarativeWidgetView {
 
     @ViewBuilder
     func heatmapView(valuesKey: String, columns: Int, color: ColorToken?, maxIntensity: Double?) -> some View {
-        let colCount = max(3, min(14, columns))
-        let values = Array((snapshot.numberArrays[valuesKey] ?? []).suffix(colCount * 6))
+        let requestedCols = max(3, min(14, columns))
+        let rawValues = snapshot.numberArrays[valuesKey] ?? snapshot.checklists[valuesKey]?.map { $0.done ? 1.0 : 0.0 } ?? []
+        let values = Array(rawValues.suffix(requestedCols * 6))
+        // On short (Medium/Small) cards, reflow 21..42-day grids (e.g. 28-day 7x4) into 14x2 or 14x3
+        // so cells render as crisp GitHub-style squares instead of 7 skinny columns separated by 29pt gaps!
+        let colCount = (isShortHeight && values.count >= 20 && requestedCols <= 7) ? 14 : requestedCols
+        let rowCount = max(1, Int(ceil(Double(values.count) / Double(colCount))))
+        let gap: CGFloat = isShortHeight ? 4 : 5
+        let cellH: CGFloat = isShortHeight ? (rowCount <= 2 ? 18 : 13) : 16
+        let totalH: CGFloat = CGFloat(rowCount) * cellH + CGFloat(max(0, rowCount - 1)) * gap
         let baseColor = resolveColor(color ?? spec.accentColor, fallback: spec.surfaceTheme == .adaptive ? Color(hex: 0x16A34A) : colors.ink)
         let peak = max(1e-6, maxIntensity ?? values.max() ?? 1)
         if values.isEmpty {
             EmptyView()
         } else {
-            let gridCols = Array(repeating: GridItem(.flexible(), spacing: 3), count: colCount)
-            LazyVGrid(columns: gridCols, spacing: 3) {
-                ForEach(Array(values.enumerated()), id: \.offset) { _, v in
-                    let norm = max(0, min(1, v / peak))
-                    let opacity: Double = norm <= 0 ? 0.10 : (norm < 0.25 ? 0.28 : (norm < 0.5 ? 0.52 : (norm < 0.75 ? 0.76 : 1.0)))
-                    RoundedRectangle(cornerRadius: 2.5, style: .continuous)
-                        .fill(baseColor.opacity(opacity))
-                        .aspectRatio(1, contentMode: .fit)
-                        .widgetAccentable(isTinted)
+            VStack(alignment: .leading, spacing: gap) {
+                ForEach(0..<rowCount, id: \.self) { row in
+                    HStack(spacing: gap) {
+                        ForEach(0..<colCount, id: \.self) { col in
+                            let idx = row * colCount + col
+                            if idx < values.count {
+                                let norm = max(0, min(1, values[idx] / peak))
+                                let opacity: Double = norm <= 0 ? (isLightCanvas ? 0.10 : 0.13) : (norm < 0.25 ? 0.30 : (norm < 0.5 ? 0.54 : (norm < 0.75 ? 0.78 : 1.0)))
+                                RoundedRectangle(cornerRadius: min(4.5, cellH * 0.26), style: .continuous)
+                                    .fill(baseColor.opacity(opacity))
+                                    .frame(maxWidth: .infinity)
+                                    .frame(height: cellH)
+                                    .widgetAccentable(isTinted)
+                            } else {
+                                Color.clear
+                                    .frame(maxWidth: .infinity)
+                                    .frame(height: cellH)
+                            }
+                        }
+                    }
                 }
             }
+            .frame(height: totalH)
         }
     }
 

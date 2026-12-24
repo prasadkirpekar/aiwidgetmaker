@@ -119,7 +119,7 @@ struct SettingsRootView: View {
                             .font(.system(size: 18, weight: .bold))
                             .foregroundStyle(Color.primary)
                     }
-                    Text("Sign in to claim 5 free credits & sync across devices")
+                    Text("Sign in to claim \(CreditCost.starterGrant) free credits & sync across devices")
                         .font(.system(size: 13))
                         .foregroundStyle(.secondary)
                 }

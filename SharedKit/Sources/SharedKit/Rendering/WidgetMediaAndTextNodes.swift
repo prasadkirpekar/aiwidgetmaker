@@ -118,10 +118,10 @@ extension DeclarativeWidgetView {
     func applyContainerSurface<Content: View>(_ content: Content, surfaceColor: ColorToken?) -> some View {
         if let surfaceColor {
             content
-                .padding(10)
+                .padding(isShortHeight ? 9 : 11)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(resolveSurface(surfaceColor)))
-                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(resolveColor(surfaceColor).opacity(0.28), lineWidth: 1))
+                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(resolveColor(surfaceColor).opacity(0.24), lineWidth: 0.9))
         } else {
             content
         }
@@ -137,28 +137,47 @@ extension DeclarativeWidgetView {
 
     func textView(_ value: String, style: TextStyleToken, maxLines: Int?, color: ColorToken?) -> some View {
         let scale = (style == .headline || style == .metric) ? displayFontScale : fontScale
-        let size = style.pointSize * scale
-        let weight: Font.Weight = style == .metric ? .heavy : (style == .headline ? .bold : (style == .kicker ? .semibold : .regular))
+        let size = (family == .small && style == .kicker ? 10.5 : style.pointSize) * (family == .small && style == .kicker ? 1.0 : scale)
+        let weight: Font.Weight = style == .metric ? .heavy : (style == .headline ? .bold : (style == .kicker ? .bold : .medium))
         let minFactor: CGFloat = {
-            if family == .small { return style == .kicker ? 0.55 : 0.7 }
+            if family == .small { return style == .kicker ? 0.52 : 0.72 }
             if style == .headline || style == .metric { return spec.typographyScale == .large ? 0.78 : 0.72 }
             return spec.typographyScale == .large ? 0.75 : 1
         }()
-        return Text(value)
+        let resolvedLineLimit: Int? = {
+            if family == .small {
+                if style == .kicker || style == .metric { return 1 }
+                if let maxLines, maxLines > 1 { return min(maxLines, 4) }
+                return style == .headline ? 2 : 1
+            }
+            return maxLines ?? (style == .headline ? 2 : nil)
+        }()
+        let trackingVal: CGFloat = style == .kicker ? (family == .small ? 0.35 : 0.75) : (style == .metric ? -0.4 : 0)
+        return Text(style == .kicker ? value.uppercased() : value)
             .font(widgetFont(size: size, weight: weight))
+            .tracking(trackingVal)
+            .monospacedDigit()
             .minimumScaleFactor(minFactor)
-            .lineLimit(family == .small ? 1 : (maxLines ?? (style == .headline ? 2 : nil)))
+            .lineLimit(resolvedLineLimit)
             .layoutPriority(family == .small && style == .kicker ? 1 : 0)
             .foregroundStyle(resolveColor(color))
-            .opacity(style == .caption && color == nil ? 0.85 : 1)
+            .opacity(style == .caption && color == nil ? 0.76 : 1)
             .widgetAccentable(isTinted)
     }
 
     func badgeView(_ value: String, color: ColorToken) -> some View {
         let fg = resolveColor(color)
         let bg = resolveSurface(color)
-        return Text(value).font(widgetFont(size: 11, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.75).fixedSize(horizontal: true, vertical: false)
-            .padding(.horizontal, 8).padding(.vertical, 3)
-            .background(Capsule().fill(bg)).foregroundStyle(fg)
+        return Text(value)
+            .font(widgetFont(size: family == .small ? 10 : 11, weight: .bold))
+            .monospacedDigit()
+            .lineLimit(1)
+            .minimumScaleFactor(0.75)
+            .fixedSize(horizontal: true, vertical: false)
+            .padding(.horizontal, family == .small ? 6.5 : 8.5)
+            .padding(.vertical, family == .small ? 2.5 : 3.5)
+            .background(Capsule().fill(bg))
+            .overlay(Capsule().stroke(fg.opacity(0.22), lineWidth: 0.7))
+            .foregroundStyle(fg)
     }
 }

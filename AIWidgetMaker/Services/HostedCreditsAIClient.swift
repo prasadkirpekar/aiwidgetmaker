@@ -151,20 +151,21 @@ public struct HostedCreditsAIClient: AIServiceProtocol {
         }
         let raw = try await execute(payload: primaryPayload)
         onPhase?(1, "Putting your widget together…")
-        do { return try WidgetJSONParser.parseBuildResult(raw, baseSpec: currentSpec) }
+        do { return try WidgetJSONParser.parseBuildResult(raw, baseSpec: currentSpec, prompt: prompt) }
         catch {
             onPhase?(1, "Polishing the layout…")
+            let diag = (error as? AIServiceError)?.diagnosticDescription ?? String(describing: error)
             let repairPayload: [String: Any] = [
                 "tier": "builder",
                 "mode": "repair",
                 "isRepair": true,
                 "prompt": prompt,
-                "rawError": error.localizedDescription,
+                "rawError": diag,
                 "rawOutput": raw,
             ]
             let repaired = try await execute(payload: repairPayload)
             onPhase?(1, "Checking your widget…")
-            return try WidgetJSONParser.parseBuildResult(repaired, baseSpec: currentSpec)
+            return try WidgetJSONParser.parseBuildResult(repaired, baseSpec: currentSpec, prompt: prompt)
         }
     }
 

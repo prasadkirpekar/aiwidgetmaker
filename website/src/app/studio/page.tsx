@@ -65,7 +65,7 @@ export default function StudioPage() {
               {
                 n: "1.3",
                 t: "Build inside the app — or from chat",
-                b: "Use built-in Widget AI (5 free starter credits), connect your own API key, or import a widget straight from ChatGPT, Claude, or Gemini.",
+                b: "Use built-in Widget AI (9 free starter credits), connect your own API key, or import a widget straight from ChatGPT, Claude, or Gemini.",
               },
             ].map((c) => (
               <div key={c.n} className="border-t border-border pt-5">

@@ -17,7 +17,7 @@ const COMPARISON: { row: string; local: string; credits: string; byok: string }[
   { row: "Calendar & Reminders (read-only)", local: "Included", credits: "Included", byok: "Included" },
   { row: "ChatGPT, Claude & Gemini MCP import", local: "Included", credits: "Included", byok: "Included" },
   { row: "Interactive Home Screen taps", local: "Included", credits: "Included", byok: "Included" },
-  { row: "AI build & edit", local: "—", credits: "5 free starter · 1 credit/build", byok: "Your provider’s plan · $0 app fee" },
+  { row: "AI build & edit", local: "—", credits: "9 free starter · 3 cr build / 1 cr edit", byok: "Your provider’s plan · $0 app fee" },
   { row: "Optional packs (never expire)", local: "—", credits: "60 / 240 / 800 credits", byok: "—" },
   { row: "Subscription / auto-renewal", local: "None. Ever.", credits: "None. Ever.", byok: "None. Ever." },
 ];
@@ -29,7 +29,7 @@ const TEASER_FAQ = [
   },
   {
     q: "How do Widget AI credits work?",
-    a: "Sign in with Apple (anonymous ID only — no email or name) to claim 5 free starter credits. Each Widget AI build or edit costs 1 credit. Optional packs (60 / 240 / 800 credits) never expire and never auto-renew.",
+    a: "Sign in with Apple (anonymous ID only — no email or name) to claim 9 free starter credits. Building a new widget uses 3 credits and editing uses 1 credit. Optional packs (60 / 240 / 800 credits) never expire and never auto-renew.",
   },
   {
     q: "Is there a subscription?",
@@ -50,12 +50,12 @@ export default function PricingPage() {
           </h1>
           <p className="mt-5 max-w-xl text-lg leading-relaxed text-muted">
             Start free with the Local Builder, 140+ templates, and ChatGPT/Claude/Gemini imports.
-            Want instant built-in AI? Claim 5 free starter credits or grab a non-expiring pack —
+            Want instant built-in AI? Claim 9 free starter credits or grab a non-expiring pack —
             or plug in your own API key at $0 app fee forever.
           </p>
           <div className="mt-5 flex flex-wrap gap-2">
             <Sticker tone="ink">ZERO SUBSCRIPTIONS</Sticker>
-            <Sticker>5 FREE STARTER CREDITS</Sticker>
+            <Sticker>9 FREE STARTER CREDITS</Sticker>
             <Sticker tone="blue">OPTIONAL PACKS NEVER EXPIRE</Sticker>
           </div>
         </div>
@@ -105,7 +105,7 @@ export default function PricingPage() {
             </div>
             <h2 className="mt-4 text-3xl font-black tracking-tight">Choose how you power AI</h2>
             <p className="mt-2 text-[15px] leading-relaxed text-white/75">
-              Use hosted Widget AI with zero setup (5 free starter credits, optional non-expiring
+              Use hosted Widget AI with zero setup (9 free starter credits, optional non-expiring
               packs of 60 / 240 / 800 credits) or connect your own key directly from iOS Keychain.
             </p>
             <div className="mt-6 grid grid-cols-3 gap-2.5 text-sm">

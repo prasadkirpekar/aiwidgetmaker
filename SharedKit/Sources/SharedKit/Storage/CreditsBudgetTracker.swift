@@ -15,13 +15,16 @@ public enum CreditsError: Error, Equatable, Sendable {
 }
 
 public enum CreditCost {
-    public static let starterGrant = 5
-    public static let buildOrEdit = 1
+    public static let starterGrant = 9
+    public static let newBuild = 3
+    public static let edit = 1
+    public static let buildOrEdit = 3
     public static let refreshOrAsk = 1
     public static let local = 0
-    public static func cost(tier: AITaskTier, mode: AIMode) -> Int {
+    public static func cost(tier: AITaskTier, mode: AIMode, isEdit: Bool = false) -> Int {
         if mode == .byok { return 0 }
-        return tier == .builder ? buildOrEdit : refreshOrAsk
+        if tier == .builder { return isEdit ? edit : newBuild }
+        return refreshOrAsk
     }
 }
 
@@ -31,10 +34,10 @@ public enum CreditLedgerLogic {
         guard balance >= cost else { throw CreditsError.insufficientCredits(required: cost, balance: balance) }
         return balance - cost
     }
-    public static func deduct(balance: Int, tier: AITaskTier, mode: AIMode) throws -> Int {
-        try deduct(balance: balance, cost: CreditCost.cost(tier: tier, mode: mode))
+    public static func deduct(balance: Int, tier: AITaskTier, mode: AIMode, isEdit: Bool = false) throws -> Int {
+        try deduct(balance: balance, cost: CreditCost.cost(tier: tier, mode: mode, isEdit: isEdit))
     }
-    /// Silent 5-credit starter grant, once per install (LLD §8.2).
+    /// Silent 9-credit starter grant, once per install (LLD §8.2).
     public static func ensureStarterGrant(balance: Int, defaults: UserDefaults) -> (balance: Int, granted: Bool) {
         guard !defaults.bool(forKey: "credits.starter_claimed") else { return (balance, false) }
         defaults.set(true, forKey: "credits.starter_claimed")

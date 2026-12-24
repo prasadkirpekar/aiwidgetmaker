@@ -72,25 +72,28 @@ struct StudioModelMenu: View {
                     ForEach(connected) { provider in
                         let isActiveProvider = coordinator.mode == .byok && activeProvider?.providerId == provider.providerId
                         if provider.availableModels.count > 1 {
+                            let topId = AIProviderConfig.pickDefaultBuilder(from: provider.availableModels, provider: provider.providerId)
                             Menu {
                                 ForEach(displayedModels(for: provider)) { option in
                                     let isSelected = isActiveProvider && provider.builderModel == option.id
+                                    let menuTitle = option.id == topId ? "\(option.displayName) · Recommended" : option.displayName
                                     Button {
                                         coordinator.selectActiveProvider(provider.providerId, builderModel: option.id)
                                     } label: {
                                         if isSelected {
-                                            Label(option.displayName, systemImage: "checkmark")
+                                            Label(menuTitle, systemImage: "checkmark")
                                         } else {
-                                            Text(option.displayName)
+                                            Text(menuTitle)
                                         }
                                     }
                                 }
                                 Divider()
                                 Button {
                                     coordinator.selectActiveProvider(provider.providerId)
-                                    coordinator.path.append(.byokProvider(providerId: provider.providerId.rawValue))
+                                    coordinator.activeView = .settings
+                                    coordinator.settingsPath = [.aiProvider, .byokProvider(providerId: provider.providerId.rawValue)]
                                 } label: {
-                                    Label("Browse All \(provider.providerId.displayName) Models…", systemImage: "list.bullet")
+                                    Label("All \(provider.providerId.displayName) Models…", systemImage: "list.bullet")
                                 }
                             } label: {
                                 if isActiveProvider {
@@ -157,13 +160,16 @@ struct StudioModelMenu: View {
     }
 
     private func displayedModels(for provider: AIProviderConfig) -> [AIModelOption] {
-        var list = Array(provider.availableModels.prefix(15))
-        if !provider.builderModel.isEmpty,
-           !list.contains(where: { $0.id == provider.builderModel }),
-           let selectedOption = provider.availableModels.first(where: { $0.id == provider.builderModel }) {
-            list.insert(selectedOption, at: 0)
-            if list.count > 15 { list.removeLast() }
+        let tiers = AIProviderConfig.groupedModelsByTier(provider.availableModels, provider: provider.providerId)
+        var curated = Array((tiers.recommended + tiers.balanced).prefix(6))
+        if curated.isEmpty {
+            curated = Array(provider.availableModels.prefix(6))
         }
-        return list
+        if !provider.builderModel.isEmpty,
+           !curated.contains(where: { $0.id == provider.builderModel }),
+           let selectedOption = provider.availableModels.first(where: { $0.id == provider.builderModel }) {
+            curated.insert(selectedOption, at: 0)
+        }
+        return curated
     }
 }

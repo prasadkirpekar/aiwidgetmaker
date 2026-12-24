@@ -37,6 +37,16 @@ public enum KeychainStore {
         return [withKey, plain]
     }
 
+    #if targetEnvironment(simulator)
+    private static var simFallbackDefaults: UserDefaults {
+        UserDefaults(suiteName: "group.app.aiwidgetmaker.shared") ?? .standard
+    }
+
+    private static func simFallbackKey(service: String, key: String) -> String {
+        "sim.keychain.\(service).\(key)"
+    }
+    #endif
+
     @discardableResult
     public static func save(service: String = "app.aiwidgetmaker", key: String, value: String) -> Bool {
         saveStatus(service: service, key: key, value: value) == errSecSuccess
@@ -70,6 +80,13 @@ public enum KeychainStore {
                 log.error("add failed key=\(key, privacy: .public) query=\(index) status=\(addStatus)")
             }
         }
+        #if targetEnvironment(simulator)
+        if lastStatus == errSecMissingEntitlement {
+            simFallbackDefaults.set(value, forKey: simFallbackKey(service: service, key: key))
+            log.debug("saved key=\(key, privacy: .public) via simulator fallback (OSStatus -34018)")
+            return errSecSuccess
+        }
+        #endif
         return lastStatus
     }
 
@@ -84,15 +101,27 @@ public enum KeychainStore {
                 return s
             }
         }
+        #if targetEnvironment(simulator)
+        return simFallbackDefaults.string(forKey: simFallbackKey(service: service, key: key))
+        #else
         return nil
+        #endif
     }
 
     @discardableResult
     public static func delete(service: String = "app.aiwidgetmaker", key: String) -> Bool {
+        var deleted = false
         for q in queries(service: service, key: key) {
-            if SecItemDelete(q as CFDictionary) == errSecSuccess { return true }
+            if SecItemDelete(q as CFDictionary) == errSecSuccess { deleted = true }
         }
-        return false
+        #if targetEnvironment(simulator)
+        let fbKey = simFallbackKey(service: service, key: key)
+        if simFallbackDefaults.object(forKey: fbKey) != nil {
+            simFallbackDefaults.removeObject(forKey: fbKey)
+            deleted = true
+        }
+        #endif
+        return deleted
     }
 
     public static func exists(service: String = "app.aiwidgetmaker", key: String) -> Bool {

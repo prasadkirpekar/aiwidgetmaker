@@ -20,9 +20,9 @@ public final class StoreKitCreditsManager {
     }
 
     public static let fallbackPacks: [Pack] = [
-        Pack(id: "pack-300", productID: "app.aiwidgetmaker.credits.300", credits: 60, title: "Starter Pack · 60 Credits", subtitle: "Build or edit 60 AI widgets", priceLabel: "$1.99", badge: nil),
-        Pack(id: "pack-1200", productID: "app.aiwidgetmaker.credits.1200", credits: 240, title: "Creator Pack · 240 Credits", subtitle: "Best value — 240 AI builds & edits", priceLabel: "$4.99", badge: "Best Value"),
-        Pack(id: "pack-4000", productID: "app.aiwidgetmaker.credits.4000", credits: 800, title: "Power Pack · 800 Credits", subtitle: "800 AI builds & edits", priceLabel: "$9.99", badge: nil),
+        Pack(id: "pack-300", productID: "app.aiwidgetmaker.credits.300", credits: 60, title: "Starter Pack · 60 Credits", subtitle: "20 new builds or 60 edits", priceLabel: "$1.99", badge: nil),
+        Pack(id: "pack-1200", productID: "app.aiwidgetmaker.credits.1200", credits: 240, title: "Creator Pack · 240 Credits", subtitle: "80 new builds or 240 edits", priceLabel: "$4.99", badge: "Best Value"),
+        Pack(id: "pack-4000", productID: "app.aiwidgetmaker.credits.4000", credits: 800, title: "Power Pack · 800 Credits", subtitle: "266 new builds or 800 edits", priceLabel: "$9.99", badge: nil),
     ]
     public static let productIDs = fallbackPacks.map(\.productID)
 

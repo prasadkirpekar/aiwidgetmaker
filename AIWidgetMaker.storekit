@@ -11,7 +11,7 @@
         {
           "locale": "en_US",
           "displayName": "Starter Pack · 60 Credits",
-          "description": "Build or edit 60 AI widgets."
+          "description": "20 new widgets or 60 edits."
         }
       ]
     },
@@ -24,7 +24,7 @@
         {
           "locale": "en_US",
           "displayName": "Creator Pack · 240 Credits",
-          "description": "Best value — 240 AI builds & edits."
+          "description": "Best value — 80 new widgets or 240 edits."
         }
       ]
     },
@@ -37,7 +37,7 @@
         {
           "locale": "en_US",
           "displayName": "Power Pack · 800 Credits",
-          "description": "800 AI builds & edits."
+          "description": "Up to 266 new widgets or 800 edits."
         }
       ]
     }

@@ -29,14 +29,14 @@ struct AppleSignInSheet: View {
                     VStack(spacing: 6) {
                         Text("Sign in for Widget AI")
                             .font(.system(size: 24, weight: .bold))
-                        Text("Claim 5 free starter credits and keep your balance safely synced across reinstalls and devices.")
+                        Text("Claim \(CreditCost.starterGrant) free starter credits and keep your balance safely synced across reinstalls and devices.")
                             .font(.system(size: 14))
                             .foregroundStyle(.secondary)
                             .multilineTextAlignment(.center)
                     }
 
                     VStack(alignment: .leading, spacing: 10) {
-                        benefitRow(icon: "gift.fill", tint: Color(hex: 0x16A34A), text: "5 free starter credits per Apple Account")
+                        benefitRow(icon: "gift.fill", tint: Color(hex: 0x16A34A), text: "\(CreditCost.starterGrant) free starter credits per Apple Account")
                         benefitRow(icon: "lock.shield.fill", tint: Color(hex: 0x2563EB), text: "No email or name requested — anonymous ID only")
                         benefitRow(icon: "arrow.triangle.2.circlepath", tint: Color(hex: 0x7C3AED), text: "Credits stay protected if you reinstall or upgrade")
                     }

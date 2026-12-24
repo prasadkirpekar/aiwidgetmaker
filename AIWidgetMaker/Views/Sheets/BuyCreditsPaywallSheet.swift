@@ -18,7 +18,7 @@ struct BuyCreditsPaywallSheet: View {
                     PillBadge(text: "No Subscriptions · Credits Never Expire", tone: "green")
                     VStack(alignment: .leading, spacing: 3) {
                         Text("\(coordinator.credits) \(coordinator.credits == 1 ? "Credit" : "Credits") Remaining").font(.system(size: 22, weight: .heavy))
-                        Text("Includes 5 free credits on sign-in").font(.system(size: 14)).foregroundStyle(.secondary)
+                        Text("Includes \(CreditCost.starterGrant) free credits on sign-in").font(.system(size: 14)).foregroundStyle(.secondary)
                     }
                     .padding(14).frame(maxWidth: .infinity, alignment: .leading)
                     .background(RoundedRectangle(cornerRadius: 14).fill(Color.secondary.opacity(0.08)))
@@ -55,7 +55,7 @@ struct BuyCreditsPaywallSheet: View {
 
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Credit Usage Breakdown").font(.system(size: 14, weight: .bold))
-                        Text("• 1 credit to build or edit a widget with Widget AI\n• Templates & manual customization are always free")
+                        Text("• \(CreditCost.newBuild) credits to build a new widget with Widget AI\n• \(CreditCost.edit) credit to edit or tweak an existing widget\n• Templates & manual customization are always free")
                             .font(.system(size: 14)).foregroundStyle(.secondary)
                     }
                     .padding(14).frame(maxWidth: .infinity, alignment: .leading)

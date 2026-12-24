@@ -33,6 +33,19 @@ public enum AIServiceError: Error, LocalizedError, Equatable, Sendable {
         }
     }
     public var errorDescription: String? { message }
+    /// Preserves raw JSON/validation/decoding details for internal AI repair retries
+    /// while keeping `message` / `errorDescription` friendly for end-user UI.
+    public var diagnosticDescription: String {
+        switch self {
+        case .malformedJSON(let detail):
+            return detail.isEmpty ? "Invalid WidgetSpec JSON" : detail
+        case .httpStatus(let code, let detail):
+            if let detail, !detail.isEmpty { return "HTTP \(code): \(detail)" }
+            return "HTTP \(code)"
+        default:
+            return message
+        }
+    }
 }
 
 /// Maps underlying errors to short user-facing strings. Never dumps raw
@@ -167,27 +180,56 @@ public enum AISystemPrompt {
         if isEdit {
             outputRules = """
             Output ONLY raw JSON (no markdown/prose).
-            For style, theme, font, title, border, pattern, color, size, or snapshot-value edits that keep the same rootNode layout, return a small merge patch:
+            KEEP the existing preferredFamily unless the user explicitly asks to resize (small/medium/large).
+            For style, theme, font, title, border, pattern, color, size, or snapshot-value edits that keep the same rootNode/slots layout, return a small merge patch:
             {"specPatch":{...changed WidgetSpec fields...},"snapshotPatch":{...changed snapshot keys...}}
             (Set an optional field to null in specPatch to clear it. Omit snapshotPatch if snapshot values don't change.)
-            When changing rootNode layout/nodes, return full: {"spec":<WidgetSpec>,"initialSnapshot":<WidgetSnapshot>}
+            When changing layout/slots/rootNode structure, return full: {"designBrief":{"palette":"...","voice":"...","hero":"...","interaction":"..."},"spec":<WidgetSpec>,"initialSnapshot":<WidgetSnapshot>}
             """
         } else {
-            outputRules = "Output ONLY raw JSON (no markdown/prose): {\"spec\":<WidgetSpec>,\"initialSnapshot\":<WidgetSnapshot>}"
+            outputRules = """
+            Output ONLY raw JSON (no markdown/prose) starting with a concise 4-field art-direction plan before spec:
+            {"designBrief":{"palette":"<bespoke dual-tone gradient or editorial theme matching topic>","voice":"<matched fontDesign>","hero":"<1 crisp ink focal metric + 1 visual centerpiece, zero duplicate numbers>","interaction":"<live tap/computed feedback>"},"spec":<WidgetSpec>,"initialSnapshot":<WidgetSnapshot>}
+            """
         }
 
         var parts: [String] = [
-            "AIWidgetMaker WidgetKit AST compiler.",
+            "You are an Apple Design Award iOS WidgetKit Art Director & AST compiler. Every widget must deliver an instant 'aha!' first-party look.",
             outputRules,
             """
-            WidgetSpec: schemaVersion(1, required), id(keep on edit), title(<=32c), kind(meeting|launch|pickleball|water|github|custom), surfaceTheme(adaptive|obsidian|slate|cream|cobalt|berry|lime|teal|sky|amber|plum|emerald), backgroundGradientTo?(theme), accentColor?(ColorToken), typographyScale?(normal|large), fontDesign?(system|rounded|serif|monospaced|avenirNext|futura|georgia|helveticaNeue|americanTypewriter|menlo|copperplate|optima), customBgHex?(#RRGGBB), customBgEndHex?(#RRGGBB), customInkHex?(#RRGGBB), gradientDirection?(vertical|diagonal|horizontal|radial), borderStyle?(none|thin|bold|inset|glow), backgroundPattern?(none|dots|grid|stripes), preferredFamily?(small|medium|large), showProgress?(bool), refreshPolicy?({mode:"local"|"aiSummary",cadence:"autoIOS"|"hourly"|"manualTap"|"whenUnlocked"}), dataSourceBindings?([{sourceType:\(sourceTypes.joined(separator: "|")),sourceId?,fieldMap?,readOnly?}]), allowedDomains?([host] for openURL), accessorySummary?({title,titleBindKey?,subtitle?,subtitleBindKey?,sfSymbol?}), computed?({key:{op,args}}, max12: add|sub|mul|div|min|max|round|coalesce|concat|if|length|countWhere), layout?(heroMetric|splitRing|chartCard|checklistCard|countdownHero|custom), slots?({header?,primary?,secondary?,actions?,footer?}), components?({name:WidgetNode}, max16), rootNode?(depth<=6,nodes<=40 after component expansion).
-            Prefer layout+slots (omit rootNode) for balanced S/M/L reflow; use rootNode for bespoke multi-panel boards. Use computed for live derived values (e.g. remaining=max(0,goal-ml)).
+            WidgetSpec: schemaVersion(1, required), id(keep on edit), title(<=32c), kind(meeting|launch|pickleball|water|github|custom), surfaceTheme(adaptive|obsidian|slate|cream|cobalt|berry|lime|teal|sky|amber|plum|emerald), backgroundGradientTo?(theme), accentColor?(ColorToken), typographyScale?(normal|large), fontDesign?(system|rounded|serif|monospaced|avenirNext|futura|georgia|helveticaNeue|americanTypewriter|menlo|copperplate|optima), customBgHex?(#RRGGBB), customBgEndHex?(#RRGGBB), customInkHex?(#RRGGBB), gradientDirection?(vertical|diagonal|horizontal|radial), borderStyle?(none|thin|bold|inset|glow), backgroundPattern?(none|dots|grid|stripes), preferredFamily?(small|medium|large), showProgress?(bool), refreshPolicy?({mode:"local"|"aiSummary",cadence:"autoIOS"|"hourly"|"manualTap"|"whenUnlocked"}), dataSourceBindings?([{sourceType:\(sourceTypes.joined(separator: "|")),sourceId?,fieldMap?,readOnly?}]), allowedDomains?([host] for openURL), accessorySummary?({title,titleBindKey?,subtitle?,subtitleBindKey?,sfSymbol?}), computed?({key:{op,args}}, max12), layout?(heroMetric|splitRing|chartCard|checklistCard|countdownHero|custom), slots?({header?,primary?,secondary?,actions?,footer?}), components?({name:WidgetNode}, max16), rootNode?(depth<=6,nodes<=40 after component expansion).
+            STRICT computed syntax (never omit $bind or $expr!):
+            - Ops: add|sub|mul|div|min|max|round|coalesce|concat|if|length|countWhere (max 6 args per op, depth <= 6).
+            - EVERY operand MUST be a literal (number/string/bool/null), {"$bind":"snapshotOrComputedKey"}, or {"$expr":{"op":"...","args":[...]}}. NEVER write bare {"op":...} inside args or bare key strings!
+            - countWhere ONLY works on checklist keys (initialSnapshot.checklists): {"op":"countWhere","args":[{"$bind":"habits"},true]}. NEVER use countWhere on numberArrays or subtract ISO date strings!
+            - length works on checklists/stringArrays/numberArrays/strings: {"op":"length","args":[{"$bind":"habits"}]}.
             ColorToken: ink|muted|accent|blue|indigo|purple|pink|coral|red|orange|amber|yellow|lime|green|mint|teal|cyan.
-            Composition: component(name) reuses spec.components trees; missing names and cycles are invalid. when(condition,show,otherwise?) uses only exists, stringEquals, numberAtLeast, numberAtMost, allOf, anyOf, and not expression ops. Conditions read WidgetSnapshot and do not execute code.
+            Composition: component(name) reuses spec.components trees. when(condition,show,otherwise?) uses exists, stringEquals, numberAtLeast, numberAtMost, allOf, anyOf, not.
             Nodes (JSON {"type":"<name>",...}, ?=optional): \(nodes.joined(separator: "; ")).
             Actions (JSON {"type":"<name>",...}): \(actions.joined(separator: "; ")).
-            WidgetSnapshot: {strings:{},numbers:{},stringArrays:{},numberArrays:{},timestamps:{ISO8601},checklists:{key:[{label,done}]}}. Populate all used bindKeys.
-            Size budget: small(170x170,<=3 rows), medium(360x170,<=4 rows), large(360x360,<=6 rows,fit inside 330pt height).
+            WidgetSnapshot: {strings:{},numbers:{},stringArrays:{},numberArrays:{},timestamps:{ISO8601},checklists:{key:[{label,done}]}}. Populate EVERY bindKey, valuesBindKey, itemsBindKey, timestampBindKey, and {placeholder} used!
+            Apple Design Award Art-Direction & Craft Rules:
+            1. CURATED ATMOSPHERE & DEPTH (NO LAZY FLAT OBSIDIAN): Pick palettes & fonts tailored to the topic!
+               - Editorial / Quotes / Reading / Routines: warm paper cream ("surfaceTheme":"cream", customBgHex:"FBF7EE", customBgEndHex:"F2EAD7", customInkHex:"1C1917", borderStyle:"inset", fontDesign:"georgia" or "optima").
+               - Wellness / Hydration / Running: lush dual-tone gradients (surfaceTheme:"emerald", backgroundGradientTo:"teal", accentColor:"mint", fontDesign:"rounded") or deep ocean (customBgHex:"0C4A6E", customBgEndHex:"1E3A8A", customInkHex:"F0F9FF", accentColor:"cyan").
+               - Travel / Launches / Events: rich twilight gradient (surfaceTheme:"cobalt" or "berry", backgroundGradientTo:"plum", accentColor:"amber" or "cyan", fontDesign:"futura").
+               - Finance / Dev / Telemetry / Coffee Lab: sleek dark slate gradient (customBgHex:"141720", customBgEndHex:"1E2433", customInkHex:"F8FAFC", borderStyle:"thin", fontDesign:"avenirNext" or "menlo").
+               - Sports / Scoreboards: vibrant court lime (surfaceTheme:"lime", accentColor:"green", fontDesign:"rounded" or "futura").
+               - Use surfaceColor on inner vStack/hStack containers to create subtle frosted bento sub-cards when grouping stats or controls!
+            2. CRISP TYPOGRAPHY HIERARCHY & UNITS:
+               - OMIT color (or set color:"ink") on primary .metric and .headline text so hero numbers render in crisp white/dark ink! Reserve accentColor and semantic hues (coral, mint, amber, cyan, purple) for icons, kickers, badges, rings, charts, and primary buttons.
+               - ALWAYS include units directly in content (e.g. "{totalKm} km", "${spent}", "{mg} mg") and DO NOT set bindKey on text/badge when content/label already uses {placeholder} interpolation!
+            3. SINGLE HERO FOCAL POINT (ZERO REDUNDANCY):
+               - NEVER display the same metric/ratio twice: use EITHER progressRing OR progressBar (never both!), and NEVER repeat the headline number inside the top-right badge (use contextual badges like "Today", "7-Day", "{doneCount}/{totalCount}", or deltaBadge instead).
+            4. TRUE IPHONE GEOMETRY & SHELLS (DEFAULT preferredFamily TO "medium" unless user asks for small/compact or needs a 2-band large board!):
+               - small (158x158, <=3 rows): ONLY when user asks for small/compact; layout:"heroMetric" with 1 crisp metric/countdown + optional full-width bottom actionButton in slots.actions; NO checklist/quickAddRow/bulletList/labeled stepper/barChart>5 bars.
+               - medium (338x158, 2.1:1 wide — DEFAULT FOR MOST WIDGETS including quotes, counters, rings, charts, QR cards, and 4-item checklists): layout:"splitRing" renders a true 2-column split (header + metric + actions on left; large 82pt progressRing/activityRings/arc gauge centered on right); layout:"chartCard" pairs header + metric above barChart/sparkline/heatmap/stackedBar; layout:"checklistCard" renders an equal-width 2x2 habit bento grid; or use custom hStack (<=3 rows per column, qrCode size<=76) of surfaceColor bento cards for bespoke tools (QR, dial-in, boarding pass).
+               - large (338x345): use ONLY when pairing 2 rich bands (e.g. countdownHero + packing checklist of <=6 items, hero metric + barChart + checklist/calendar); otherwise prefer medium.
+            5. PURPOSEFUL INTERACTIVITY:
+               - Checklists are directly tappable per item — NEVER add a "+1" actionButton on a checklist widget!
+               - Use actionButton (style:"primary") for a single +N increment; use quickAddRow ONLY for 2-3 distinct amounts (e.g. [250, 500]); include an Undo pill (action.type:"undoCounter") ONLY when a counter/score button exists.
+               - Seed realistic 55-75% progress (1-2 checklist items done, realistic 7-day series) unless user asks for zero. No instructional filler ("Tap to...").
+               - For relativeDate countdowns, compute an exact future ISO8601 UTC timestamp relative to Current UTC (use style:"relative").
             """,
         ]
 
@@ -197,8 +239,19 @@ public enum AISystemPrompt {
 
         if !isEdit {
             parts.append("""
-            Example:
-            {"spec":{"schemaVersion":1,"id":"w-custom-read","title":"Reading Goal","surfaceTheme":"obsidian","accentColor":"purple","accessorySummary":{"title":"{pages}/{goal} pages","sfSymbol":"book.fill"},"rootNode":{"type":"vStack","spacing":8,"alignment":"leading","children":[{"type":"hStack","spacing":6,"children":[{"type":"icon","sfSymbol":"book.fill","size":13,"color":"purple","chip":true},{"type":"text","content":"READING","style":"kicker","color":"purple"},{"type":"spacer"},{"type":"actionButton","label":"+10p","style":"primary","color":"cyan","action":{"type":"incrementCounter","counterKey":"pages","step":10,"maxValue":500}}]},{"type":"text","content":"{pages} of {goal} pages","style":"headline","maxLines":1},{"type":"progressBar","valueBindKey":"pages","goalBindKey":"goal","label":"Monthly target","color":"mint"}]}},"initialSnapshot":{"numbers":{"pages":120,"goal":300}}}
+            Showcase Examples:
+            1) Atmospheric Emerald->Teal Hydration (2-column splitRing + crisp ink metric + live computed + Undo):
+            {"designBrief":{"palette":"Emerald-to-teal gradient with crisp white ink and mint ring","voice":"rounded","hero":"5 of 8 cups ink headline paired with 82pt mint progressRing","interaction":"Tap +1 cup or +2 cups with live remaining count and Undo"},"spec":{"schemaVersion":1,"id":"w-water","title":"Daily Hydration","kind":"water","surfaceTheme":"emerald","backgroundGradientTo":"teal","accentColor":"mint","fontDesign":"rounded","preferredFamily":"medium","computed":{"remaining":{"op":"max","args":[0,{"$expr":{"op":"sub","args":[{"$bind":"goal"},{"$bind":"cups"}]}}]},"status":{"op":"if","args":[{"$bind":"remaining"},{"$expr":{"op":"concat","args":[{"$bind":"remaining"}," cups to goal"]}},"Daily goal reached"]}},"layout":"splitRing","slots":{"header":{"type":"hStack","spacing":6,"children":[{"type":"icon","sfSymbol":"drop.fill","size":13,"color":"mint","chip":true},{"type":"text","content":"HYDRATION","style":"kicker","color":"mint"},{"type":"spacer"},{"type":"when","condition":{"op":"numberAtLeast","key":"cups","value":8},"show":{"type":"badge","label":"Done","color":"mint"},"otherwise":{"type":"actionButton","label":"Undo","style":"undoPill","action":{"type":"undoCounter","historyKey":"undoStack"}}}]},"primary":{"type":"vStack","spacing":2,"alignment":"leading","children":[{"type":"text","content":"{cups} of {goal} cups","style":"headline","maxLines":1},{"type":"text","content":"{status}","style":"caption","color":"muted"}]},"secondary":{"type":"progressRing","valueBindKey":"cups","goalBindKey":"goal","unitLabel":"cups","color":"mint"},"actions":{"type":"actionButton","label":"+1 cup","style":"primary","color":"mint","action":{"type":"incrementCounter","counterKey":"cups","step":1,"maxValue":12}}}},"initialSnapshot":{"numbers":{"cups":5,"goal":8}}}
+            2) Midnight Slate Telemetry Bar Chart (chartCard + avenirNext + deltaBadge + tracked bars):
+            {"designBrief":{"palette":"Deep slate-to-indigo gradient with cyan bars and mint peak highlight","voice":"avenirNext","hero":"31.4 km crisp white metric with +14% delta badge above 7-day barChart","interaction":"Read-only weekly distance breakdown"},"spec":{"schemaVersion":1,"id":"w-run","title":"Weekly Run","kind":"custom","surfaceTheme":"slate","customBgHex":"131826","customBgEndHex":"1E293B","customInkHex":"F8FAFC","gradientDirection":"diagonal","borderStyle":"thin","accentColor":"cyan","fontDesign":"avenirNext","preferredFamily":"medium","layout":"chartCard","slots":{"header":{"type":"hStack","spacing":6,"children":[{"type":"icon","sfSymbol":"figure.run","size":13,"color":"cyan","chip":true},{"type":"text","content":"WEEKLY RUN","style":"kicker","color":"cyan"},{"type":"spacer"},{"type":"deltaBadge","valueBindKey":"deltaPct","suffix":"%","positiveColor":"mint","negativeColor":"coral"}]},"primary":{"type":"text","content":"{totalKm} km","style":"metric","maxLines":1},"footer":{"type":"text","content":"7-day total","style":"caption","color":"muted"},"secondary":{"type":"barChart","valuesBindKey":"dailyKm","labelsBindKey":"days","maxBars":7,"color":"cyan","highlightColor":"mint"}}},"initialSnapshot":{"numbers":{"totalKm":31.4,"deltaPct":14},"stringArrays":{"days":["M","T","W","T","F","S","S"]},"numberArrays":{"dailyKm":[4.2,5.4,2.1,6.5,4.0,7.2,2.0]}}}
+            3) Warm Editorial Linen Checklist (checklistCard + warm cream gradient + countWhere + 2x2 bento tiles):
+            {"designBrief":{"palette":"Warm editorial linen paper gradient with deep espresso ink and teal checks","voice":"rounded","hero":"2x2 equal-width habit tiles under segmented progress dots","interaction":"Tap any habit tile to toggle completion and live 2/4 badge"},"spec":{"schemaVersion":1,"id":"w-morning","title":"Morning Ritual","kind":"custom","surfaceTheme":"cream","customBgHex":"FBF7EE","customBgEndHex":"F2EAD7","customInkHex":"1C1917","gradientDirection":"vertical","borderStyle":"inset","accentColor":"teal","fontDesign":"rounded","preferredFamily":"medium","computed":{"doneCount":{"op":"countWhere","args":[{"$bind":"habits"},true]},"totalCount":{"op":"length","args":[{"$bind":"habits"}]}},"layout":"checklistCard","slots":{"header":{"type":"hStack","spacing":6,"children":[{"type":"icon","sfSymbol":"sun.max.fill","size":13,"color":"amber","chip":true},{"type":"text","content":"MORNING RITUAL","style":"kicker","color":"teal"},{"type":"spacer"},{"type":"badge","label":"{doneCount} of {totalCount}","color":"teal"}]},"secondary":{"type":"dotMatrix","totalDots":4,"completedBindKey":"doneCount","totalBindKey":"totalCount","color":"teal"},"primary":{"type":"checklist","itemsBindKey":"habits","checkedColor":"teal"}}},"initialSnapshot":{"checklists":{"habits":[{"label":"Hydrate","done":true},{"label":"10m Mobility","done":true},{"label":"Meditate","done":false},{"label":"Top 3 Plan","done":false}]}}}
+            4) Twilight Voyage Countdown + Packing List (Large countdownHero + cobalt->plum gradient + no bogus button):
+            {"designBrief":{"palette":"Twilight cobalt-to-plum gradient with warm amber accents","voice":"futura","hero":"18 days display countdown above tappable packing checklist","interaction":"Tap packing rows directly; live remaining items subtitle"},"spec":{"schemaVersion":1,"id":"w-tokyo","title":"Tokyo Trip","kind":"launch","surfaceTheme":"cobalt","backgroundGradientTo":"plum","accentColor":"amber","fontDesign":"futura","preferredFamily":"large","computed":{"doneCount":{"op":"countWhere","args":[{"$bind":"packing"},true]},"totalCount":{"op":"length","args":[{"$bind":"packing"}]},"leftCount":{"op":"sub","args":[{"$bind":"totalCount"},{"$bind":"doneCount"}]},"packStatus":{"op":"if","args":[{"$bind":"leftCount"},{"$expr":{"op":"concat","args":[{"$bind":"leftCount"}," items left to pack"]}},"All packed & ready"]}},"layout":"countdownHero","slots":{"header":{"type":"hStack","spacing":6,"children":[{"type":"icon","sfSymbol":"airplane.departure","size":13,"color":"amber","chip":true},{"type":"text","content":"TOKYO VOYAGE","style":"kicker","color":"amber"},{"type":"spacer"},{"type":"badge","label":"{doneCount}/{totalCount} packed","color":"cyan"}]},"primary":{"type":"vStack","spacing":3,"alignment":"leading","children":[{"type":"relativeDate","timestampBindKey":"tripDate","style":"relative","fallbackText":"18 days"},{"type":"text","content":"{packStatus}","style":"caption","color":"muted"}]},"secondary":{"type":"checklist","itemsBindKey":"packing","checkedColor":"mint"}}},"initialSnapshot":{"timestamps":{"tripDate":"2027-01-11T09:00:00Z"},"checklists":{"packing":[{"label":"Passport & QR","done":true},{"label":"JR Rail Pass","done":true},{"label":"Power adapter","done":false},{"label":"Camera batteries","done":false},{"label":"Walking shoes","done":false}]}}}
+            5) Bespoke Frosted Bento Card (custom 2-column surfaceColor bento sub-card + menlo + stepper + statePicker):
+            {"designBrief":{"palette":"Rich espresso-charcoal gradient with warm amber accents and frosted inner bento card","voice":"menlo","hero":"Split dial-in station: dose/yield ratio card left + stepper & taste selector right","interaction":"Adjust dose grams via stepper and log shot taste profile"},"spec":{"schemaVersion":1,"id":"w-espresso","title":"Espresso Dial-In","kind":"custom","surfaceTheme":"obsidian","customBgHex":"1A1412","customBgEndHex":"29201B","customInkHex":"FAF5F0","gradientDirection":"diagonal","borderStyle":"thin","accentColor":"amber","fontDesign":"menlo","preferredFamily":"medium","computed":{"yieldG":{"op":"mul","args":[{"$bind":"dose"},2]}},"rootNode":{"type":"vStack","spacing":7,"alignment":"leading","children":[{"type":"hStack","spacing":6,"children":[{"type":"icon","sfSymbol":"cup.and.saucer.fill","size":13,"color":"amber","chip":true},{"type":"text","content":"DIAL-IN LAB","style":"kicker","color":"amber"},{"type":"spacer"},{"type":"badge","label":"1:2 Ratio","color":"amber"}]},{"type":"hStack","spacing":10,"children":[{"type":"vStack","spacing":2,"alignment":"leading","surfaceColor":"amber","children":[{"type":"text","content":"{dose}g : {yieldG}g","style":"headline","maxLines":1},{"type":"text","content":"28s · 93°C","style":"caption","color":"muted"}]},{"type":"vStack","spacing":6,"alignment":"leading","children":[{"type":"stepper","counterKey":"dose","step":0.5,"minValue":14,"maxValue":22,"unitLabel":"g","color":"amber"},{"type":"statePicker","stateKey":"taste","options":["Sour","Sweet","Bitter"],"color":"mint"}]}]}]}},"initialSnapshot":{"strings":{"taste":"Sweet"},"numbers":{"dose":18}}}
+            6) Court-Lime Scoreboard (lime + 2 semantic scoreGrid hues + Undo):
+            {"designBrief":{"palette":"Vibrant court lime surface with emerald Wins and coral Losses tiles","voice":"rounded","hero":"Full-height dual tap-to-score tiles with live Undo","interaction":"Tap Wins or Losses tile to increment; Undo reverses last point"},"spec":{"schemaVersion":1,"id":"w-pickle","title":"Pickleball","kind":"pickleball","surfaceTheme":"lime","accentColor":"green","fontDesign":"rounded","preferredFamily":"medium","rootNode":{"type":"vStack","spacing":6,"alignment":"leading","children":[{"type":"hStack","spacing":6,"children":[{"type":"icon","sfSymbol":"figure.pickleball","size":13,"color":"green","chip":true},{"type":"text","content":"PICKLEBALL","style":"kicker","color":"green"},{"type":"spacer"},{"type":"actionButton","label":"Undo","style":"undoPill","action":{"type":"undoCounter","historyKey":"undoStack"}}]},{"type":"scoreGrid","left":{"label":"Wins","bindKey":"wins","color":"green","action":{"type":"incrementCounter","counterKey":"wins","step":1,"maxValue":99}},"right":{"label":"Losses","bindKey":"losses","color":"coral","action":{"type":"incrementCounter","counterKey":"losses","step":1,"maxValue":99}}}]}},"initialSnapshot":{"numbers":{"wins":6,"losses":3}}}
             """)
         }
 
@@ -206,12 +259,14 @@ public enum AISystemPrompt {
     }
 
     public static let repairContract = """
-    Fix invalid WidgetSpec JSON. Output raw JSON only: {"spec":<WidgetSpec>,"initialSnapshot":<WidgetSnapshot>} (edits: {"specPatch":{...},"snapshotPatch":{...}}).
-    schemaVersion: 1; keep valid components/when.
+    Fix EVERY listed error/quality issue in the WidgetSpec JSON while keeping the user's intent. Output raw JSON only (no markdown/prose): {"spec":<WidgetSpec>,"initialSnapshot":<WidgetSnapshot>} (edits: {"specPatch":{...},"snapshotPatch":{...}}).
+    schemaVersion: 1; title <= 32 chars.
+    STRICT computed syntax: EVERY operand MUST be a literal, {"$bind":"key"}, or {"$expr":{"op":"...","args":[...]}}. NEVER write raw {"op":...} inside args or bare key strings. countWhere ONLY targets checklists (initialSnapshot.checklists).
+    Populate EVERY bindKey, valuesBindKey, itemsBindKey, timestampBindKey, and {placeholder} in initialSnapshot (or computed).
+    Sizes: small(158x158, ~132x132pt, <=3 rows, no quickAddRow/checklist/bulletList), medium(338x158, ~312x132pt, split horizontal, activityRings size<=74, no redundant ring+bar), large(338x345, 2 clear bands).
     surfaceTheme: adaptive|obsidian|slate|cream|cobalt|berry|lime|teal|sky|amber|plum|emerald.
     ColorToken: ink|muted|accent|blue|indigo|purple|pink|coral|red|orange|amber|yellow|lime|green|mint|teal|cyan.
     fontDesign: system|rounded|serif|monospaced|avenirNext|futura|georgia|helveticaNeue|americanTypewriter|menlo|copperplate|optima.
-    borderStyle: none|thin|bold|inset|glow. backgroundPattern: none|dots|grid|stripes. gradientDirection: vertical|diagonal|horizontal|radial.
     """
 
     /// Strips nil/null values and optional fields with decode defaults. schemaVersion remains required.
@@ -356,16 +411,49 @@ public enum AISystemPrompt {
 public enum WidgetJSONParser {
     private static var isoDecoder: JSONDecoder {
         let d = JSONDecoder()
-        d.dateDecodingStrategy = .iso8601
+        d.dateDecodingStrategy = .custom { decoder in
+            let c = try decoder.singleValueContainer()
+            let str = try c.decode(String.self)
+            let f1 = ISO8601DateFormatter()
+            f1.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+            if let dt = f1.date(from: str) { return dt }
+            let f2 = ISO8601DateFormatter()
+            f2.formatOptions = [.withInternetDateTime]
+            if let dt = f2.date(from: str) { return dt }
+            throw DecodingError.dataCorruptedError(in: c, debugDescription: "Invalid ISO8601 date '\(str)'")
+        }
         return d
     }
 
-    public static func parseBuildResult(_ raw: String) throws -> WidgetBuildResult {
-        try parseBuildResult(raw, baseSpec: nil)
+    private static func formatDecodingError(_ error: Error) -> String {
+        guard let dec = error as? DecodingError else {
+            return String(describing: error)
+        }
+        switch dec {
+        case .keyNotFound(let key, let ctx):
+            return "Missing key '\(key.stringValue)' at \(codingPathString(ctx.codingPath)): \(ctx.debugDescription)"
+        case .typeMismatch(let type, let ctx):
+            return "Type mismatch (expected \(type)) at \(codingPathString(ctx.codingPath)): \(ctx.debugDescription)"
+        case .valueNotFound(let type, let ctx):
+            return "Missing value (\(type)) at \(codingPathString(ctx.codingPath)): \(ctx.debugDescription)"
+        case .dataCorrupted(let ctx):
+            return "Invalid data at \(codingPathString(ctx.codingPath)): \(ctx.debugDescription)"
+        @unknown default:
+            return String(describing: dec)
+        }
     }
 
-    public static func parseBuildResult(_ raw: String, baseSpec: WidgetSpec?) throws -> WidgetBuildResult {
-        guard let json = extractJSONObject(raw) else { throw AIServiceError.malformedJSON("no JSON object found") }
+    private static func codingPathString(_ path: [CodingKey]) -> String {
+        path.isEmpty ? "root" : path.map(\.stringValue).joined(separator: ".")
+    }
+
+    public static func parseBuildResult(_ raw: String) throws -> WidgetBuildResult {
+        try parseBuildResult(raw, baseSpec: nil, prompt: nil)
+    }
+
+    public static func parseBuildResult(_ raw: String, baseSpec: WidgetSpec?, prompt: String? = nil) throws -> WidgetBuildResult {
+        let normalizedRaw = WidgetSpecNormalizer.normalize(raw: raw, isEdit: baseSpec != nil, prompt: prompt)
+        guard let json = extractJSONObject(normalizedRaw) else { throw AIServiceError.malformedJSON("no JSON object found") }
         let data = Data(json.utf8)
         guard let topObject = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
             throw AIServiceError.malformedJSON("invalid JSON object")
@@ -392,7 +480,7 @@ public enum WidgetJSONParser {
             } catch let e as ValidationError {
                 throw AIServiceError.malformedJSON(e.message)
             } catch let e as AIServiceError { throw e }
-            catch { throw AIServiceError.malformedJSON(FriendlyError.message(for: error)) }
+            catch { throw AIServiceError.malformedJSON(formatDecodingError(error)) }
         }
 
         // Branch 2: Compact merge patch {"specPatch": {...}, "snapshotPatch": {...}}.
@@ -453,7 +541,7 @@ public enum WidgetJSONParser {
             } catch let e as ValidationError {
                 throw AIServiceError.malformedJSON(e.message)
             } catch let e as AIServiceError { throw e }
-            catch { throw AIServiceError.malformedJSON(FriendlyError.message(for: error)) }
+            catch { throw AIServiceError.malformedJSON(formatDecodingError(error)) }
         }
 
         // Branch 3: Missing both "spec" and patch keys.

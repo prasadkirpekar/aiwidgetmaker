@@ -44,6 +44,8 @@ import {
 } from "./auth";
 import { runAIModel } from "./ai";
 import { normalizeWidgetResponse } from "./normalize";
+import { checkCriticalDesignIssues, checkDesignWarnings } from "./designCheck";
+import { validateWidgetSpecObject } from "./validate";
 import {
   handleAASA,
   handleConnectorRedirect,
@@ -344,10 +346,8 @@ export default {
 
       if (url.pathname === "/v1/ai/execute") {
         const startedAt = Date.now();
-        const tier = body.tier === "builder" ? "builder" : "refresh";
         const rawMode = typeof body.mode === "string" ? body.mode : "";
         const isRepair = rawMode === "repair";
-        const cost = isRepair ? 0 : COST[tier];
 
         const rawPrompt = (typeof body.prompt === "string" ? body.prompt.trim() : "").slice(0, 800);
         const sources = Array.isArray(body.sources)
@@ -400,6 +400,15 @@ export default {
           );
         }
 
+        const cost =
+          effectiveMode === "repair"
+            ? 0
+            : effectiveMode === "build"
+              ? COST.build
+              : effectiveMode === "edit"
+                ? COST.edit
+                : COST.refresh;
+
         const logPromptText = rawPrompt || userPrompt;
         if (!userPrompt || (rawMode === "build" && !rawPrompt) || (rawMode === "edit" && !rawPrompt)) {
           return json({ error: "userPrompt required" }, 400);
@@ -418,11 +427,14 @@ export default {
         const userHash = (await sha256Hex(sub)).slice(0, 16);
 
         // 1. Exact/normalized D1 prompt cache for unlinked from-scratch builds.
+        // Ignore the default "Local Storage (...)" context line sent by iOS on every build
+        // (previously caused 0% D1 prompt cache hits since launch!).
+        const hasExternalSources = sources.some((s) => !/^local storage\b/i.test(s.trim()));
         const cacheEligible =
           effectiveMode === "build" &&
           !isRepair &&
           !currentSpecJson &&
-          sources.length === 0 &&
+          !hasExternalSources &&
           rawPrompt.length > 0;
         const normalizedPrompt = cacheEligible ? normalizePrompt(rawPrompt) : "";
         const promptHash = cacheEligible
@@ -537,7 +549,7 @@ export default {
           affinityKey = `aiwm-${SCHEMA_VERSION}-refresh`;
         }
 
-        // 4. Call AI Gateway with env-configured fallback chain, then normalize output.
+        // 4. Call AI Gateway with env-configured fallback chain, normalize, then validate BEFORE charging!
         const { content: rawContent, model } = await runAIModel(
           env,
           primaryModel,
@@ -546,7 +558,61 @@ export default {
           userPrompt,
           true
         );
-        const content = normalizeWidgetResponse(rawContent, effectiveMode, rawPrompt);
+        let content = normalizeWidgetResponse(rawContent, effectiveMode, rawPrompt);
+        let repairAttempted = false;
+        let validationErrors: string[] = [];
+
+        if (effectiveMode === "build" || effectiveMode === "repair") {
+          const checkValid = (jsonText: string): string[] => {
+            try {
+              const p = JSON.parse(jsonText) as Record<string, unknown>;
+              if (!p || typeof p !== "object" || !p.spec) return ["Response JSON must contain 'spec'."];
+              return validateWidgetSpecObject(p.spec);
+            } catch (e) {
+              return [`Invalid JSON: ${(e as Error).message}`];
+            }
+          };
+          validationErrors = checkValid(content);
+
+          // Server-side 0-credit schema repair pass before ever returning broken JSON or deducting a credit.
+          if (validationErrors.length > 0 && effectiveMode === "build") {
+            repairAttempted = true;
+            try {
+              const repairUserPrompt = `Original request: ${rawPrompt}\nErrors:\n${validationErrors.slice(0, 6).map((e) => `- ${e}`).join("\n")}\n\nFix and output ONLY valid JSON:\n${content}`;
+              const rep = await runAIModel(env, aiCfg.primary, `aiwm-${SCHEMA_VERSION}-repair`, PROMPT_REPAIR_V2, repairUserPrompt, true);
+              const normRep = normalizeWidgetResponse(rep.content, effectiveMode, rawPrompt);
+              const repErrs = checkValid(normRep);
+              if (repErrs.length === 0) {
+                content = normRep;
+                validationErrors = [];
+              }
+            } catch {
+              // Fall through to 422 refund protection below.
+            }
+          }
+
+          if (validationErrors.length > 0 && effectiveMode === "build") {
+            console.log(JSON.stringify({
+              event: "ai_execute",
+              mode: effectiveMode,
+              model,
+              valid: false,
+              repairAttempted,
+              polishAttempted: false,
+              cacheHit: false,
+              latencyMs: Date.now() - startedAt,
+              errorSample: validationErrors[0]?.slice(0, 160),
+            }));
+            return json(
+              {
+                error: "generation_failed",
+                detail: validationErrors.slice(0, 3).join("; "),
+                creditsDeducted: 0,
+              },
+              422
+            );
+          }
+        }
 
         let remaining = balance;
         if (cost > 0) {
@@ -562,8 +628,8 @@ export default {
           remaining = after ? after.credits : 0;
         }
 
-        // 4. Populate D1 cache asynchronously for valid new-build JSON responses.
-        if (cacheEligible && promptHash && isCacheableWidgetJSON(content)) {
+        // 4. Populate D1 cache asynchronously for validated single-pass builds.
+        if (cacheEligible && promptHash && isCacheableWidgetJSON(content) && validationErrors.length === 0) {
           const cacheWrite = env.DB.prepare(
             `INSERT OR REPLACE INTO ai_prompt_cache
               (prompt_hash, normalized_prompt, schema_version, response_json, model, hit_count, created_at, last_hit_at)
@@ -574,6 +640,16 @@ export default {
             .catch(() => {});
           if (ctx?.waitUntil) ctx.waitUntil(cacheWrite);
         }
+
+        console.log(JSON.stringify({
+          event: "ai_execute",
+          mode: effectiveMode,
+          model,
+          valid: validationErrors.length === 0,
+          repairAttempted,
+          cacheHit: false,
+          latencyMs: Date.now() - startedAt,
+        }));
 
         // 5. Async generation log for analytics / future fine-tuning dataset.
         logGenerationAsync(env, ctx, {

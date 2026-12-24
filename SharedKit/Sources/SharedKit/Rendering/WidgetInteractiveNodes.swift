@@ -100,7 +100,7 @@ extension DeclarativeWidgetView {
                     Text(label)
                         .font(widgetFont(size: 12 * fontScale, weight: .bold))
                         .lineLimit(1)
-                        .frame(maxWidth: .infinity, minHeight: 32)
+                        .frame(maxWidth: .infinity, minHeight: isShortHeight ? 30 : 32)
                         .background(Capsule().fill(isTinted ? colors.ink.opacity(0.16) : bg))
                         .foregroundStyle(isTinted ? colors.ink : fg)
                         .widgetAccentable(isTinted)
@@ -117,36 +117,50 @@ extension DeclarativeWidgetView {
         let activeBg = resolveColor(token)
         let activeFg = BrandSurface.contrastingInk(for: token, isLightCanvas: isLightCanvas)
 
-        if family == .small || options.count > 4 {
-            actionContainer(action: .cycleState(stateKey: stateKey, options: options)) {
-                HStack(spacing: 6) {
-                    Text(current)
-                        .font(widgetFont(size: 12 * fontScale, weight: .bold))
-                        .lineLimit(1)
-                    Image(systemName: "chevron.up.chevron.down")
-                        .font(widgetFont(size: 11, weight: .semibold))
-                }
-                .padding(.horizontal, 12)
-                .frame(minHeight: 34)
-                .background(Capsule().fill(isTinted ? colors.ink.opacity(0.20) : resolveSurface(token)))
-                .foregroundStyle(isTinted ? colors.ink : resolveColor(token))
-                .contentShape(Capsule())
+        let compactCyclePill = actionContainer(action: .cycleState(stateKey: stateKey, options: options)) {
+            HStack(spacing: 6) {
+                Circle()
+                    .fill(isTinted ? colors.ink : resolveColor(token))
+                    .frame(width: 6, height: 6)
+                Text(current)
+                    .font(widgetFont(size: 12 * fontScale, weight: .bold))
+                    .lineLimit(1)
+                Spacer(minLength: 4)
+                Image(systemName: "chevron.up.chevron.down")
+                    .font(widgetFont(size: 10.5, weight: .bold))
+                    .opacity(0.75)
             }
+            .padding(.horizontal, 12)
+            .frame(maxWidth: .infinity, minHeight: 31)
+            .background(Capsule().fill(isTinted ? colors.ink.opacity(0.20) : resolveSurface(token)))
+            .overlay(Capsule().stroke(resolveColor(token).opacity(0.28), lineWidth: 0.8))
+            .foregroundStyle(isTinted ? colors.ink : resolveColor(token))
+            .contentShape(Capsule())
+        }
+
+        if family == .small || options.count > 4 {
+            compactCyclePill
         } else {
-            HStack(spacing: 5) {
-                ForEach(options, id: \.self) { opt in
-                    let selected = opt == current
-                    actionContainer(action: .setState(stateKey: stateKey, value: opt)) {
-                        Text(opt)
-                            .font(widgetFont(size: 11 * fontScale, weight: .semibold))
-                            .lineLimit(1)
-                            .padding(.horizontal, 8)
-                            .frame(maxWidth: .infinity, minHeight: 30)
-                            .background(Capsule().fill(selected ? (isTinted ? colors.ink.opacity(0.28) : activeBg) : colors.ink.opacity(0.12)))
-                            .foregroundStyle(selected ? (isTinted ? colors.ink : activeFg) : colors.ink)
-                            .contentShape(Capsule())
+            // Use ViewThatFits(in: .horizontal) so segmented pills render side-by-side ONLY when
+            // every label fits 100% untruncated; in narrow bento columns it auto-switches to the sleek cycle pill!
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 5) {
+                    ForEach(options, id: \.self) { opt in
+                        let selected = opt == current
+                        actionContainer(action: .setState(stateKey: stateKey, value: opt)) {
+                            Text(opt)
+                                .font(widgetFont(size: 11 * fontScale, weight: .semibold))
+                                .lineLimit(1)
+                                .fixedSize(horizontal: true, vertical: false)
+                                .padding(.horizontal, 9)
+                                .frame(maxWidth: .infinity, minHeight: 30)
+                                .background(Capsule().fill(selected ? (isTinted ? colors.ink.opacity(0.28) : activeBg) : colors.ink.opacity(0.12)))
+                                .foregroundStyle(selected ? (isTinted ? colors.ink : activeFg) : colors.ink)
+                                .contentShape(Capsule())
+                        }
                     }
                 }
+                compactCyclePill
             }
         }
     }
@@ -174,53 +188,95 @@ extension DeclarativeWidgetView {
         }
     }
 
-    func scoreTile(_ tile: ScoreTileSpec) -> some View {
+    func scoreTile(_ tile: ScoreTileSpec, expands: Bool = false) -> some View {
         let value = snapshot.formattedNumber(for: tile.bindKey) ?? "0"
         let tileBg = tile.color.map(resolveSurface) ?? colors.ink.opacity(0.10)
-        let tileBorder = tile.color.map { resolveColor($0).opacity(0.32) } ?? colors.ink.opacity(0.16)
+        let tileBorder = tile.color.map { resolveColor($0).opacity(0.30) } ?? colors.ink.opacity(0.16)
         let metricColor = resolveColor(tile.color)
         return actionContainer(action: tile.action) {
-            VStack(spacing: 2) {
-                Text(value).font(widgetFont(size: 30 * displayFontScale, weight: .heavy))
+            VStack(spacing: 3) {
+                Text(value).font(widgetFont(size: (family == .large ? 38 : 30) * displayFontScale, weight: .heavy))
                     .monospacedDigit().minimumScaleFactor(0.65).lineLimit(1)
                     .foregroundStyle(metricColor)
                     .widgetAccentable(isTinted)
                 Text(SnapshotInterpolator.resolve(tile.label, snapshot: snapshot))
-                    .font(widgetFont(size: 12 * fontScale, weight: .medium))
+                    .font(widgetFont(size: 12 * fontScale, weight: .semibold))
                     .opacity(0.82)
             }
-            .frame(maxWidth: .infinity).padding(.vertical, 10)
-            .background(RoundedRectangle(cornerRadius: 14).fill(tileBg))
-            .overlay(RoundedRectangle(cornerRadius: 14).stroke(tileBorder, lineWidth: 1))
-            .contentShape(RoundedRectangle(cornerRadius: 14))
+            .frame(maxWidth: .infinity, maxHeight: expands ? .infinity : nil)
+            .padding(.vertical, expands ? 6 : 10)
+            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(tileBg))
+            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(tileBorder, lineWidth: 1))
+            .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         }
     }
 
     @ViewBuilder
-    func checklistPill(_ item: ChecklistEntry, index: Int, key: String, checkedColor: ColorToken?) -> some View {
-        let action = WidgetAction.toggleChecklistItem(itemsKey: key, itemIndex: index)
-        let doneBg = checkedColor.map(resolveSurface) ?? colors.ink.opacity(0.28)
-        let doneIcon = checkedColor.map { resolveColor($0) } ?? colors.ink
-        actionContainer(action: action) {
-            HStack(spacing: 5) {
-                Text(item.done ? "✓" : "○")
-                    .font(widgetFont(size: 12, weight: .bold))
-                    .foregroundStyle(item.done ? doneIcon : colors.ink.opacity(0.8))
-                Text(item.label).font(widgetFont(size: 12 * fontScale, weight: .medium)).lineLimit(1)
-                    .strikethrough(item.done)
+    func checklistNodeView(key: String, checkedColor: ColorToken?, spacious: Bool) -> some View {
+        if family == .small {
+            EmptyView()
+        } else {
+            let items = snapshot.checklist(for: key)
+            let visibleItems = isShortHeight ? Array(items.prefix(4)) : Array(items.prefix(8))
+            // Use 2 equal-width columns whenever >= 4 items so 4..8 items fit comfortably on Large
+            // even alongside a countdown hero + circuit/trip bento card (0 bottom clipping!).
+            let useSingleColumn = family == .large && visibleItems.count <= 3
+            let colCount = useSingleColumn ? 1 : 2
+            let gridGap: CGFloat = spacious ? 6 : 4
+            let cols = Array(repeating: GridItem(.flexible(), spacing: gridGap, alignment: .leading), count: colCount)
+            LazyVGrid(columns: cols, alignment: .leading, spacing: gridGap) {
+                ForEach(Array(visibleItems.enumerated()), id: \.offset) { idx, item in
+                    checklistPill(item, index: idx, key: key, checkedColor: checkedColor, spacious: spacious)
+                }
             }
-            .padding(.horizontal, isShortHeight ? 8 : 10).padding(.vertical, isShortHeight ? 4 : 6)
-            .background(Capsule().fill(item.done ? doneBg : colors.ink.opacity(0.14)))
-            .overlay(Capsule().stroke(item.done && checkedColor != nil ? doneIcon.opacity(0.35) : Color.clear, lineWidth: 1))
-            .contentShape(Capsule())
         }
     }
 
     @ViewBuilder
-    func actionButton(label: String, style: ButtonTone, color: ColorToken?, action: WidgetAction) -> some View {
+    func checklistPill(_ item: ChecklistEntry, index: Int, key: String, checkedColor: ColorToken?, spacious: Bool = false) -> some View {
+        let action = WidgetAction.toggleChecklistItem(itemsKey: key, itemIndex: index)
+        let accentToken = checkedColor ?? spec.accentColor
+        let doneBg = accentToken.map(resolveSurface) ?? colors.ink.opacity(0.22)
+        let doneIcon = accentToken.map { resolveColor($0) } ?? colors.ink
+        let rowRadius: CGFloat = spacious ? 10 : 8
+        let minH: CGFloat = family == .large ? 36 : (spacious ? 33 : 23)
         actionContainer(action: action) {
-            Text(label).font(widgetFont(size: 13 * fontScale, weight: .bold)).lineLimit(1).fixedSize(horizontal: true, vertical: false)
-                .padding(.horizontal, family == .small ? 8 : 13).frame(minHeight: family == .small ? 30 : (style == .primary ? 40 : 34))
+            HStack(spacing: 6) {
+                Image(systemName: item.done ? "checkmark.circle.fill" : "circle")
+                    .font(.system(size: spacious ? 13.5 : 11.5, weight: .semibold))
+                    .foregroundStyle(item.done ? doneIcon : colors.ink.opacity(0.48))
+                Text(item.label)
+                    .font(widgetFont(size: (spacious ? 12.5 : 11.5) * fontScale, weight: item.done ? .medium : .semibold))
+                    .lineLimit(1)
+                    .strikethrough(item.done)
+                    .opacity(item.done ? 0.78 : 1.0)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, spacious ? 10 : 8)
+            .frame(maxWidth: .infinity, minHeight: minH, alignment: .leading)
+            .background(
+                RoundedRectangle(cornerRadius: rowRadius, style: .continuous)
+                    .fill(item.done ? doneBg : colors.ink.opacity(isLightCanvas ? 0.06 : 0.11))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: rowRadius, style: .continuous)
+                    .stroke(item.done ? doneIcon.opacity(0.32) : colors.ink.opacity(isLightCanvas ? 0.07 : 0.10), lineWidth: 0.8)
+            )
+            .contentShape(RoundedRectangle(cornerRadius: rowRadius, style: .continuous))
+        }
+    }
+
+    @ViewBuilder
+    func actionButton(label: String, style: ButtonTone, color: ColorToken?, action: WidgetAction, fullWidth: Bool = false) -> some View {
+        let minH: CGFloat = family == .small ? 30 : (style == .undoPill && isShortHeight ? 28 : (style == .primary && family == .large ? 40 : 33))
+        let minW: CGFloat? = fullWidth ? nil : (style == .primary ? (family == .small ? 44 : 68) : nil)
+        actionContainer(action: action) {
+            Text(label)
+                .font(widgetFont(size: isShortHeight && style == .undoPill ? 12 * fontScale : 13 * fontScale, weight: .bold))
+                .lineLimit(1)
+                .fixedSize(horizontal: !fullWidth, vertical: false)
+                .padding(.horizontal, family == .small ? 10 : (style == .undoPill && isShortHeight ? 11 : 15))
+                .frame(minWidth: minW, maxWidth: fullWidth ? .infinity : nil, minHeight: minH)
                 .background(Capsule().fill(buttonBackground(style, color: color)))
                 .foregroundStyle(buttonForeground(style, color: color))
                 .widgetAccentable(isTinted)

@@ -120,7 +120,7 @@ export const FAQ_GROUPS: FaqGroup[] = [
       },
       {
         q: "How do Widget AI credits work?",
-        a: "Sign in with Apple (anonymous ID only — no email or name) to claim 5 free starter credits. Each built-in Widget AI build or edit uses 1 credit. Optional non-expiring consumable packs (60, 240, or 800 credits) are available anytime with zero subscriptions or auto-renewals. You can delete your account and credit balance anytime in Settings → Account → Delete Account.",
+        a: "Sign in with Apple (anonymous ID only — no email or name) to claim 9 free starter credits. Building a new widget with built-in Widget AI uses 3 credits and editing uses 1 credit. Optional non-expiring consumable packs (60, 240, or 800 credits) are available anytime with zero subscriptions or auto-renewals. You can delete your account and credit balance anytime in Settings → Account → Delete Account.",
       },
       {
         q: "Do I need an account or an API key to start?",
@@ -185,6 +185,12 @@ export const FAQ_GROUPS: FaqGroup[] = [
 ];
 
 export const CHANGELOG = [
+  {
+    version: "v1.3",
+    title: "Single-pass flagship widget engine, Apple-HIG layouts & 3-tier BYOK",
+    body: "Upgraded Widget AI to single-pass flagship design with Apple-HIG concentric margins, automatic contrast protection, 2-column split rings, 14x2 square streak heatmaps, equal-width bento checklists, and smooth curved sparklines. Added 3-tier BYOK model curation (Recommended / Balanced / Lightweight) with instant homepage auto-selection, and updated Widget AI credits to 9 free starter credits (3 credits per new widget, 1 credit per edit).",
+    chips: ["Apple-HIG layouts", "3-tier BYOK", "9 starter credits", "3 cr build / 1 cr edit"],
+  },
   {
     version: "v1.2",
     title: "ChatGPT, Claude & Gemini import + smarter layouts",

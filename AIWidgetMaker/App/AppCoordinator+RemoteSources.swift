@@ -22,7 +22,9 @@ extension AppCoordinator {
                 if !trimmedEndpoint.isEmpty { providers[i].endpoint = trimmedEndpoint }
             }
             providers[i].keyError = nil
-            if selectedBYOKProviderId == nil && (!key.isEmpty || (providers[i].providerId == .custom && !providers[i].endpoint.isEmpty)) {
+            let hasUsableCredential = !key.isEmpty || (providers[i].providerId == .custom && !providers[i].endpoint.isEmpty)
+            if saveFailedStatus == nil && hasUsableCredential {
+                mode = .byok
                 selectedBYOKProviderId = providers[i].providerId
             }
         }
@@ -59,6 +61,11 @@ extension AppCoordinator {
         guard let i = providers.firstIndex(where: { $0.providerId.rawValue == providerId }) else { return }
         if isBuilder {
             providers[i].builderModel = modelId
+            let hasKey = KeychainStore.read(key: providers[i].providerId.keychainKey)?.isEmpty == false
+            if providers[i].connected || hasKey || providers[i].providerId == .custom {
+                mode = .byok
+                selectedBYOKProviderId = providers[i].providerId
+            }
         } else {
             providers[i].refreshModel = modelId
         }
@@ -75,6 +82,8 @@ extension AppCoordinator {
             providers[i].connected = true
             providers[i].keyError = nil
             providers[i].lastTested = "Connected · \(result.models.count) models · \(result.latencyMs)ms"
+            mode = .byok
+            selectedBYOKProviderId = providers[i].providerId
             persistProviders()
         } catch let e as AIServiceError {
             providers[i].keyError = e.message

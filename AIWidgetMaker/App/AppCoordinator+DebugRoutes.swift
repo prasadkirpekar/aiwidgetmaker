@@ -42,10 +42,11 @@ extension AppCoordinator {
         case "gallery-mood": onboarded = true; activeView = .gallery; gallerySearch = "Mood"
         case "gallery-savings": onboarded = true; activeView = .gallery; gallerySearch = "Savings"
         case "settings": onboarded = true; activeView = .settings
-        case "settings-signedin": onboarded = true; activeView = .settings; mode = .credits; isSignedInWithApple = true; credits = 5
+        case "settings-signedin": onboarded = true; activeView = .settings; mode = .credits; isSignedInWithApple = true; credits = CreditCost.starterGrant
         case "settings-byok": onboarded = true; activeView = .settings; mode = .byok
         case "settings-aiprovider": onboarded = true; activeView = .settings; path = [.aiProvider]
         case "byok": onboarded = true; activeView = .settings; path = [.byokProvider(providerId: "anthropic")]
+        case "byok-openai": onboarded = true; activeView = .settings; path = [.aiProvider, .byokProvider(providerId: "openai")]
         case "datasources": onboarded = true; path = [.dataSources]
         case "ledger": onboarded = true; activeView = .settings; path = [.ledger]
         case "inspector": onboarded = true; path = [.inspector(widgetId: "w-meeting")]

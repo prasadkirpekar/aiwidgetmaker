@@ -195,7 +195,7 @@ final class ProviderModelsParsingTests: XCTestCase {
             AIModelOption(id: "gemini-3.1-flash-lite"),
             AIModelOption(id: "gemini-3-flash-preview"),
         ])
-        XCTAssertEqual(gemini.builderModel, "gemini-3-flash-preview")
+        XCTAssertEqual(gemini.builderModel, "gemini-4-carbon")
         XCTAssertEqual(gemini.refreshModel, "gemini-3.1-flash-lite")
     }
 
@@ -269,15 +269,120 @@ final class ProviderModelsParsingTests: XCTestCase {
         let err = AIServiceError.httpStatus(429, detail: "Quota exceeded")
         XCTAssertTrue(err.localizedDescription.contains("429"))
         XCTAssertTrue(err.localizedDescription.contains("Quota exceeded"))
+
+        let malformed = AIServiceError.malformedJSON("Object in computed value must contain '$bind' or '$expr'")
+        XCTAssertFalse(malformed.message.contains("$bind"), "UI message should stay user-friendly")
+        XCTAssertTrue(malformed.diagnosticDescription.contains("$bind"), "Diagnostic description must preserve real error for repair")
+    }
+
+    func testOpenAIDefaultsPickFlagshipBuilderAndCostEffectiveRefresh() {
+        var openai = AIProviderConfig(providerId: .openai)
+        openai.applyFetchedModels([
+            AIModelOption(id: "gpt-6.3-astra"),
+            AIModelOption(id: "gpt-5.4"),
+            AIModelOption(id: "gpt-5.4-mini"),
+            AIModelOption(id: "gpt-4o-mini"),
+        ])
+        XCTAssertEqual(openai.builderModel, "gpt-5.4")
+        XCTAssertEqual(openai.refreshModel, "gpt-4o-mini")
+    }
+
+    func testDeclarativeWidgetViewPreservesMultiColorTokensWithAccentSet() {
+        let spec = WidgetSpec(
+            id: "w-colors",
+            title: "Rings",
+            kind: .custom,
+            surfaceTheme: .obsidian,
+            refreshPolicy: WidgetRefreshPolicy(mode: .local, cadence: .manualTap),
+            accentColor: .mint,
+            rootNode: .spacer
+        )
+        let view = DeclarativeWidgetView(spec: spec, snapshot: WidgetSnapshot(widgetId: "w-colors"), surfaceMode: .dark)
+        let nilResolved = view.resolveColor(nil)
+        let coralResolved = view.resolveColor(.coral)
+        let greenResolved = view.resolveColor(.green)
+        let accentResolved = view.resolveColor(.accent)
+        let mintDirect = BrandSurface.tokenColor(.mint, on: .obsidian, dark: true, accent: .mint)
+        XCTAssertEqual(nilResolved, view.colors.ink, "Uncolored primary text (nil) must resolve to crisp primary ink, not accentColor")
+        XCTAssertEqual(accentResolved, mintDirect)
+        XCTAssertNotEqual(coralResolved, mintDirect, "Explicit .coral must not flatten to spec.accentColor (.mint)")
+        XCTAssertNotEqual(greenResolved, coralResolved, "Distinct semantic colors must stay distinct")
+
+        // Per-node contrast guard: amber/coral on amber surface must shift to high-contrast ink.
+        let amberSpec = WidgetSpec(
+            id: "w-amber",
+            title: "Voyage",
+            kind: .custom,
+            surfaceTheme: .amber,
+            refreshPolicy: WidgetRefreshPolicy(mode: .local, cadence: .manualTap),
+            accentColor: .coral,
+            rootNode: .spacer
+        )
+        let amberView = DeclarativeWidgetView(spec: amberSpec, snapshot: WidgetSnapshot(widgetId: "w-amber"), surfaceMode: .light)
+        XCTAssertEqual(amberView.safeToken(.amber), .ink)
+        XCTAssertEqual(amberView.safeToken(.coral), .ink)
+        XCTAssertEqual(amberView.resolveColor(.amber), amberView.colors.ink)
+    }
+
+    func testEditFamilyPreservationRules() throws {
+        XCTAssertFalse(AppCoordinator.promptRequestsFamilyChange("Switch to dark obsidian theme with rounded font and larger text"))
+        XCTAssertTrue(AppCoordinator.promptRequestsFamilyChange("Make it a medium widget"))
+        XCTAssertTrue(AppCoordinator.promptRequestsFamilyChange("Resize to large 4x4"))
+
+        let smallCounter = WidgetSpec(
+            id: "w-caff",
+            title: "Caffeine",
+            kind: .custom,
+            surfaceTheme: .obsidian,
+            refreshPolicy: WidgetRefreshPolicy(mode: .local, cadence: .manualTap),
+            preferredFamily: .small,
+            layout: .heroMetric,
+            slots: WidgetLayoutSlots(
+                header: .text(content: "CAFFEINE", style: .kicker, maxLines: 1, bindKey: nil, color: .amber),
+                primary: .text(content: "{mg} mg", style: .metric, maxLines: 1, bindKey: nil, color: nil)
+            ),
+            rootNode: .spacer
+        )
+        XCTAssertFalse(AppCoordinator.specRequiresMediumOrLarger(smallCounter))
+
+        let withSparkline = WidgetSpec(
+            id: "w-caff",
+            title: "Caffeine",
+            kind: .custom,
+            surfaceTheme: .obsidian,
+            refreshPolicy: WidgetRefreshPolicy(mode: .local, cadence: .manualTap),
+            preferredFamily: .medium,
+            layout: .heroMetric,
+            slots: WidgetLayoutSlots(
+                header: .text(content: "CAFFEINE", style: .kicker, maxLines: 1, bindKey: nil, color: .amber),
+                primary: .text(content: "{mg} mg", style: .metric, maxLines: 1, bindKey: nil, color: nil),
+                secondary: .sparkline(valuesBindKey: "week", color: .amber, filled: true, height: 38)
+            ),
+            rootNode: .spacer
+        )
+        XCTAssertTrue(AppCoordinator.specRequiresMediumOrLarger(withSparkline))
     }
 
     func testSelectActiveProviderSwitchesBYOKProviderAndModel() {
         let coordinator = AppCoordinator()
         let prevMode = coordinator.mode
         let prevSelected = coordinator.selectedBYOKProviderId
+        let prevProviders = coordinator.providers
+        let prevGeminiKey = KeychainStore.read(key: AIProviderID.gemini.keychainKey)
+        let prevOpenAIKey = KeychainStore.read(key: AIProviderID.openai.keychainKey)
         defer {
-            coordinator.removeProviderKey(providerId: AIProviderID.gemini.rawValue)
-            coordinator.removeProviderKey(providerId: AIProviderID.openai.rawValue)
+            if let prevGeminiKey {
+                coordinator.saveProviderKey(providerId: AIProviderID.gemini.rawValue, key: prevGeminiKey)
+            } else {
+                coordinator.removeProviderKey(providerId: AIProviderID.gemini.rawValue)
+            }
+            if let prevOpenAIKey {
+                coordinator.saveProviderKey(providerId: AIProviderID.openai.rawValue, key: prevOpenAIKey)
+            } else {
+                coordinator.removeProviderKey(providerId: AIProviderID.openai.rawValue)
+            }
+            coordinator.providers = prevProviders
+            coordinator.persistProviders()
             coordinator.mode = prevMode
             coordinator.selectedBYOKProviderId = prevSelected
         }
@@ -295,6 +400,44 @@ final class ProviderModelsParsingTests: XCTestCase {
         XCTAssertEqual(coordinator.selectedBYOKProviderId, .gemini)
         XCTAssertEqual(coordinator.activeProviderWithKey()?.providerId, .gemini)
         XCTAssertEqual(coordinator.activeProviderWithKey()?.builderModel, "gemini-3-flash-preview")
+
+        // Regression test: picking a model in BYOKProviderDetailView while in .credits mode
+        // must auto-activate .byok and select that provider & model on the Studio homepage!
+        coordinator.mode = .credits
+        coordinator.selectProviderModel(providerId: AIProviderID.openai.rawValue, isBuilder: true, modelId: "gpt-5.4-mini")
+        XCTAssertEqual(coordinator.mode, .byok)
+        XCTAssertEqual(coordinator.selectedBYOKProviderId, .openai)
+        XCTAssertEqual(coordinator.activeProviderWithKey()?.builderModel, "gpt-5.4-mini")
+    }
+
+    func testThreeTierModelGroupingAcrossProviders() {
+        let oaiGroups = AIProviderConfig.groupedModelsByTier([
+            AIModelOption(id: "gpt-5.4-nano"),
+            AIModelOption(id: "gpt-5.4-mini"),
+            AIModelOption(id: "gpt-5.4"),
+            AIModelOption(id: "gpt-4o-mini"),
+        ], provider: .openai)
+        XCTAssertEqual(oaiGroups.recommended.map(\.id), ["gpt-5.4"])
+        XCTAssertEqual(oaiGroups.balanced.map(\.id), ["gpt-5.4-mini"])
+        XCTAssertEqual(oaiGroups.lightweight.map(\.id), ["gpt-5.4-nano", "gpt-4o-mini"])
+
+        let antGroups = AIProviderConfig.groupedModelsByTier([
+            AIModelOption(id: "claude-haiku-4-5"),
+            AIModelOption(id: "claude-3-7-sonnet"),
+            AIModelOption(id: "claude-sonnet-4-6"),
+        ], provider: .anthropic)
+        XCTAssertEqual(antGroups.recommended.map(\.id), ["claude-sonnet-4-6"])
+        XCTAssertEqual(antGroups.balanced.map(\.id), ["claude-3-7-sonnet"])
+        XCTAssertEqual(antGroups.lightweight.map(\.id), ["claude-haiku-4-5"])
+
+        // Flash-only Gemini key promotes Balanced Flash into Recommended while keeping flash-lite in Lightweight
+        let gemFlashOnly = AIProviderConfig.groupedModelsByTier([
+            AIModelOption(id: "gemini-3.1-flash-lite"),
+            AIModelOption(id: "gemini-3.8-flash"),
+        ], provider: .gemini)
+        XCTAssertEqual(gemFlashOnly.recommended.map(\.id), ["gemini-3.8-flash"])
+        XCTAssertTrue(gemFlashOnly.balanced.isEmpty)
+        XCTAssertEqual(gemFlashOnly.lightweight.map(\.id), ["gemini-3.1-flash-lite"])
     }
 }
 

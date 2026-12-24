@@ -36,9 +36,9 @@ export type Env = {
   GEMINI_PLUGIN_URL?: string;
 };
 
-export const SCHEMA_VERSION = "v5";
-export const STARTER_CREDITS = 5;
-export const COST = { builder: 1, refresh: 1 } as const;
+export const SCHEMA_VERSION = "v6";
+export const STARTER_CREDITS = 9;
+export const COST = { build: 3, edit: 1, refresh: 1 } as const;
 export const BUNDLE_ID = "app.aiwidgetmaker";
 export const APPLE_ISS = "https://appleid.apple.com";
 export const SESSION_TTL_SEC = 30 * 86400;
@@ -49,10 +49,10 @@ export const PACK_CREDITS: Record<string, number> = {
 };
 
 export const DEFAULT_AI_GATEWAY_ID = "default";
-export const DEFAULT_PRIMARY_MODEL = "openai/gpt-4.1-mini";
-export const DEFAULT_FAST_EDIT_MODEL = "google/gemini-2.5-flash-lite";
-export const DEFAULT_FALLBACK_MODEL = "google/gemini-3.7-flash";
-export const DEFAULT_SAFETY_FALLBACK_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
+export const DEFAULT_PRIMARY_MODEL = "openai/gpt-5.4";
+export const DEFAULT_FAST_EDIT_MODEL = "openai/gpt-5.4-mini";
+export const DEFAULT_FALLBACK_MODEL = "google/gemini-3.8-flash";
+export const DEFAULT_SAFETY_FALLBACK_MODEL = "openai/gpt-5.4-mini";
 
 export const MAX_USER_CALLS_PER_HOUR = 15;
 export const MAX_REPAIRS_PER_HOUR = 3;

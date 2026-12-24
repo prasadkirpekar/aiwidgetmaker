@@ -58,6 +58,12 @@ extension AppCoordinator {
                 cfg.refreshModel = ""
                 cfg.modelsLoadedAt = nil
             }
+            if cfg.builderModel.isEmpty && !cfg.availableModels.isEmpty {
+                cfg.builderModel = AIProviderConfig.pickDefaultBuilder(from: cfg.availableModels, provider: pid)
+            }
+            if cfg.refreshModel.isEmpty && !cfg.availableModels.isEmpty {
+                cfg.refreshModel = AIProviderConfig.pickDefaultRefresh(from: cfg.availableModels, provider: pid)
+            }
             return cfg
         }
     }
@@ -69,7 +75,7 @@ extension AppCoordinator {
     }
 
     /// Spends credits (or logs a $0 BYOK row). Throws with balance unchanged if insufficient.
-    public func spend(tier: AITaskTier, title: String) throws {
+    public func spend(tier: AITaskTier, title: String, isEdit: Bool = false) throws {
         dailyCallsUsed += 1
         DailyCallTracker.record()
         if mode == .byok {
@@ -78,7 +84,7 @@ extension AppCoordinator {
             addLedger(type: "byok", title: displayTitle, meta: "Just now · \(prov?.builderModel ?? "Own Key")", delta: 0)
             return
         }
-        let cost = CreditCost.cost(tier: tier, mode: mode)
+        let cost = CreditCost.cost(tier: tier, mode: mode, isEdit: isEdit)
         credits = try CreditLedgerLogic.deduct(balance: credits, cost: cost)
         addLedger(type: tier == .builder ? "build" : "refresh", title: title, meta: "Just now · Widget AI", delta: -cost)
     }
@@ -148,6 +154,8 @@ extension AppCoordinator {
         }
     }
 
-    public func canAffordBuild() -> Bool { mode == .byok ? hasConnectedBYOK() : credits >= CreditCost.buildOrEdit }
+    public func canAffordBuild(isEdit: Bool = false) -> Bool {
+        mode == .byok ? hasConnectedBYOK() : credits >= CreditCost.cost(tier: .builder, mode: .credits, isEdit: isEdit)
+    }
 
 }

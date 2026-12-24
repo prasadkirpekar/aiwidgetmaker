@@ -38,9 +38,14 @@ extension AppCoordinator {
             activeSheet = .appleSignIn(resumePaywall: false)
             return
         }
-        if mode == .credits && credits < CreditCost.buildOrEdit {
+        let isEditingDraft = draftWidgetId != nil && widgets.contains(where: { $0.id == draftWidgetId })
+        let requiredCredits = CreditCost.cost(tier: .builder, mode: .credits, isEdit: isEditingDraft)
+        if mode == .credits && credits < requiredCredits {
+            let costNote = isEditingDraft
+                ? "editing uses \(CreditCost.edit) credit"
+                : "building a new widget uses \(CreditCost.newBuild) credits (edits use \(CreditCost.edit) credit)"
             appendStudioMessage(ChatMsg(role: "assistant",
-                text: "You have \(credits) Widget AI \(credits == 1 ? "credit" : "credits") remaining — each build or edit uses 1 credit. Buy a credit pack or connect your own API key to continue.",
+                text: "You have \(credits) Widget AI \(credits == 1 ? "credit" : "credits") remaining — \(costNote). Buy a credit pack or connect your own API key to continue.",
                 kind: "nocredits", widgetId: draftWidgetId))
             return
         }
@@ -183,17 +188,20 @@ extension AppCoordinator {
                 built = try await client.buildOrEditWidget(prompt: prompt, currentSpec: existing?.spec, availableSources: available, onPhase: onPhase)
                 try spend(tier: .builder, title: existing == nil ? "Built widget (Own Key)" : "Edited \"\(existing!.title)\" (Own Key)")
             } else if !aiOfflineOnly, mode == .credits, HostedCreditsAIClient().isConfigured {
+                let beforeBalance = credits
                 let client = HostedCreditsAIClient()
                 built = try await client.buildOrEditWidget(prompt: prompt, currentSpec: existing?.spec, availableSources: available, onPhase: onPhase)
                 // Server already deducted credits atomically in D1 — sync authoritative balance.
                 credits = AppGroupStore.defaults.integer(forKey: "credits.balance")
+                let expectedCost = CreditCost.cost(tier: .builder, mode: .credits, isEdit: existing != nil)
+                let actualSpent = beforeBalance > credits ? (beforeBalance - credits) : expectedCost
                 dailyCallsUsed += 1
                 DailyCallTracker.record()
                 addLedger(
                     type: "build",
                     title: existing == nil ? "Built widget" : "Edited \"\(existing!.title)\"",
                     meta: "Just now · Widget AI",
-                    delta: -CreditCost.buildOrEdit
+                    delta: -actualSpent
                 )
             } else {
                 // Offline / unconfigured-proxy deterministic build (Simulator & Airplane Mode).
@@ -220,13 +228,21 @@ extension AppCoordinator {
 
                 var w = widgets[idx]
                 spec.id = existing.id
+                if spec.preferredFamily == .small && Self.specRequiresMediumOrLarger(spec) {
+                    spec.preferredFamily = .medium
+                    if (spec.layout == nil || spec.layout == .custom), let slots = spec.slots, !slots.isEmpty {
+                        spec.layout = .heroMetric
+                    }
+                } else if let prevFamily = existing.spec.preferredFamily,
+                          !Self.promptRequestsFamilyChange(prompt),
+                          !(prevFamily == .small && Self.specRequiresMediumOrLarger(spec)) {
+                    spec.preferredFamily = prevFamily
+                }
                 w.spec = spec
                 if let patch = built.initialSnapshot {
-                    if built.isSnapshotPatch {
-                        applySnapshotPatch(from: patch, into: &w.snapshot)
-                    } else {
-                        mergeMissingSnapshotKeys(from: patch, into: &w.snapshot)
-                    }
+                    // Apply updated snapshot keys on both snapshotPatch AND full structural edits
+                    // so stale numbers (e.g. old goal/remaining counts) don't linger next to new UI.
+                    applySnapshotPatch(from: patch, into: &w.snapshot)
                 }
                 SnapshotMutator.refreshDerivedLabels(&w.snapshot)
                 widgets[idx] = w
@@ -356,6 +372,45 @@ extension AppCoordinator {
         }
         activeView = .studio
         newBlankStudio(prefill: vibePrompt ?? "")
+    }
+
+    // MARK: - Edit Family Preservation Helpers
+
+    private static let explicitSizeChangeRegex = try! NSRegularExpression(
+        pattern: #"\b(small|medium|large|bigger|smaller|compact|wider|taller|expand|resize|2x2|4x2|4x4)\b"#,
+        options: .caseInsensitive
+    )
+
+    static func promptRequestsFamilyChange(_ prompt: String) -> Bool {
+        let range = NSRange(location: 0, length: prompt.utf16.count)
+        return explicitSizeChangeRegex.firstMatch(in: prompt, options: [], range: range) != nil
+    }
+
+    static func specRequiresMediumOrLarger(_ spec: WidgetSpec) -> Bool {
+        func requiresWideOrTall(_ node: WidgetNode, stack: Set<String> = []) -> Bool {
+            switch node {
+            case .checklist, .bulletList, .quickAddRow, .scoreGrid,
+                 .barChart, .sparkline, .heatmap, .stackedBar, .miniCalendar, .weekStrip:
+                return true
+            case .component(let name):
+                guard !stack.contains(name), let body = spec.components[name] else { return false }
+                return requiresWideOrTall(body, stack: stack.union([name]))
+            case .familyFilter(let fams, let child):
+                guard fams.contains(.small) else { return false }
+                return requiresWideOrTall(child, stack: stack)
+            case .when(_, let show, let otherwise):
+                return requiresWideOrTall(show, stack: stack) || (otherwise.map { requiresWideOrTall($0, stack: stack) } ?? false)
+            case .vStack(_, _, _, let children), .hStack(_, _, let children), .zStack(_, _, let children), .grid(_, _, let children):
+                return children.contains { requiresWideOrTall($0, stack: stack) }
+            default:
+                return false
+            }
+        }
+        if let layout = spec.layout, layout != .custom, let slots = spec.slots, !slots.isEmpty {
+            if layout == .checklistCard || layout == .chartCard { return true }
+            return slots.allNodes.contains { requiresWideOrTall($0.node) }
+        }
+        return requiresWideOrTall(spec.rootNode)
     }
 
 }

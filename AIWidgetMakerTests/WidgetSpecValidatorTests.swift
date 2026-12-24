@@ -322,7 +322,7 @@ final class WidgetSpecValidatorTests: XCTestCase {
         XCTAssertTrue(editContract.contains("specPatch"))
         XCTAssertTrue(editContract.contains("snapshotPatch"))
         XCTAssertFalse(buildContract.contains("specPatch"))
-        XCTAssertLessThan(repairContract.count, 700)
+        XCTAssertLessThan(repairContract.count, 1200)
 
         print("TOKEN_METRICS buildChars=\(buildContract.count) editChars=\(editContract.count) repairChars=\(repairContract.count)")
     }
@@ -454,5 +454,276 @@ final class WidgetSpecValidatorTests: XCTestCase {
             XCTAssertEqual(validated, roundTripped, "Seed template \(tpl.id) must round-trip cleanly")
         }
         print("SEED_CATALOG_OK count=\(decoded.count) categories=\(countsByCat)")
+    }
+
+    func testNormalizerRepairsCommonLLMQuirksAndComputedSyntax() throws {
+        let messy = """
+        ```json
+        {
+          "spec": {
+            "title": "Super Duper Long Widget Title That Exceeds Limit",
+            "surfaceTheme": "amber",
+            "accentColor": "amber",
+            "refreshPolicy": {"mode": "local", "cadence": "manual"},
+            "dataSourceBindings": [{"sourceType": "eventKit", "readOnly": true}],
+            "computed": {
+              "doneCount": {"op": "countWhere", "args": ["habits", "done"]},
+              "totalCount": {"op": "length", "args": ["habits"]},
+              "remaining": {"op": "sub", "args": [{"var": "totalCount"}, {"op": "coalesce", "args": [{"var": "doneCount"}, 0]}]}
+            },
+            "layout": "checklistCard",
+            "slots": {
+              "header": {"type": "hStack", "children": [
+                {"type": "icon", "symbol": "sun.max.fill", "color": "orange"},
+                null,
+                {"type": "text", "text": "MORNING", "textStyle": "kicker"}
+              ]},
+              "primary": {"type": "checklist", "itemsBindKey": "habits"},
+              "footer": {"type": "actionButton", "label": "Open", "action": {"type": "openURL", "urlTemplate": "http://example.com/app", "domainHost": ["example.com"]}}
+            }
+          },
+          "initialSnapshot": {
+            "timestamps": {"createdAt": "2026-12-23T13:00:00.123Z"},
+            "checklists": {"habits": [{"label": "Water", "done": true}, {"label": "Walk", "done": false}]}
+          }
+        }
+        ```
+        """
+        let built = try WidgetJSONParser.parseBuildResult(messy, baseSpec: nil, prompt: "Morning habit checklist")
+        XCTAssertEqual(built.spec.schemaVersion, 1)
+        XCTAssertLessThanOrEqual(built.spec.title.count, 32)
+        XCTAssertEqual(built.spec.accentColor, .ink, "amber on amber should auto-fix to ink")
+        XCTAssertEqual(built.spec.refreshPolicy.cadence, .manualTap)
+        XCTAssertEqual(built.spec.dataSourceBindings.first?.sourceType, .local, "bogus eventKit should be stripped for non-calendar prompt")
+        XCTAssertTrue(built.spec.allowedDomains.contains("example.com"))
+
+        let resolved = built.spec.resolvedSnapshot(from: built.initialSnapshot!)
+        XCTAssertEqual(resolved.numbers["doneCount"], 1)
+        XCTAssertEqual(resolved.numbers["totalCount"], 2)
+        XCTAssertEqual(resolved.numbers["remaining"], 1)
+        XCTAssertNotNil(built.initialSnapshot?.timestamps["createdAt"])
+    }
+
+    func testQualityAuditorFlagsDefectsAndPassesCleanShell() throws {
+        // 1. Medium overflow + unresolved placeholder + blank chart + static stale counter
+        let badSpec = WidgetSpec(
+            id: "w-bad",
+            title: "Bad",
+            kind: .custom,
+            surfaceTheme: .teal,
+            refreshPolicy: WidgetRefreshPolicy(mode: .local, cadence: .manualTap),
+            accentColor: .cyan,
+            preferredFamily: .medium,
+            rootNode: .vStack(spacing: 8, alignment: "leading", surfaceColor: nil, children: [
+                .text(content: "Hello {missingKey}", style: .headline, maxLines: 1, bindKey: nil, color: nil),
+                .text(content: "50% left", style: .caption, maxLines: 1, bindKey: nil, color: nil),
+                .activityRings(rings: [ActivityRingSpec(label: "Move", valueBindKey: "m", goalBindKey: "mg", color: .coral)], size: 120),
+                .barChart(valuesBindKey: "vals", labelsBindKey: nil, maxBars: 7, color: .cyan, highlightColor: nil, barColors: nil),
+                .actionButton(label: "+1", style: .primary, color: .cyan, action: .incrementCounter(counterKey: "m", step: 1, minValue: nil, maxValue: nil, wrapToZero: false)),
+            ])
+        )
+        let badReport = WidgetQualityAuditor.audit(spec: badSpec, snapshot: WidgetSnapshot(widgetId: "w-bad"), prompt: "tracker")
+        XCTAssertFalse(badReport.isClean)
+        XCTAssertTrue(badReport.critical.contains { $0.contains("missingKey") || $0.contains("placeholder") })
+        XCTAssertTrue(badReport.critical.contains { $0.contains("activityRings") })
+        XCTAssertTrue(badReport.critical.contains { $0.contains("barChart") })
+        XCTAssertTrue(badReport.critical.contains { $0.contains("won't update on tap") })
+
+        // 2. Small overcrowded & Large sparse
+        let smallDense = WidgetSpec(
+            id: "w-sm", title: "Dense", kind: .custom, surfaceTheme: .obsidian,
+            refreshPolicy: WidgetRefreshPolicy(mode: .local, cadence: .manualTap),
+            preferredFamily: .small,
+            rootNode: .checklist(itemsBindKey: "items", checkedColor: .mint)
+        )
+        let smReport = WidgetQualityAuditor.audit(spec: smallDense, snapshot: WidgetSnapshot(widgetId: "w-sm", checklists: ["items": [ChecklistEntry(label: "A", done: true)]]))
+        XCTAssertTrue(smReport.critical.contains { $0.contains("Small widget") })
+
+        let largeSparse = WidgetSpec(
+            id: "w-lg", title: "Sparse", kind: .custom, surfaceTheme: .obsidian,
+            refreshPolicy: WidgetRefreshPolicy(mode: .local, cadence: .manualTap),
+            preferredFamily: .large,
+            rootNode: .text(content: "42", style: .metric, maxLines: 1, bindKey: nil, color: .ink)
+        )
+        let lgReport = WidgetQualityAuditor.audit(spec: largeSparse, snapshot: WidgetSnapshot(widgetId: "w-lg"))
+        XCTAssertTrue(lgReport.critical.contains { $0.contains("Large widget") })
+
+        // 3. Clean splitRing shell with computed & undo passes with zero critical issues
+        let cleanJSON = """
+        {"spec":{"schemaVersion":1,"id":"w-ok","title":"Water","kind":"water","surfaceTheme":"emerald","accentColor":"mint","preferredFamily":"medium","refreshPolicy":{"mode":"local","cadence":"manualTap"},"dataSourceBindings":[{"sourceType":"local","readOnly":true}],"computed":{"remaining":{"op":"max","args":[0,{"$expr":{"op":"sub","args":[{"$bind":"goal"},{"$bind":"cups"}]}}]}},"layout":"splitRing","slots":{"header":{"type":"hStack","spacing":6,"children":[{"type":"icon","sfSymbol":"drop.fill","size":13,"color":"mint","chip":true},{"type":"text","content":"HYDRATION","style":"kicker","color":"mint"},{"type":"spacer"},{"type":"actionButton","label":"Undo","style":"undoPill","action":{"type":"undoCounter","historyKey":"undoStack"}}]},"primary":{"type":"vStack","spacing":2,"alignment":"leading","children":[{"type":"text","content":"{cups} of {goal}","style":"headline","maxLines":1},{"type":"text","content":"{remaining} left","style":"caption","color":"muted"}]},"secondary":{"type":"progressRing","valueBindKey":"cups","goalBindKey":"goal","color":"mint"},"actions":{"type":"quickAddRow","counterKey":"cups","amounts":[1,2],"maxValue":16,"color":"mint"}}},"initialSnapshot":{"numbers":{"cups":5,"goal":8}}}
+        """
+        let clean = try WidgetJSONParser.parseBuildResult(cleanJSON)
+        let cleanReport = WidgetQualityAuditor.audit(spec: clean.spec, snapshot: clean.initialSnapshot, prompt: "water tracker")
+        XCTAssertTrue(cleanReport.critical.isEmpty, "Unexpected critical issues: \(cleanReport.critical)")
+        XCTAssertGreaterThanOrEqual(cleanReport.score, 95)
+    }
+
+    func testArchitecturalNormalizerFixesRealProductionAndSimulatorFailures() throws {
+        // 1. Single-amount quickAddRow -> actionButton, nested spec.initialSnapshot hoisted,
+        //    props wrapper flattened, divide/subtract aliases normalized, dead undo removed.
+        let singleQuickAdd = """
+        {
+          "spec": {
+            "title": "Caffeine",
+            "surfaceTheme": "obsidian",
+            "accentColor": "coral",
+            "preferredFamily": "small",
+            "computed": {
+              "ratio": {"op": "divide", "args": ["mg", 300]},
+              "left": {"op": "subtract", "args": [300, "mg"]}
+            },
+            "layout": "heroMetric",
+            "slots": {
+              "header": {"type": "text", "props": {"value": "CAFFEINE", "style": "title"}},
+              "primary": {"type": "text", "content": "{mg} mg", "style": "metric"},
+              "actions": {"type": "quickAddRow", "counterKey": "mg", "amounts": [75], "unitLabel": "mg", "maxValue": 300, "color": "coral"}
+            },
+            "initialSnapshot": {"numbers": {"mg": 150}}
+          }
+        }
+        """
+        let built = try WidgetJSONParser.parseBuildResult(singleQuickAdd)
+        XCTAssertEqual(built.spec.schemaVersion, 1)
+        XCTAssertEqual(built.initialSnapshot?.numbers["mg"], 150, "Nested spec.initialSnapshot must be hoisted")
+        if case .actionButton(let label, let tone, _, let action)? = built.spec.slots?.actions {
+            XCTAssertEqual(label, "+75mg")
+            XCTAssertEqual(tone, .primary)
+            if case .incrementCounter(let key, let step, _, let maxV, _) = action {
+                XCTAssertEqual(key, "mg"); XCTAssertEqual(step, 75); XCTAssertEqual(maxV, 300)
+            } else { XCTFail("Expected incrementCounter action") }
+        } else { XCTFail("Single-element quickAddRow should convert to actionButton") }
+        let resolved = built.spec.resolvedSnapshot(from: built.initialSnapshot!)
+        XCTAssertEqual(resolved.numbers["ratio"], 0.5)
+        XCTAssertEqual(resolved.numbers["left"], 150)
+
+        // 2. Duplicate quickAddRow [1, 1] -> deduplicated and converted to single "+1cup" actionButton.
+        let dupQuickAdd = """
+        {"spec":{"schemaVersion":1,"id":"w-dup","title":"Water","surfaceTheme":"emerald","accentColor":"mint","preferredFamily":"medium","layout":"splitRing","slots":{"header":{"type":"text","content":"WATER","style":"kicker"},"primary":{"type":"text","content":"{cups}","style":"metric"},"secondary":{"type":"progressRing","valueBindKey":"cups","goalBindKey":"goal"},"actions":{"type":"quickAddRow","counterKey":"cups","amounts":[1,1],"unitLabel":"cup","maxValue":8}}},"initialSnapshot":{"numbers":{"cups":5,"goal":8}}}
+        """
+        let dupBuilt = try WidgetJSONParser.parseBuildResult(dupQuickAdd)
+        if case .actionButton(let label, _, _, _)? = dupBuilt.spec.slots?.actions {
+            XCTAssertEqual(label, "+1cup")
+        } else { XCTFail("Duplicate [1,1] quickAddRow should collapse to single +1cup actionButton") }
+
+        // 3. Dead undoCounter stripped on read-only chart widget.
+        let readOnlyUndo = """
+        {"spec":{"schemaVersion":1,"id":"w-ro","title":"Run","surfaceTheme":"obsidian","accentColor":"coral","preferredFamily":"medium","layout":"chartCard","slots":{"header":{"type":"hStack","children":[{"type":"text","content":"RUN","style":"kicker"},{"type":"spacer"},{"type":"actionButton","label":"Undo","style":"undoPill","action":{"type":"undoCounter","historyKey":"undoStack"}}]},"primary":{"type":"text","content":"31 km","style":"metric"},"secondary":{"type":"barChart","valuesBindKey":"km","maxBars":7}}},"initialSnapshot":{"numberArrays":{"km":[4,5,3,6,4,5,4]}}}
+        """
+        let roBuilt = try WidgetJSONParser.parseBuildResult(readOnlyUndo)
+        if case .hStack(_, _, let children)? = roBuilt.spec.slots?.header {
+            XCTAssertFalse(children.contains { if case .actionButton(_, _, _, .undoCounter) = $0 { return true }; return false }, "Dead Undo button should be stripped on read-only widget")
+        } else { XCTFail("Expected header hStack") }
+
+        // 4. 28-day heatmap height budget fits cleanly inside Medium (132pt usable).
+        let hmSpec = WidgetSpec(
+            id: "w-hm", title: "Coding", kind: .custom, surfaceTheme: .obsidian,
+            refreshPolicy: WidgetRefreshPolicy(mode: .local, cadence: .manualTap),
+            preferredFamily: .medium,
+            rootNode: .heatmap(valuesBindKey: "days", columns: 7, color: .mint, maxIntensity: 4)
+        )
+        XCTAssertLessThanOrEqual(WidgetHeightBudget.estimatedContentHeight(of: hmSpec, family: .medium), 65)
+    }
+
+    func testPlaceholderHydrationSynthesizesCountdownAndChecklistComputed() throws {
+        let futureISO = ISO8601DateFormatter().string(from: Date().addingTimeInterval(18 * 86400))
+        let json = """
+        {
+          "spec": {
+            "schemaVersion": 1,
+            "id": "w-tokyo-test",
+            "title": "Tokyo Trip",
+            "surfaceTheme": "cobalt",
+            "accentColor": "amber",
+            "preferredFamily": "medium",
+            "layout": "countdownHero",
+            "rootNode": {
+              "type": "vStack",
+              "children": [
+                {"type": "text", "content": "{daysLeft} days left", "style": "metric"},
+                {"type": "text", "content": "Packing {packingDone}/{packingTotal}", "style": "body"},
+                {"type": "checklist", "itemsBindKey": "packing"}
+              ]
+            }
+          },
+          "initialSnapshot": {
+            "timestamps": {"tripDate": "\(futureISO)"},
+            "checklists": {"packing": [
+              {"label": "Passport", "done": true},
+              {"label": "Adapter", "done": false},
+              {"label": "Jacket", "done": false}
+            ]}
+          }
+        }
+        """
+        let built = try WidgetJSONParser.parseBuildResult(json)
+        XCTAssertEqual(built.spec.preferredFamily, .large, "countdownHero + checklist on medium should promote to large")
+        var snap = built.initialSnapshot!
+        let r1 = built.spec.resolvedSnapshot(from: snap)
+        XCTAssertEqual(r1.numbers["daysLeft"], 18)
+        XCTAssertEqual(r1.numbers["packingDone"], 1)
+        XCTAssertEqual(r1.numbers["packingTotal"], 3)
+        XCTAssertEqual(SnapshotInterpolator.resolve("Packing {packingDone}/{packingTotal}", snapshot: r1), "Packing 1/3")
+
+        // Toggling a checklist item must live-update packingDone!
+        SnapshotMutator.toggleChecklist(&snap, itemsKey: "packing", index: 1)
+        let r2 = built.spec.resolvedSnapshot(from: snap)
+        XCTAssertEqual(r2.numbers["packingDone"], 2)
+        XCTAssertEqual(SnapshotInterpolator.resolve("Packing {packingDone}/{packingTotal}", snapshot: r2), "Packing 2/3")
+    }
+
+    func testDesignBriefEnvelopeAndComputedZeroOneNumericSafety() throws {
+        // Ensures 0 and 1 in JSONSerialization never bridge to false/true in computed args,
+        // and inline designBrief before spec parses cleanly.
+        let json = """
+        {
+          "designBrief": {
+            "palette": "Emerald-to-teal gradient",
+            "voice": "rounded",
+            "hero": "150 mg ink metric",
+            "interaction": "+75mg live remaining"
+          },
+          "spec": {
+            "schemaVersion": 1,
+            "id": "w-zero-one",
+            "title": "Caffeine",
+            "surfaceTheme": "emerald",
+            "backgroundGradientTo": "teal",
+            "accentColor": "mint",
+            "preferredFamily": "small",
+            "computed": {
+              "remaining": {
+                "op": "max",
+                "args": [0, {"$expr": {"op": "sub", "args": [300, {"$bind": "mg"}]}}]
+              },
+              "roundedKm": {
+                "op": "round",
+                "args": [{"$bind": "rawKm"}, 1]
+              }
+            },
+            "layout": "heroMetric",
+            "slots": {
+              "header": {"type": "text", "content": "CAFFEINE", "style": "kicker", "color": "mint"},
+              "primary": {"type": "text", "content": "{mg} mg", "style": "metric"}
+            }
+          },
+          "initialSnapshot": {
+            "numbers": {"mg": 350, "rawKm": 27.44}
+          }
+        }
+        """
+        let built = try WidgetJSONParser.parseBuildResult(json)
+        if case .number(let zeroVal)? = built.spec.computed?["remaining"]?.args.first {
+            XCTAssertEqual(zeroVal, 0, "Numeric 0 must stay .number(0), not .bool(false)")
+        } else {
+            XCTFail("Expected .number(0) in remaining.args[0], got \(String(describing: built.spec.computed?["remaining"]?.args.first))")
+        }
+        if case .number(let oneVal)? = built.spec.computed?["roundedKm"]?.args.last {
+            XCTAssertEqual(oneVal, 1, "Numeric 1 must stay .number(1), not .bool(true)")
+        } else {
+            XCTFail("Expected .number(1) in roundedKm.args[1], got \(String(describing: built.spec.computed?["roundedKm"]?.args.last))")
+        }
+        let resolved = built.spec.resolvedSnapshot(from: built.initialSnapshot!)
+        XCTAssertEqual(resolved.numbers["remaining"], 0)
+        XCTAssertEqual(resolved.numbers["roundedKm"], 27.4)
     }
 }

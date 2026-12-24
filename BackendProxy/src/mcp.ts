@@ -21,7 +21,7 @@ const MAX_SNAPSHOT_BYTES = 16_000;
 const MAX_MCP_BODY_BYTES = 40_000;
 const MCP_SERVER_INFO = {
   name: "ai-widget-maker",
-  version: "1.2.0",
+  version: "1.3.0",
 };
 
 const PREVIEW_TOOL_META = {

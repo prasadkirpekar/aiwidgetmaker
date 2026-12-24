@@ -21,7 +21,7 @@ struct UsageLedgerView: View {
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("\(coordinator.credits) Credits Left").font(.system(size: 30, weight: .heavy))
-                        Text("5 free starter credits included · Never expire").font(.system(size: 14)).foregroundStyle(.secondary)
+                        Text("\(CreditCost.starterGrant) free starter credits included · Never expire").font(.system(size: 14)).foregroundStyle(.secondary)
                     }
                     Spacer()
                     Button("Top Up") { coordinator.activeSheet = .paywall }

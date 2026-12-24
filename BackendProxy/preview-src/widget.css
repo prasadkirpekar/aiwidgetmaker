@@ -3,9 +3,10 @@
    and the Next.js website template gallery. */
 
 .awm-sizer{position:relative;flex:0 0 auto;margin:0 auto}
-.awm-widget{position:absolute;top:0;left:0;box-sizing:border-box;border-radius:22px;padding:13px 14px;overflow:hidden;display:flex;flex-direction:column;justify-content:center;text-align:left;-webkit-font-smoothing:antialiased}
+.awm-widget{position:absolute;top:0;left:0;box-sizing:border-box;border-radius:22px;padding:15px 16px;overflow:hidden;display:flex;flex-direction:column;justify-content:center;text-align:left;-webkit-font-smoothing:antialiased}
 .awm-widget *,.awm-widget *::before,.awm-widget *::after{box-sizing:border-box}
-.awm-widget.fam-small,.awm-widget.fam-medium{padding:11px 12px}
+.awm-widget.fam-small{padding:14px}
+.awm-widget.fam-medium{padding:15px 16px}
 .awm-widget.fam-large{padding:16px}
 .awm-widget.fam-small>.wn-vStack,.awm-widget.fam-medium>.wn-vStack{height:100%;justify-content:space-between}
 .awm-widget.fam-large>.wn-vStack{height:100%;justify-content:space-between;gap:12px}
@@ -64,8 +65,8 @@
 .fam-large .wn-cal-d{font-size:10px;padding:6px 0}
 .wn-checklist{display:flex;flex-direction:column;gap:4px;width:100%}
 .fam-medium .wn-checklist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
-.wn-check-row{display:flex;align-items:center;gap:6px;width:100%;border:0;background:var(--awm-surface);color:var(--awm-fg);padding:5px 7px;border-radius:8px;font-size:11px;text-align:left;cursor:pointer;font-family:inherit}
-.fam-medium .wn-check-row{padding:3px 7px;border-radius:999px;font-size:10px}
+.wn-check-row{display:flex;align-items:center;gap:6px;width:100%;border:1px solid var(--awm-border);background:var(--awm-surface);color:var(--awm-fg);padding:6px 8px;border-radius:10px;font-size:11px;font-weight:600;text-align:left;cursor:pointer;font-family:inherit}
+.fam-medium .wn-check-row{padding:6px 9px;border-radius:10px;font-size:11px}
 .wn-check-row:hover{filter:brightness(1.06)}
 .wn-check-row.done .wn-chk-tx{text-decoration:line-through;opacity:.6}
 .wn-chk{width:14px;height:14px;border-radius:4px;border:1.5px solid var(--awm-accent);display:inline-flex;align-items:center;justify-content:center;font-size:9px;font-weight:800;flex:0 0 auto;color:#fff}

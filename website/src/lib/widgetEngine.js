@@ -512,11 +512,16 @@ export function createWidgetInstance(options) {
 
   function readText(node) {
     const s = state.snap;
+    const raw = node.content !== undefined ? node.content : (node.label !== undefined ? node.label : (node.literal !== undefined ? node.literal : (node.title || "")));
+    if (typeof raw === "string" && raw.includes("{")) {
+      const resolved = interpolateText(raw, s);
+      if (!resolved.includes("{")) return resolved;
+    }
     if (node.bindKey && s) {
       if (s.strings && s.strings[node.bindKey] !== undefined) return interpolateText(s.strings[node.bindKey], s);
-      if (s.numbers && s.numbers[node.bindKey] !== undefined) return fmtNum(s.numbers[node.bindKey]);
+      if ((!raw || !String(raw).trim()) && s.numbers && s.numbers[node.bindKey] !== undefined) return fmtNum(s.numbers[node.bindKey]);
+      if (node.type !== "badge" && s.numbers && s.numbers[node.bindKey] !== undefined) return fmtNum(s.numbers[node.bindKey]);
     }
-    const raw = node.content !== undefined ? node.content : (node.literal !== undefined ? node.literal : (node.title || ""));
     return interpolateText(raw, s);
   }
   function readNum(key, fb) {
@@ -903,13 +908,15 @@ export function createWidgetInstance(options) {
 
     if (t === "heatmap") {
       const hm = el("div", "wn-dots");
-      const hcols = Math.min(10, Math.max(4, Number(node.columns || 7)));
-      hm.style.gridTemplateColumns = `repeat(${hcols}, 1fr)`;
+      const reqCols = Math.min(14, Math.max(3, Number(node.columns || 7)));
       const hvals = readNums(node.valuesBindKey, [0, 1, 2, 3, 1, 2, 0, 3, 2, 1, 2, 3, 1, 0]);
+      const isShort = state.family !== "large";
+      const hcols = (isShort && hvals.length >= 20 && reqCols <= 7) ? 14 : reqCols;
+      hm.style.gridTemplateColumns = `repeat(${hcols}, 1fr)`;
       const hmax = Math.max(1, Number(node.maxIntensity || Math.max.apply(null, hvals.concat([1]))));
-      for (let hi = 0; hi < Math.min(28, hvals.length); hi++) {
+      for (let hi = 0; hi < Math.min(hcols * 6, hvals.length); hi++) {
         const hc = el("span", "wn-dm-cell");
-        const op = Math.max(0.12, Math.min(1, hvals[hi] / hmax));
+        const op = Math.max(0.14, Math.min(1, hvals[hi] / hmax));
         if (hvals[hi] > 0) {
           hc.style.background = c(node.color || "accent");
           hc.style.opacity = op.toFixed(2);
@@ -1233,6 +1240,21 @@ export function createWidgetInstance(options) {
       return wrap;
     }
     if (layout === "splitRing") {
+      if (fam === "medium" && slots.secondary) {
+        const sr = el("div", "wn-shell-row");
+        sr.style.height = "100%";
+        sr.style.gap = "16px";
+        const left = el("div", "wn-vStack wn-shell-grow");
+        left.style.height = "100%";
+        left.style.justifyContent = "space-between";
+        append(left, slots.header);
+        append(left, slots.primary);
+        if (slots.actions) append(left, slots.actions);
+        else if (slots.footer) append(left, slots.footer);
+        sr.appendChild(left);
+        append(sr, slots.secondary);
+        return sr;
+      }
       append(wrap, slots.header);
       wrap.appendChild(spacer());
       if (slots.primary && slots.secondary) {
@@ -1248,7 +1270,7 @@ export function createWidgetInstance(options) {
       wrap.appendChild(spacer());
       if (fam === "large") wrap.appendChild(el("div", "wn-divider"));
       append(wrap, slots.actions);
-      if (fam !== "small") append(wrap, slots.footer);
+      if (fam === "large") append(wrap, slots.footer);
       return wrap;
     }
     if (layout === "chartCard") {

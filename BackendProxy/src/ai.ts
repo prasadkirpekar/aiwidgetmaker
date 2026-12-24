@@ -81,13 +81,21 @@ export async function callSingleModel(
     }
     if (lastGoogleErr !== undefined) throw lastGoogleErr;
   } else if (model.startsWith("openai/")) {
+    const lower = model.toLowerCase();
+    const isReasoning =
+      lower.includes("gpt-5") ||
+      lower.includes("gpt-6") ||
+      lower.includes("/o1") ||
+      lower.includes("/o3") ||
+      lower.includes("/o4");
     const basePayload: Record<string, unknown> = {
       messages: [
         { role: "system", content: systemPrompt },
         { role: "user", content: userPrompt },
       ],
-      max_tokens: 2500,
-      temperature: 0.2,
+      ...(isReasoning
+        ? { max_completion_tokens: 3500 }
+        : { max_tokens: 3000, temperature: 0.2 }),
     };
     const opts = { gateway: { id: gatewayId } };
 

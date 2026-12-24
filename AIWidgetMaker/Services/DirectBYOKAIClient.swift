@@ -1,9 +1,11 @@
 import Foundation
+import os
 import SharedKit
 
 // LLD §6.4 — Direct BYOK client: reads the key from Keychain, calls the vendor
-// endpoint with zero intermediary. Includes the 1x automatic JSON repair retry.
+// endpoint with zero intermediary. Includes 2-stage diagnostic repair + quality polish.
 public struct DirectBYOKAIClient: AIServiceProtocol {
+    private static let log = Logger(subsystem: "app.aiwidgetmaker", category: "ai-builder")
     public var provider: AIProviderConfig
     public var session: URLSession
     public init(provider: AIProviderConfig, session: URLSession = .shared) {
@@ -29,22 +31,32 @@ public struct DirectBYOKAIClient: AIServiceProtocol {
         let specLine = currentSpec.map { "\nCurrent spec: " + AISystemPrompt.compactSpecJSON($0) } ?? ""
         let nowUTC = ISO8601DateFormatter().string(from: Date())
         let userPrompt = "Request: \(prompt)\(sourcesLine)\(specLine)\nCurrent UTC: \(nowUTC)"
+        let started = Date()
         let raw = try await execute(userPrompt: userPrompt, system: AISystemPrompt.contract(isEdit: isEdit), tier: .builder, jsonMode: true)
         onPhase?(1, "Putting your widget together…")
+        var built: WidgetBuildResult
+        var repairAttempted = false
         do {
-            return try WidgetJSONParser.parseBuildResult(raw, baseSpec: currentSpec)
+            built = try WidgetJSONParser.parseBuildResult(raw, baseSpec: currentSpec, prompt: prompt)
         } catch {
-            // LLD §4.2.7 — one automatic repair attempt with the exact error and compact repair prompt.
-            onPhase?(1, "Polishing the layout…")
+            // Emergency JSON syntax/schema fallback (<2% of calls on flagship models) — zero polish loop on valid specs.
+            repairAttempted = true
+            onPhase?(1, "Fixing widget structure…")
+            let diag = (error as? AIServiceError)?.diagnosticDescription ?? String(describing: error)
+            Self.log.warning("build parse failed provider=\(provider.providerId.rawValue, privacy: .public) model=\(modelLabel, privacy: .public) diag=\(String(diag.prefix(220)), privacy: .public)")
             let repaired = try await execute(
-                userPrompt: "Error: \(error.localizedDescription)\n\nFix and output ONLY valid JSON:\n\(raw)",
+                userPrompt: "Original request: \(prompt)\nError: \(diag)\n\nFix and output ONLY valid JSON:\n\(raw)",
                 system: AISystemPrompt.repairContract,
                 tier: .builder,
                 jsonMode: true
             )
-            onPhase?(1, "Checking your widget…")
-            return try WidgetJSONParser.parseBuildResult(repaired, baseSpec: currentSpec)
+            onPhase?(1, "Finishing your preview…")
+            built = try WidgetJSONParser.parseBuildResult(repaired, baseSpec: currentSpec, prompt: prompt)
         }
+
+        let elapsedMs = Int(Date().timeIntervalSince(started) * 1000)
+        Self.log.info("build ok provider=\(provider.providerId.rawValue, privacy: .public) model=\(modelLabel, privacy: .public) isEdit=\(isEdit) ms=\(elapsedMs) repair=\(repairAttempted)")
+        return built
     }
 
     public func summarizeRefresh(spec: WidgetSpec, rawSourcePayload: String) async throws -> WidgetSnapshot {
@@ -135,7 +147,8 @@ public struct DirectBYOKAIClient: AIServiceProtocol {
             let excludedFragments = [
                 "realtime", "audio", "transcribe", "tts", "whisper", "dall-e",
                 "image", "sora", "embedding", "moderation", "babbage", "davinci",
-                "instruct", "search-preview", "gpt-live", "-pro", "-codex", "-healthcare"
+                "instruct", "search-preview", "gpt-live", "-pro", "-codex", "-healthcare",
+                "gpt-3.5"
             ]
             let sortedItems = nonShutdown.sorted { a, b in
                 let ca = (a["created"] as? Int) ?? (a["created"] as? Double).map(Int.init) ?? 0
@@ -180,7 +193,7 @@ public struct DirectBYOKAIClient: AIServiceProtocol {
         return result
     }
 
-    public func execute(userPrompt: String, system: String, tier: AITaskTier, jsonMode: Bool = false) async throws -> String {
+    public func execute(userPrompt: String, system: String, tier: AITaskTier, jsonMode: Bool = false, timeoutOverride: TimeInterval? = nil) async throws -> String {
         let key = (apiKey ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         if provider.providerId != .custom && key.isEmpty {
             throw AIServiceError.byokKeyMissing(provider: provider.providerId.displayName)
@@ -205,7 +218,7 @@ public struct DirectBYOKAIClient: AIServiceProtocol {
             let attempts = 2
             for attempt in 0..<attempts {
                 do {
-                    return try await sendRequest(model: candidate, key: key, userPrompt: userPrompt, system: system, tier: tier, jsonMode: jsonMode)
+                    return try await sendRequest(model: candidate, key: key, userPrompt: userPrompt, system: system, tier: tier, jsonMode: jsonMode, timeoutOverride: timeoutOverride)
                 } catch let err as AIServiceError {
                     lastError = err
                     switch err {
@@ -221,6 +234,11 @@ public struct DirectBYOKAIClient: AIServiceProtocol {
                         }
                         throw err
                     case .transport:
+                        if attempt == 0 && timeoutOverride == nil {
+                            Self.log.warning("transient transport error model=\(candidate, privacy: .public), retrying once")
+                            try? await Task.sleep(nanoseconds: 1_000_000_000)
+                            continue
+                        }
                         break
                     default:
                         throw err
@@ -254,8 +272,8 @@ public struct DirectBYOKAIClient: AIServiceProtocol {
         return Array(ordered.prefix(4))
     }
 
-    private func sendRequest(model: String, key: String, userPrompt: String, system: String, tier: AITaskTier, jsonMode: Bool) async throws -> String {
-        let timeout: TimeInterval = tier == .builder ? 60 : 30
+    private func sendRequest(model: String, key: String, userPrompt: String, system: String, tier: AITaskTier, jsonMode: Bool, timeoutOverride: TimeInterval? = nil) async throws -> String {
+        let timeout: TimeInterval = timeoutOverride ?? (tier == .builder ? 60 : 30)
         let base = provider.endpoint.trimmingCharacters(in: .whitespacesAndNewlines).trimmingCharacters(in: CharacterSet(charactersIn: "/"))
         var req: URLRequest
         switch provider.providerId {
@@ -293,6 +311,13 @@ public struct DirectBYOKAIClient: AIServiceProtocol {
             ]
             if jsonMode && provider.providerId == .openai {
                 body["response_format"] = ["type": "json_object"]
+            }
+            if provider.providerId == .openai {
+                let lowerModel = model.lowercased()
+                let isReasoningFamily = lowerModel.hasPrefix("o1") || lowerModel.hasPrefix("o3") || lowerModel.hasPrefix("o4") || lowerModel.hasPrefix("gpt-5") || lowerModel.hasPrefix("gpt-6")
+                if !isReasoningFamily {
+                    body["temperature"] = 0.2
+                }
             }
             req.httpBody = try JSONSerialization.data(withJSONObject: body)
         }

@@ -114,7 +114,7 @@ export default function Home() {
               </h1>
               <p className="mt-6 max-w-lg text-base leading-relaxed text-muted sm:text-lg">
                 Describe a widget in a sentence to create custom interactive iPhone widgets with AI
-                — in any language. Start from 142 live templates, use built-in Widget AI (5 free
+                — in any language. Start from 142 live templates, use built-in Widget AI (9 free
                 starter credits), connect BYOK, or import from ChatGPT, Claude &amp; Gemini. Zero
                 subscriptions.
               </p>
@@ -233,7 +233,7 @@ export default function Home() {
             {
               n: "3.1",
               title: "Your keys stay on your iPhone",
-              body: "Use hosted Widget AI with 5 free starter credits, or connect OpenAI, Anthropic, or Google Gemini with your key stored in iOS Keychain — never on our servers.",
+              body: "Use hosted Widget AI with 9 free starter credits, or connect OpenAI, Anthropic, or Google Gemini with your key stored in iOS Keychain — never on our servers.",
               href: "/byok/",
               cta: "BYOK providers →",
             },
@@ -321,7 +321,7 @@ export default function Home() {
             </div>
             <h3 className="mt-4 text-2xl font-black tracking-tight">Credits or your own key</h3>
             <p className="mt-2 text-sm leading-relaxed text-white/75">
-              Sign in with Apple to claim 5 free Widget AI starter credits (optional packs never
+              Sign in with Apple to claim 9 free Widget AI starter credits (optional packs never
               expire) — or connect OpenAI, Anthropic, or Gemini directly from your iPhone.
             </p>
             <Link href="/byok/" className="mt-auto pt-6 text-sm font-bold text-brandlime hover:underline">
