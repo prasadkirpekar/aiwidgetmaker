@@ -7,8 +7,11 @@ description: Research, draft, validate, and publish a new SEO guide on aiwidgetm
 
 Follow these 6 steps **in order**. Do not skip confirmation gates or invent template IDs.
 
-## Step 1: Ask Which Format to Publish
-Read [website/src/data/guides.ts](file:///Users/prasad/Documents/Projects/AIWidgetMaker/website/src/data/guides.ts) first to see existing slugs (avoid duplicates) and confirm current schema types.
+## Step 1: Ask Which Format to Publish & Prevent Cannibalization
+Read [website/src/data/guides.ts](file:///Users/prasad/Documents/Projects/AIWidgetMaker/website/src/data/guides.ts) first to see existing slugs, intents, and current schema types.
+
+- **No keyword cannibalization:** If an existing guide already targets the same search intent (e.g., GSC shows impressions on an existing URL for a phrasing tweak), **upgrade that existing URL** instead of creating a competing duplicate slug. Only create a new slug when the search intent is genuinely distinct (e.g., `comparison` vs `showcase` vs `how-to`).
+- **Single-topic focus:** Keep assistant-specific articles focused on that one assistant (e.g., keep a ChatGPT guide focused on ChatGPT; don't mix unrelated Claude/Gemini setup boilerplate into it).
 
 Ask the user which of the **5 defined `GuideFormat` templates** they want (using `ask_question` or plain text if they already named one):
 - `how-to` (**How-To Guide**) — step-by-step walkthrough (`steps`, `callout`, `widget`)
@@ -33,7 +36,9 @@ Before drafting:
 - Check real template IDs in [website/public/data/templates.json](file:///Users/prasad/Documents/Projects/AIWidgetMaker/website/public/data/templates.json) so every `templateId` in `widget`, `widgetGrid`, or `prompts` blocks exists and renders cleanly.
 - Cross-check any product claims against the actual repo & live app:
   - Template count is **142 live templates**
+  - Starter credits: **`9` free starter credits** (`STARTER_CREDITS = 9` in `BackendProxy/src/types.ts`; `3` credits per new build, `1` credit per edit), optional non-expiring packs (`$1.99` / `$4.99` / `$9.99`), zero subscriptions, BYOK (`$0` app fee)
   - Naming: **ChatGPT (Plugin)**, **Claude (Connector)**, **Gemini (Custom MCP)** — never claim Google offers a public Gemini connector directory
+  - **Single source of truth for MCP setup:** Never repeat click-by-click ChatGPT/Claude/Gemini Settings steps inside articles. Link directly to the dedicated setup pages (`https://aiwidgetmaker.app/chatgpt`, `https://aiwidgetmaker.app/claude`, `https://aiwidgetmaker.app/gemini`, or `/plugins/`) using a `callout` block's `ctaHref` + `ctaLabel` button alongside `copyValue: "https://aiwidgetmaker.app/mcp"`
   - Evergreen OS wording: prefer **iPhone**, **iPhone & iPad**, or **Native iOS** (avoid `"iOS 17 & 18"` or marketing `"iOS 17+"`)
   - AI prompts work **in any language** (avoid saying "plain English only")
 
@@ -42,9 +47,9 @@ Add the new `Guide` entry to the `GUIDES` array in [website/src/data/guides.ts](
 - `slug`, `format`, `title`, `shortTitle`, `description`, `kicker`, `readTime`, `updated` (`YYYY-MM-DD`)
 - `tldr`: concise summary + `meta` chips (2–4 short items)
 - `verdict` (include for `comparison` format)
-- `sections`: semantic `id`, `heading`, and rich `blocks` (`prose`, `steps`, `callout`, `table` with `rowHeader`, `widget`, `widgetGrid`, `prompts`, `bullets`)
-- `faqs`: 3–5 concise Q&As (powers `FAQPage` JSON-LD automatically)
-- `relatedLinks`: 2–4 internal links (e.g. `/gallery/`, `/plugins/`, `/guides/<slug>/`, `/download/`)
+- `sections`: semantic `id`, `heading`, and rich `blocks` (`prose`, `steps`, `callout` with optional `copyValue`/`copyLabel` and clickable `ctaHref`/`ctaLabel` pill button, `table` with `rowHeader`, `widget`, `widgetGrid`, `prompts`, `bullets`)
+- `faqs`: **always include** 3–5 concise Q&As (powers `FAQPage` JSON-LD rich results automatically)
+- `relatedLinks`: 3–4 internal links (cross-link sibling guides + dedicated `/chatgpt`, `/claude`, `/plugins/`, `/gallery/`, or `/download/` pages)
 
 The Next.js static site automatically generates:
 - `/guides/<slug>/` with TOC, live `WidgetSpecCard` embeds, copy buttons, FAQs, and JSON-LD (`Article`, `FAQPage`, `BreadcrumbList`)

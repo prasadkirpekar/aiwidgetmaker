@@ -169,6 +169,8 @@ export const GUIDES: Guide[] = [
             tone: "tip",
             title: "Don't cram a Large layout into Medium",
             body: "Medium is the exact same vertical height as Small on iPhone. Calendar grids automatically simplify to a 2-week strip in Medium and a 1-week strip in Small — preview all three sizes before pinning.",
+            ctaHref: "/download/",
+            ctaLabel: "Download AI Widget Maker →",
           },
           {
             type: "bullets",
@@ -197,8 +199,9 @@ export const GUIDES: Guide[] = [
     ],
     relatedLinks: [
       { label: "Browse 142 custom widgets", href: "/gallery/" },
+      { label: "Can ChatGPT make iPhone widgets?", href: "/guides/build-iphone-widgets-with-chatgpt/" },
+      { label: "12 Best Claude iOS Widgets", href: "/guides/best-claude-ios-widgets/" },
       { label: "Try the Prompt Cookbook", href: "/guides/ai-widget-prompts-cookbook/" },
-      { label: "Download AI Widget Maker", href: "/download/" },
     ],
   },
 
@@ -430,6 +433,7 @@ export const GUIDES: Guide[] = [
       },
     ],
     relatedLinks: [
+      { label: "Claude iOS Widgets vs AI Widget Maker", href: "/guides/claude-ios-widgets-vs-ai-widget-maker/" },
       { label: "See full pricing breakdown", href: "/pricing/" },
       { label: "Compare BYOK API providers", href: "/byok/" },
       { label: "Browse all 142 templates", href: "/gallery/" },
@@ -499,9 +503,10 @@ export const GUIDES: Guide[] = [
       },
     ],
     relatedLinks: [
+      { label: "12 Best Claude iOS Widgets", href: "/guides/best-claude-ios-widgets/" },
+      { label: "How to make custom widgets", href: "/guides/how-to-make-custom-iphone-widgets/" },
       { label: "Aesthetic widgets", href: "/gallery/aesthetic/" },
       { label: "Habit widgets", href: "/gallery/habits/" },
-      { label: "Countdown widgets", href: "/gallery/countdowns/" },
     ],
   },
 
@@ -591,14 +596,31 @@ export const GUIDES: Guide[] = [
             tone: "tip",
             title: "Size + Goal + Controls + Theme = Great first draft",
             body: "Example: “[Medium] [coffee budget] with [$10/$25 quick-add buttons] and a [warm amber theme].” You can write it in any language and tweak one detail per follow-up message.",
+            ctaHref: "/plugins/",
+            ctaLabel: "Use prompts in ChatGPT, Claude & Gemini →",
           },
         ],
       },
     ],
+    faqs: [
+      {
+        q: "Where can I paste these AI widget prompts?",
+        a: "Paste them directly inside AI Widget Maker's Widget Studio, or connect our free MCP endpoint (https://aiwidgetmaker.app/mcp) in ChatGPT, Claude, or Gemini CLI to generate and import them in one tap.",
+      },
+      {
+        q: "Do these prompts work in languages other than English?",
+        a: "Yes. Write your prompt in any language — Japanese, Spanish, French, Korean, Hindi, or anything else — and your widget labels and text will match.",
+      },
+      {
+        q: "How can I tweak a widget after the first draft?",
+        a: "Ask for one change at a time in chat (like changing the theme to obsidian, switching to Small, or adding an Undo button) — the same widget updates in place without starting over.",
+      },
+    ],
     relatedLinks: [
-      { label: "Use prompts in ChatGPT & Claude", href: "/plugins/" },
+      { label: "Can ChatGPT make iPhone widgets?", href: "/guides/build-iphone-widgets-with-chatgpt/" },
+      { label: "12 Best Claude iOS Widgets", href: "/guides/best-claude-ios-widgets/" },
+      { label: "All Plugins & Connectors", href: "/plugins/" },
       { label: "Browse all 142 templates", href: "/gallery/" },
-      { label: "How to make custom widgets", href: "/guides/how-to-make-custom-iphone-widgets/" },
     ],
   },
 
@@ -640,6 +662,8 @@ export const GUIDES: Guide[] = [
             tone: "warning",
             title: "Why we don't promise '5-minute live background updates'",
             body: "Any iOS widget app advertising guaranteed 5-minute background refreshes hits the exact same Apple WidgetKit ceiling — iOS silently stops reloading it partway through the day. Showing cached last-good data and honest cadences keeps your widgets reliable.",
+            ctaHref: "/data-sources/",
+            ctaLabel: "See honest refresh cadences →",
           },
         ],
       },
@@ -678,6 +702,7 @@ export const GUIDES: Guide[] = [
       },
     ],
     relatedLinks: [
+      { label: "Claude iOS Widgets vs AI Widget Maker", href: "/guides/claude-ios-widgets-vs-ai-widget-maker/" },
       { label: "Full Support FAQ", href: "/support/faq/" },
       { label: "Data sources & roadmap", href: "/data-sources/" },
       { label: "BYOK setup & error handling", href: "/byok/" },
@@ -705,7 +730,7 @@ export const GUIDES: Guide[] = [
         name: "Pick AI Widget Maker if…",
         subtitle: "Best for zero subscriptions, offline taps & multi-AI flexibility",
         points: [
-          "You want zero monthly subscription — 142 free offline templates, 5 starter AI credits, optional non-expiring packs ($1.99–$9.99), or BYOK at $0 app fee.",
+          "You want zero monthly subscription — 142 free offline templates, 9 free starter AI credits, optional non-expiring packs ($1.99–$9.99), or BYOK at $0 app fee.",
           "You want local interactive widgets (+1, Undo, checklists, countdowns) that never burn AI tokens or pause after 7 days.",
           "You want on-device read-only Apple Calendar & Reminders that stay private on your iPhone.",
           "You want to design widgets in any language with ChatGPT (Plugin), Claude (Connector), Gemini (Custom MCP), or in-app AI.",
@@ -743,7 +768,7 @@ export const GUIDES: Guide[] = [
               {
                 label: "Free tier experience",
                 values: [
-                  "142 offline templates + 5 starter credits + BYOK + MCP import",
+                  "142 offline templates + 9 free starter credits + BYOK + MCP import",
                   "Not available on Claude Free",
                 ],
               },
