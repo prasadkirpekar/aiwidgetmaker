@@ -153,7 +153,7 @@ public final class AppCoordinator {
             builtSources.append(NativeSource(id: "ns-loc", name: "Location Services", tech: "Weather only · ~1 km", enabled: false))
             builtSources.append(NativeSource(id: "ns-weather", name: "Weather Forecast", tech: "Free · Hourly forecast", enabled: true))
         } else if FeatureFlags.serverWeather {
-            builtSources.append(NativeSource(id: "ns-weather", name: "Weather Forecast", tech: "Server · Open-Meteo (city or prompt)", enabled: d.object(forKey: "nativeSource.weather.enabled") == nil ? true : d.bool(forKey: "nativeSource.weather.enabled")))
+            builtSources.append(NativeSource(id: "ns-weather", name: "Weather Forecast", tech: "Open-Meteo · city or place", enabled: d.object(forKey: "nativeSource.weather.enabled") == nil ? true : d.bool(forKey: "nativeSource.weather.enabled")))
         }
         nativeSources = builtSources
         remoteEndpoints = []

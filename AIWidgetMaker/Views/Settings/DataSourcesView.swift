@@ -1,94 +1,37 @@
 import SwiftUI
 import SharedKit
 
-// LLD §9.2G.2 — Data Sources & Remote MCP: native, PATs (Keychain), MCP inspector.
+// Data Sources & Remote MCP — matches SettingsRootView & AIProviderSettingsView design language.
 struct DataSourcesView: View {
     @Environment(AppCoordinator.self) private var coordinator
+    @Environment(\.colorScheme) private var colorScheme
     @State private var expanded: Set<String> = []
     @State private var testingId: String?
+
+    private var cardStrokeColor: Color {
+        Color.primary.opacity(colorScheme == .dark ? 0.08 : 0.05)
+    }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                SectionLabel(text: "On-Device Native Sources (Private · Zero Server)")
-                VStack(spacing: 0) {
-                    ForEach(Array(coordinator.nativeSources.enumerated()), id: \.element.id) { idx, src in
-                        HStack(spacing: 12) {
-                            Image(systemName: src.id == "ns-health" ? "heart.fill" : (src.id == "ns-loc" ? "location.fill" : (src.id == "ns-weather" ? "cloud.sun.fill" : "calendar")))
-                                .frame(width: 34, height: 34)
-                                .background(RoundedRectangle(cornerRadius: 9).fill(src.enabled ? Color(hex: 0x16A34A).opacity(0.14) : Color.secondary.opacity(0.12)))
-                                .foregroundStyle(src.enabled ? Color(hex: 0x16A34A) : Color.secondary)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(src.name).font(.system(size: 16, weight: .medium)).lineLimit(1).minimumScaleFactor(0.85)
-                                Text(src.tech).font(.system(size: 13)).foregroundStyle(.secondary)
-                            }
-                            Spacer()
-                            Toggle("", isOn: Binding(get: { src.enabled }, set: { v in
-                                Task { await coordinator.setNativeSourceEnabled(id: src.id, enabled: v) }
-                            })).labelsHidden().tint(Color(hex: 0x16A34A))
-                            .accessibilityLabel(src.name)
-                        }
-                        .padding(.horizontal, 14).frame(minHeight: 56)
-                        if src.id == "ns-weather" && FeatureFlags.serverWeather && src.enabled {
-                            HStack(spacing: 10) {
-                                Text("Default City")
-                                    .font(.system(size: 13))
-                                    .foregroundStyle(.secondary)
-                                TextField("Tokyo", text: Binding(
-                                    get: { coordinator.weatherDefaultPlace },
-                                    set: { coordinator.weatherDefaultPlace = $0 }
-                                ))
-                                .font(.system(size: 14))
-                                .multilineTextAlignment(.trailing)
-                                .autocorrectionDisabled()
-                            }
-                            .padding(.horizontal, 14).padding(.bottom, 10)
-                        }
-                        if idx < coordinator.nativeSources.count - 1 { Divider().padding(.leading, 58) }
-                    }
-                }.groupedCard()
+                builtInSection
 
                 if FeatureFlags.remoteDataSourcesAndMCP {
-                    sourceSection(
-                        kind: .restAPI,
-                        title: "REST APIs",
-                        emptyText: "No REST APIs added yet",
-                        addTitle: "Add REST API",
-                        addSubtitle: "Connect an HTTPS JSON API endpoint",
-                        icon: "curlybraces",
-                        tint: Color(hex: 0x2563EB)
-                    )
-
-                    sourceSection(
-                        kind: .rss,
-                        title: "RSS Feeds",
-                        emptyText: "No RSS feeds added yet",
-                        addTitle: "Add RSS Feed",
-                        addSubtitle: "Follow an RSS or Atom XML feed",
-                        icon: "dot.radiowaves.up.forward",
-                        tint: Color(hex: 0xEA580C)
-                    )
-
-                    sourceSection(
-                        kind: .remoteMCP,
-                        title: "Remote MCP Servers",
-                        emptyText: "No MCP servers added yet",
-                        addTitle: "Add Remote MCP Server",
-                        addSubtitle: "Connect a Streamable HTTP MCP server",
-                        icon: "server.rack",
-                        tint: Color(hex: 0x7C3AED)
-                    )
-
-                    shortcutSourcesSection
+                    if !coordinator.remoteEndpoints.isEmpty {
+                        connectedSourcesSection
+                    }
+                    addCustomSourceSection
+                } else {
+                    Text("On-device data stays private on your iPhone.")
+                        .font(.system(size: 12))
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 4)
                 }
-
-                Text(FeatureFlags.remoteDataSourcesAndMCP
-                     ? "Credentials stay securely encrypted on-device in iOS Keychain."
-                     : "On-device data stays private on your iPhone.")
-                    .font(.system(size: 14)).foregroundStyle(.secondary).multilineTextAlignment(.center)
-                    .frame(maxWidth: .infinity).padding(.horizontal, 8)
             }
-            .padding(16)
+            .padding(.horizontal, 20)
+            .padding(.top, 12)
+            .padding(.bottom, 28)
             .readableContentWidth(680)
         }
         .navigationTitle("Data Sources")
@@ -114,51 +57,175 @@ struct DataSourcesView: View {
         .onAppear { coordinator.refreshNativePermissionStates() }
     }
 
-    private func sourceSection(
-        kind: RemoteSourceKind,
-        title: String,
-        emptyText: String,
-        addTitle: String,
-        addSubtitle: String,
-        icon: String,
-        tint: Color
-    ) -> some View {
-        let items = coordinator.remoteEndpoints.filter { $0.kind == kind }
-        return VStack(alignment: .leading, spacing: 8) {
-            SectionLabel(text: title)
+    private var builtInSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            SectionLabel(text: "Built-In")
             VStack(spacing: 0) {
-                if items.isEmpty {
-                    Text(emptyText)
-                        .font(.system(size: 13)).foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, 14).padding(.vertical, 12)
-                } else {
-                    ForEach(Array(items.enumerated()), id: \.element.id) { idx, ep in
-                        endpointRow(ep, icon: icon, tint: tint)
-                        if idx < items.count - 1 { Divider().padding(.leading, 58) }
+                ForEach(Array(coordinator.nativeSources.enumerated()), id: \.element.id) { idx, src in
+                    HStack(spacing: 12) {
+                        Image(systemName: iconName(for: src.id))
+                            .font(.system(size: 17))
+                            .foregroundStyle(Color.primary)
+                            .frame(width: 22, height: 22)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(src.name)
+                                .font(.system(size: 16, weight: .medium))
+                                .foregroundStyle(Color.primary)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.85)
+                            Text(src.tech)
+                                .font(.system(size: 12))
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                        }
+                        Spacer(minLength: 8)
+                        Toggle("", isOn: Binding(get: { src.enabled }, set: { v in
+                            Task { await coordinator.setNativeSourceEnabled(id: src.id, enabled: v) }
+                        }))
+                        .labelsHidden()
+                        .tint(Color(hex: 0x16A34A))
+                        .accessibilityLabel(src.name)
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 8)
+                    .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
+
+                    if src.id == "ns-weather" && FeatureFlags.serverWeather && src.enabled {
+                        Divider().padding(.leading, 48)
+                        HStack(spacing: 12) {
+                            Text("Default City")
+                                .font(.system(size: 15))
+                                .foregroundStyle(Color.primary)
+                                .padding(.leading, 34)
+                            Spacer(minLength: 8)
+                            TextField("Tokyo", text: Binding(
+                                get: { coordinator.weatherDefaultPlace },
+                                set: { coordinator.weatherDefaultPlace = $0 }
+                            ))
+                            .font(.system(size: 15))
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.trailing)
+                            .autocorrectionDisabled()
+                        }
+                        .padding(.horizontal, 16)
+                        .frame(maxWidth: .infinity, minHeight: 46, alignment: .leading)
+                    }
+
+                    if idx < coordinator.nativeSources.count - 1 {
+                        Divider().padding(.leading, 48)
                     }
                 }
-                Divider()
-                Button { coordinator.openAddSource(kind) } label: {
-                    HStack(spacing: 12) {
-                        Image(systemName: "plus").frame(width: 34, height: 34)
-                            .background(RoundedRectangle(cornerRadius: 9).fill(tint.opacity(0.14)))
-                            .foregroundStyle(tint)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(addTitle).font(.system(size: 16, weight: .semibold)).foregroundStyle(tint)
-                            Text(addSubtitle)
-                                .font(.system(size: 13)).foregroundStyle(.secondary)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                        Spacer()
-                        Image(systemName: "chevron.right").font(.system(size: 14)).foregroundStyle(.secondary)
-                    }.padding(.horizontal, 14).frame(minHeight: 56)
-                }.buttonStyle(PressableRowStyle())
-            }.groupedCard()
+            }
+            .dataSourceCard(stroke: cardStrokeColor)
         }
     }
 
-    private func endpointRow(_ ep: RemoteEndpoint, icon: String, tint: Color) -> some View {
+    private var connectedSourcesSection: some View {
+        let items = coordinator.remoteEndpoints
+        return VStack(alignment: .leading, spacing: 8) {
+            SectionLabel(text: "Connected Sources")
+            VStack(spacing: 0) {
+                ForEach(Array(items.enumerated()), id: \.element.id) { idx, ep in
+                    endpointRow(ep)
+                    if idx < items.count - 1 {
+                        Divider().padding(.leading, 48)
+                    }
+                }
+            }
+            .dataSourceCard(stroke: cardStrokeColor)
+        }
+    }
+
+    private var addCustomSourceSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            SectionLabel(text: "Add Custom Source")
+            VStack(spacing: 0) {
+                addSourceRow(
+                    icon: "curlybraces",
+                    title: "REST API",
+                    subtitle: "Connect any HTTPS JSON endpoint"
+                ) {
+                    coordinator.openAddSource(.restAPI)
+                }
+                Divider().padding(.leading, 48)
+                addSourceRow(
+                    icon: "dot.radiowaves.up.forward",
+                    title: "RSS Feed",
+                    subtitle: "Follow an RSS or Atom news feed"
+                ) {
+                    coordinator.openAddSource(.rss)
+                }
+                Divider().padding(.leading, 48)
+                addSourceRow(
+                    icon: "server.rack",
+                    title: "Remote MCP Server",
+                    subtitle: "Connect read-only Streamable HTTP tools"
+                ) {
+                    coordinator.openAddSource(.remoteMCP)
+                }
+            }
+            .dataSourceCard(stroke: cardStrokeColor)
+
+            Text("API keys and access tokens stay encrypted on this device in iOS Keychain. You can also push data from Apple Shortcuts.")
+                .font(.system(size: 12))
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 4)
+        }
+    }
+
+    private func addSourceRow(
+        icon: String,
+        title: String,
+        subtitle: String,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            HStack(spacing: 12) {
+                Image(systemName: icon)
+                    .font(.system(size: 17))
+                    .foregroundStyle(Color.primary)
+                    .frame(width: 22, height: 22)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                        .font(.system(size: 16, weight: .medium))
+                        .foregroundStyle(Color.primary)
+                        .lineLimit(1)
+                    Text(subtitle)
+                        .font(.system(size: 12))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 8)
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(.tertiary)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+            .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
+        }
+        .buttonStyle(PressableRowStyle())
+    }
+
+    private func iconName(for nativeSourceId: String) -> String {
+        switch nativeSourceId {
+        case "ns-health": return "heart"
+        case "ns-loc": return "location"
+        case "ns-weather": return "cloud.sun"
+        default: return "calendar"
+        }
+    }
+
+    private func iconName(for kind: RemoteSourceKind) -> String {
+        switch kind {
+        case .restAPI: return "curlybraces"
+        case .rss: return "dot.radiowaves.up.forward"
+        case .remoteMCP: return "server.rack"
+        case .shortcut: return "square.stack.3d.up"
+        }
+    }
+
+    private func endpointRow(_ ep: RemoteEndpoint) -> some View {
         let isExpanded = expanded.contains(ep.id)
         let title = ep.name.isEmpty ? ep.url : ep.name
         let subtitle = ep.kind == .remoteMCP
@@ -172,25 +239,43 @@ struct DataSourcesView: View {
         }
         return VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 12) {
-                Button { if expanded.contains(ep.id) { expanded.remove(ep.id) } else { expanded.insert(ep.id) } } label: {
+                Button {
+                    if expanded.contains(ep.id) { expanded.remove(ep.id) } else { expanded.insert(ep.id) }
+                } label: {
                     HStack(spacing: 12) {
-                        Image(systemName: icon).frame(width: 34, height: 34)
-                            .background(RoundedRectangle(cornerRadius: 9).fill(ep.enabled ? tint.opacity(0.14) : Color.secondary.opacity(0.12)))
-                            .foregroundStyle(ep.enabled ? tint : Color.secondary)
+                        Image(systemName: iconName(for: ep.kind))
+                            .font(.system(size: 17))
+                            .foregroundStyle(ep.enabled ? Color.primary : Color.secondary)
+                            .frame(width: 22, height: 22)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(title).font(.system(size: 15, weight: .medium)).lineLimit(1).minimumScaleFactor(0.85)
-                            Text(subtitle).font(.system(size: 13)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.85)
+                            Text(title)
+                                .font(.system(size: 16, weight: .medium))
+                                .foregroundStyle(Color.primary)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.85)
+                            Text(subtitle)
+                                .font(.system(size: 12))
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.85)
                         }
-                        Spacer()
+                        Spacer(minLength: 8)
                     }
-                }.buttonStyle(PressableRowStyle())
-                Spacer()
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+
                 Toggle("", isOn: Binding(get: { ep.enabled }, set: { v in
                     coordinator.toggleRemoteEndpoint(id: ep.id, enabled: v)
-                })).labelsHidden().tint(Color(hex: 0x16A34A))
+                }))
+                .labelsHidden()
+                .tint(Color(hex: 0x16A34A))
                 .accessibilityLabel(ep.name.isEmpty ? ep.kind.rawValue : ep.name)
             }
-            .padding(.horizontal, 14).frame(minHeight: 56)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+            .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
+
             if isExpanded {
                 VStack(alignment: .leading, spacing: 10) {
                     Text(ep.url)
@@ -206,9 +291,13 @@ struct DataSourcesView: View {
                         }
                     }
                     let authLabel = ep.authHeader.isEmpty ? "No auth header" : ep.authHeader
-                    Text("\(authLabel) · \(ep.tokenMask)").font(.system(size: 13)).foregroundStyle(.secondary)
+                    Text("\(authLabel) · \(ep.tokenMask)")
+                        .font(.system(size: 13))
+                        .foregroundStyle(.secondary)
                     if ep.kind == .remoteMCP && !ep.tools.isEmpty {
-                        Text("Discovered MCP Tools (\(ep.tools.count))").font(.system(size: 13, weight: .semibold)).foregroundStyle(.secondary)
+                        Text("Discovered MCP Tools (\(ep.tools.count))")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(.secondary)
                         FlexiblePills(items: ep.tools)
                     }
                     if let status = ep.testStatus {
@@ -266,24 +355,9 @@ struct DataSourcesView: View {
                         Spacer()
                     }
                 }
-                .padding(14)
-                .background(Color.secondary.opacity(0.06))
-            }
-        }
-    }
-    private var shortcutSourcesSection: some View {
-        let items = coordinator.remoteEndpoints.filter { $0.kind == .shortcut }
-        return Group {
-            if !items.isEmpty {
-                VStack(alignment: .leading, spacing: 8) {
-                    SectionLabel(text: "Apple Shortcuts Outputs")
-                    VStack(spacing: 0) {
-                        ForEach(Array(items.enumerated()), id: \.element.id) { idx, ep in
-                            endpointRow(ep, icon: "square.stack.3d.up.fill", tint: Color(hex: 0x16A34A))
-                            if idx < items.count - 1 { Divider().padding(.leading, 58) }
-                        }
-                    }.groupedCard()
-                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
+                .background(Color.primary.opacity(colorScheme == .dark ? 0.04 : 0.03))
             }
         }
     }
@@ -302,6 +376,14 @@ struct FlexiblePills: View {
     }
 }
 
+private extension View {
+    func dataSourceCard(stroke: Color) -> some View {
+        background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color(uiColor: .secondarySystemGroupedBackground)))
+            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(stroke, lineWidth: 0.5))
+            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+    }
+}
+
 // MARK: - Canvas Previews
 #Preview("Data Sources") {
     NavigationStack {
@@ -309,4 +391,3 @@ struct FlexiblePills: View {
     }
     .environment(PreviewSupport.make())
 }
-
