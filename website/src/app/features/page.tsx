@@ -29,14 +29,14 @@ const ROWS = [
   {
     n: "02",
     title: "Widget AI or Keychain-First BYOK",
-    body: "Use built-in Widget AI with zero setup (9 free starter credits via anonymous Sign in with Apple; optional non-expiring packs of 60 / 240 / 800 credits), or store your own OpenAI, Anthropic, or Google Gemini key strictly in your iOS Keychain — requests go directly from your iPhone, never through our servers.",
+    body: "Use built-in Widget AI with zero setup (9 free starter credits via anonymous Sign in with Apple; optional non-expiring packs of 60 / 240 / 800 credits), or store your own OpenAI, Anthropic, or Google Gemini key strictly in your iOS Keychain. Keys never touch our servers, provider calls go directly from your iPhone, and widget structure checks never store BYOK prompts or outputs.",
     href: "/byok/",
     cta: "BYOK providers →",
   },
   {
     n: "03",
-    title: "On-Device Data — private by architecture",
-    body: "Apple Calendar & Reminders are read locally on your iPhone with read-only access — unlinked calendar data is never transmitted anywhere. HealthKit, rounded-location weather (Open-Meteo), and external API/MCP data sources are on our roadmap.",
+    title: "Live Data Sources — private by architecture",
+    body: "Apple Calendar & Reminders (on-device read-only), Open-Meteo Weather (by city or place, no GPS needed), custom REST APIs & RSS feeds (tokens in Keychain), read-only Remote MCP tools, and Apple Shortcuts data pushes are live today. Apple HealthKit is on our roadmap.",
     href: "/data-sources/",
     cta: "Data sources & MCP →",
   },

@@ -24,15 +24,13 @@ console.log("=== 1. VERSIONS & FLAGS (LOCAL) ===");
 const proj = read("project.yml");
 const appVersion = find(/MARKETING_VERSION:\s*"([^"]+)"/, proj);
 const buildNum = find(/CURRENT_PROJECT_VERSION:\s*"([^"]+)"/, proj);
-const migrator = read("SharedKit/Sources/SharedKit/Models/WidgetSpecMigrator.swift");
-const swiftSchema = find(/currentVersion\s*=\s*(\d+)/, migrator);
 const flags = read("SharedKit/Sources/SharedKit/Models/FeatureFlags.swift");
 const pluginJson = JSON.parse(read("plugin/.claude-plugin/plugin.json") || "{}");
 const geminiJson = JSON.parse(read("plugin/gemini-extension.json") || "{}");
-const seedJson = JSON.parse(read("BackendProxy/scripts/templates_seed.json") || '{"templates":[]}');
+const seedJson = JSON.parse(read("BackendProxy/scripts/templates_v2_seed.json") || '{"templates":[]}');
 const seedCount = seedJson.templates?.length ?? 0;
 const seedBadSv = (seedJson.templates || []).filter(
-  (t: { spec?: { spec?: { schemaVersion?: number } } }) => t?.spec?.spec?.schemaVersion !== Number(swiftSchema)
+  (t: { spec?: { format?: number } }) => t?.spec?.format !== 2
 ).length;
 const backendTypes = read("BackendProxy/src/types.ts");
 const serverSchemaKey = find(/export const SCHEMA_VERSION = "([^"]+)"/, backendTypes);
@@ -40,7 +38,7 @@ const serverSchemaKey = find(/export const SCHEMA_VERSION = "([^"]+)"/, backendT
 console.log({
   appVersion,
   buildNum,
-  swiftSchema: Number(swiftSchema),
+  engineFormat: 2,
   serverSchemaKey,
   pluginVersion: pluginJson.version,
   geminiExtVersion: geminiJson.version,
@@ -50,6 +48,7 @@ console.log({
     hostedCreditsAndIAP: /hostedCreditsAndIAP\s*=\s*true/.test(flags),
     healthKit: /healthKit\s*=\s*true/.test(flags),
     locationWeather: /locationWeather\s*=\s*true/.test(flags),
+    serverWeather: /serverWeather\s*=\s*true/.test(flags),
     remoteDataSourcesAndMCP: /remoteDataSourcesAndMCP\s*=\s*true/.test(flags),
     customLocalLLM: /customLocalLLM\s*=\s*true/.test(flags),
     calendarAndReminders: /calendarAndReminders\s*=\s*true/.test(flags),
@@ -70,7 +69,7 @@ checkNoMatch("LLD.md", /schemaVersion["']?\s*[:=]\s*2\b|Schema v2/i, "stale sche
 checkNoMatch("README.md", /Schema v2/i, "stale schema v2 in README.md");
 checkNoMatch("plugin/SUBMISSION_CHECKLIST.md", /Gemini.*directory listing is coming soon/i, "inaccurate Gemini directory claim");
 checkNoMatch("BackendProxy/src/imports.ts", /target === "gemini"[\s\S]{0,40}directory listing is coming soon/i, "inaccurate Gemini redirect copy");
-if (seedBadSv > 0) warnings.push(`templates_seed.json: ${seedBadSv} templates do not match schemaVersion=${swiftSchema}`);
+if (seedBadSv > 0) warnings.push(`templates_v2_seed.json: ${seedBadSv} templates do not match format=2`);
 if (pluginJson.version !== `${appVersion}.0` && pluginJson.version !== appVersion) {
   warnings.push(`plugin.json version ${pluginJson.version} differs from app version ${appVersion}`);
 }

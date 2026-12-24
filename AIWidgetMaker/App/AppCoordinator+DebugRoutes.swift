@@ -48,7 +48,7 @@ extension AppCoordinator {
         case "settings-aiprovider": onboarded = true; activeView = .settings; path = [.aiProvider]
         case "byok": onboarded = true; activeView = .settings; path = [.byokProvider(providerId: "anthropic")]
         case "byok-openai": onboarded = true; activeView = .settings; path = [.aiProvider, .byokProvider(providerId: "openai")]
-        case "datasources": onboarded = true; path = [.dataSources]
+        case "datasources": onboarded = true; activeView = .settings; path = [.dataSources]
         case "ledger": onboarded = true; activeView = .settings; path = [.ledger]
         case "inspector": onboarded = true; path = [.inspector(widgetId: "w-meeting")]
         case "sheet-paywall": onboarded = true; activeSheet = .paywall

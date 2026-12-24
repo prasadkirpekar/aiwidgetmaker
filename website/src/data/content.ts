@@ -87,11 +87,11 @@ export const TEMPLATES: Template[] = [
   {
     slug: "run-window",
     title: "Run Window Forecast",
-    desc: "The best hour to run today, from Open-Meteo at rounded ~1 km location.",
+    desc: "The best hour to run today, from Open-Meteo by city or place — no GPS needed.",
     category: "Calendar & Health",
     kind: "run",
     prompt: "Run window forecast for today using free Open-Meteo weather.",
-    binds: ["Open-Meteo (no key)", "~1 km rounded location", "Hourly honest cadence"],
+    binds: ["Open-Meteo (no key)", "City or place — no GPS needed", "Hourly honest cadence"],
   },
 ];
 
@@ -152,7 +152,7 @@ export const FAQ_GROUPS: FaqGroup[] = [
     items: [
       {
         q: "How does BYOK Mode work?",
-        a: "In Settings you can add an OpenAI, Anthropic, or Google Gemini API key. The key is stored only in your iPhone's iOS Keychain, and requests go directly from your device to your chosen provider — no intermediary server ever sees your key.",
+        a: "In Settings you can add an OpenAI, Anthropic, or Google Gemini API key. Your key is stored exclusively in your iPhone's iOS Keychain and never touches our servers: provider calls go directly from your iPhone to your chosen provider, and widget structure checks on our server never store your BYOK prompts or outputs.",
       },
       {
         q: "What happens if my key is invalid (401)?",
@@ -185,6 +185,12 @@ export const FAQ_GROUPS: FaqGroup[] = [
 ];
 
 export const CHANGELOG = [
+  {
+    version: "v2.0",
+    title: "Widget Engine v2, Live Weather & Connect Any API",
+    body: "Rebuilt on Widget Engine v2 with 11 curated fonts, 276 crisp icons, and compiler-verified layouts across all 142 templates. Connect live Open-Meteo Weather (by city or place name — no GPS permission required), custom REST APIs & JSON feeds with Keychain headers or query keys, RSS/Atom feeds, read-only Remote MCP servers, and Apple Shortcuts data pushes — plus 9 free Widget AI starter credits and 3-tier BYOK model curation.",
+    chips: ["Widget Engine v2", "Weather + REST + RSS + MCP", "Apple Shortcuts data", "142 v2 templates", "9 starter credits"],
+  },
   {
     version: "v1.3",
     title: "Single-pass flagship widget engine, Apple-HIG layouts & 3-tier BYOK",

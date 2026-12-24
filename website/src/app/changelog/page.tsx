@@ -22,7 +22,7 @@ export default function ChangelogPage() {
             sub="Shipped milestones, honestly labelled — including the platform limits we design around rather than promise away."
           />
           <div className="mt-5">
-            <Sticker tone="lime">V1.2 · CURRENT</Sticker>
+            <Sticker tone="lime">V2.0 · CURRENT</Sticker>
           </div>
         </div>
       </MosaicStrip>
@@ -56,8 +56,9 @@ export default function ChangelogPage() {
           <h2 className="text-lg font-bold tracking-tight">Honest limits, on the record</h2>
           <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted">
             Refresh stays Auto (iOS) / Hourly / Manual-Tap because iOS budgets are real; Extra
-            Large widgets are iPad-only; upcoming Health/Weather/API integrations are clearly marked
-            as roadmap items. We’d rather ship smaller promises we keep than bigger ones iOS breaks.
+            Large widgets are iPad-only; Weather, custom REST/RSS feeds, Remote MCP, and Apple
+            Shortcuts data pushes are live today while Apple Health remains clearly marked as a
+            roadmap item. We’d rather ship smaller promises we keep than bigger ones iOS breaks.
           </p>
         </div>
 

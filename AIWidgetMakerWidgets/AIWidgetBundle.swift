@@ -16,7 +16,7 @@ struct AIWidgetBundle {
 }
 
 struct AIWidgetMakerWidgetsIntentsPackage: AppIntentsPackage {
-    static var includedPackages: [any AppIntentsPackage.Type] { [SharedKitAppIntentsPackage.self] }
+    static var includedPackages: [any AppIntentsPackage.Type] { [] }
 }
 
 struct AIWidgetEntry: TimelineEntry {

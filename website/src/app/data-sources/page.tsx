@@ -8,7 +8,7 @@ import { pageMeta } from "@/lib/seo";
 export const metadata: Metadata = pageMeta({
   title: "Data Sources & Roadmap for Custom Widgets",
   description:
-    "Connect on-device Apple Calendar & Reminders to custom widgets today, plus our roadmap for Health, Weather, and read-only MCP sources.",
+    "Connect live Apple Calendar & Reminders, Open-Meteo Weather, custom REST & RSS feeds, read-only Remote MCP, and Apple Shortcuts — with Apple Health on our roadmap.",
   path: "/data-sources/",
 });
 
@@ -26,9 +26,9 @@ const NATIVE = [
     widget: <HealthWidget />,
   },
   {
-    title: "Location & Open-Meteo (Coming Soon)",
-    note: "Roadmap · rounded ~1 km · no API key",
-    body: "Planned Open-Meteo forecast support at a rounded ~1 km location — precise coordinates never leave the device.",
+    title: "Open-Meteo Weather (Available Now)",
+    note: "Server-cached · city or place · no API key",
+    body: "Live 17-field Open-Meteo forecasts by city or place name — no GPS permission prompt required and precise coordinates never leave your device.",
     widget: <RunWidget />,
   },
 ];
@@ -98,10 +98,12 @@ export default function DataSourcesPage() {
       </section>
 
       <section className="mx-auto w-full max-w-6xl px-4 pb-16 sm:px-6">
-        <ChapterLabel index="02" title="Personal API tokens (Coming Soon)" />
+        <ChapterLabel index="02" title="Connect any REST API, RSS feed, or Apple Shortcut (Available Now)" />
         <p className="mt-4 max-w-2xl text-[15px] leading-relaxed text-muted">
-          GitHub PATs, Notion integrations, and similar read-only tokens are stored in iOS
-          Keychain — never in widget specs, never in backups, never on our servers.
+          Connect custom REST APIs and JSON feeds with Keychain headers or query-parameter keys,
+          automatic field mapping, RSS/Atom feeds, and the Push Data to Widget Source Apple
+          Shortcuts action. GitHub PATs, Notion integrations, and similar read-only tokens stay in
+          iOS Keychain — never in widget specs, never in backups, never on our servers.
         </p>
         <div className="mt-6 flex flex-wrap gap-2">
           <Sticker tone="ink">GITHUB PAT · KEYCHAIN</Sticker>
@@ -115,7 +117,7 @@ export default function DataSourcesPage() {
         <div className="mx-auto w-full max-w-6xl px-4 py-16 sm:px-6 sm:py-20">
           <p className="font-mono text-[11px] font-bold tracking-[0.18em] text-brandlime">CHAPTER 03</p>
           <h2 className="mt-3 max-w-2xl text-3xl font-black tracking-[-0.02em] sm:text-4xl">
-            Remote MCP data sources (Coming Soon) — stateless, read-only.
+            Remote MCP data sources (Available Now) — stateless, read-only.
           </h2>
           <div className="mt-8 grid gap-8 lg:grid-cols-12">
             <div className="rounded-[24px] border border-white/12 bg-black/30 p-6 font-mono text-[13px] leading-relaxed lg:col-span-7">
