@@ -4,13 +4,8 @@ export interface CatalogTemplate {
   category: string;
   description: string;
   sortOrder: number;
-  spec: {
-    spec: Record<string, unknown>;
-    initialSnapshot: Record<string, unknown>;
-    showcaseFamily?: "small" | "medium" | "large";
-    sourceLabel?: string;
-    schemaVersion?: number;
-  };
+  family: "small" | "medium" | "large";
+  spec: Record<string, unknown>;
 }
 
 export interface CatalogTemplateMeta {
@@ -125,7 +120,15 @@ export function describeTemplateFeatures(spec: Record<string, unknown>): string[
     if (n.show) walk(n.show);
     if (n.otherwise) walk(n.otherwise);
   }
-  walk(spec.rootNode);
+  const layout = spec.layout as { slots?: Record<string, unknown> } | undefined;
+  const slots = layout?.slots;
+  if (slots && typeof slots === "object") {
+    for (const slotName of ["header", "primary", "secondary", "actions", "footer"]) {
+      if (slots[slotName]) walk(slots[slotName]);
+    }
+  } else if (spec.rootNode) {
+    walk(spec.rootNode);
+  }
   const features: string[] = [];
   if (types.has("actionButton") || types.has("quickAddRow") || types.has("stepper")) {
     features.push("Interactive tap buttons update your counts directly from the Home Screen");

@@ -60,7 +60,7 @@ export default function ByokPage() {
           <PageTitle
             title="Your key."
             highlight="Your iPhone."
-            sub="No intermediary server, no uploads, no app fee. BYOK is 100% free forever — you only ever pay your provider, directly."
+            sub="Your keys stay in iOS Keychain and never touch our servers. Provider calls go straight from your iPhone to your provider, and widget structure checks on our server never store BYOK prompts or outputs. BYOK is 100% free forever."
           />
         </div>
       </MosaicStrip>
@@ -114,7 +114,7 @@ export default function ByokPage() {
           </h2>
           <div className="mt-8 grid gap-4 sm:grid-cols-3">
             {[
-              ["Never uploaded", "Requests go iPhone → provider. There is no AI Widget Maker server in the BYOK path."],
+              ["Never uploaded", "Your API keys stay in iOS Keychain and never touch our servers. Provider calls go iPhone → provider, and server widget validation never stores BYOK prompts or outputs."],
               ["Excluded from backups", "Keychain secrets are device-only; local widget backup exports omit them by design."],
               ["401 handled inline", "An invalid key shows a banner on that provider. Your widgets keep their last cached snapshot."],
             ].map(([t, b]) => (
@@ -164,8 +164,9 @@ export default function ByokPage() {
           <div>
             <h2 className="text-2xl font-bold tracking-tight">Consent before anything leaves your phone</h2>
             <p className="mt-1.5 max-w-lg text-sm text-muted">
-              The first AI request always stops at a plain-English disclosure. BYOK sends go
-              direct to the provider you chose — nobody else.
+              The first AI request always stops at a plain-English disclosure. Your keys never
+              touch our servers, provider calls go direct from your iPhone, and widget checks
+              never store BYOK prompts or outputs.
             </p>
           </div>
           <div className="flex flex-wrap gap-3">

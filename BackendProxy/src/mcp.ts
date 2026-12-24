@@ -3,6 +3,13 @@
 
 import { sha256Hex } from "./auth";
 import { SIZE_PROFILES, checkDesignWarnings } from "./designCheck";
+import { compile } from "./engine/compile";
+import { convertV1ToV2 } from "./engine/convertV1";
+import { canonicalJsonSchema } from "./engine/export/jsonSchema";
+import { buildSchemaCatalog } from "./engine/prompts/catalog";
+import { GOLDEN_EXAMPLES_V2 } from "./engine/prompts/examples";
+import { initialState } from "./engine/runtime";
+import { ICON_NAMES, type Capabilities, type StateType } from "./engine/schema";
 import { normalizeWidgetResponse } from "./normalize";
 import {
   PREVIEW_MIME_TYPE,
@@ -11,141 +18,175 @@ import {
 } from "./preview";
 import { EXAMPLE_WIDGETS_V2, SHARED_SPEC_RULES } from "./prompts";
 import { THEME_SWATCHES } from "./themes";
-import type { Env, ExecutionContext } from "./types";
+import { resolveMcpDefaultFormat, type Env, type ExecutionContext } from "./types";
 import { buildCapabilityManifest, buildWidgetJsonSchema } from "./schemaManifest";
 import { validateWidgetSpecObject } from "./validate";
+import FONTS_REGISTRY from "../../shared/fonts.json";
 
 const IMPORT_TTL_HOURS = 24;
 const MAX_SPEC_BYTES = 24_000;
 const MAX_SNAPSHOT_BYTES = 16_000;
 const MAX_MCP_BODY_BYTES = 40_000;
+const SPEC_ID_RE = /^[a-z][a-z0-9-]{2,47}$/;
 const MCP_SERVER_INFO = {
   name: "ai-widget-maker",
   version: "1.3.0",
 };
+
+const V2_MCP_RULES = [
+  "Return a WidgetSpec JSON object with format: 2, title (<=32 chars), family (small|medium|large), style, state[], optional derived[], optional sources[], and layout.",
+  "Use semantic icon names ONLY from icons[] (never raw SF Symbols). Fonts use semantic tokens from fonts.",
+  "All data lives in typed state[] entries; read data in text/badge/accessory ONLY via {key} placeholders.",
+  "For layout.shell='stack', include ONLY slots.primary.",
+  "Every interactive control must mutate rendered state or open a safe https:// URL. Do NOT include refresh{} unless spec.sources is non-empty.",
+  "Do NOT bind calendar/reminders unless the user explicitly asked about calendar, meetings, schedule, or reminders.",
+];
 
 const PREVIEW_TOOL_META = {
   ui: { resourceUri: PREVIEW_RESOURCE_URI },
   "openai/outputTemplate": PREVIEW_RESOURCE_URI,
 };
 
-const MCP_TOOLS = [
-  {
-    name: "get_widget_schema",
-    title: "Get Widget Schema",
-    description:
-      "Return the declarative AI Widget Maker JSON schema, node types, actions, size budgets, curated themes, and 3 high-craft example widgets. Always call this before create_widget.",
-    inputSchema: {
-      type: "object",
-      properties: {},
-      additionalProperties: false,
-    },
-    annotations: {
+function buildMcpTools(defaultFormat: 1 | 2) {
+  const isV2 = defaultFormat === 2;
+  return [
+    {
+      name: "get_widget_schema",
       title: "Get Widget Schema",
-      readOnlyHint: true,
-      destructiveHint: false,
-      openWorldHint: false,
-    },
-  },
-  {
-    name: "get_widget",
-    title: "Get Existing Widget",
-    description:
-      "Load an existing widget spec and preview snapshot by its temporary import ID so you can edit it cleanly with update_widget.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        id: {
-          type: "string",
-          description: "Temporary widget import ID (e.g. from the user's edit prompt).",
+      description: isV2
+        ? "Return the Widget Engine v2 JSON schema (format: 2), semantic icons, fonts, themes, node/action catalog, rules, and golden examples. Always call this before create_widget."
+        : "Return the declarative AI Widget Maker JSON schema, node types, actions, size budgets, curated themes, and 3 high-craft example widgets. Always call this before create_widget.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          format: {
+            type: "integer",
+            enum: [1, 2],
+            description: "Optional schema format version (1 or 2).",
+          },
         },
+        additionalProperties: false,
       },
-      required: ["id"],
-      additionalProperties: false,
+      annotations: {
+        title: "Get Widget Schema",
+        readOnlyHint: true,
+        destructiveHint: false,
+        openWorldHint: false,
+      },
     },
-    annotations: {
+    {
+      name: "get_widget",
       title: "Get Existing Widget",
-      readOnlyHint: true,
-      destructiveHint: false,
-      openWorldHint: false,
-    },
-  },
-  {
-    name: "create_widget",
-    title: "Create Widget",
-    description:
-      "Validate a declarative WidgetSpec JSON, store it temporarily for 24 hours, and return a one-tap Universal Link (https://aiwidgetmaker.app/open/<id>) to open the widget in the AI Widget Maker iOS app. Also returns an edit_token so you can iterate using update_widget. If validation fails, read the returned errors and retry.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        title: {
-          type: "string",
-          description: "Optional widget title override (max 32 characters).",
+      description:
+        "Load an existing widget spec and preview state/snapshot by its temporary import ID so you can edit it cleanly with update_widget.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Temporary widget import ID (e.g. from the user's edit prompt).",
+          },
         },
-        spec_json: {
-          type: "string",
-          description:
-            'JSON string of either a WidgetSpec object OR an envelope {"spec":<WidgetSpec>,"initialSnapshot":<WidgetSnapshot>}.',
-        },
-        initial_snapshot_json: {
-          type: "string",
-          description:
-            'Optional JSON string of WidgetSnapshot ({"strings":{},"numbers":{},"stringArrays":{},"numberArrays":{},"timestamps":{},"checklists":{}}).',
-        },
+        required: ["id"],
+        additionalProperties: false,
       },
-      required: ["spec_json"],
-      additionalProperties: false,
+      annotations: {
+        title: "Get Existing Widget",
+        readOnlyHint: true,
+        destructiveHint: false,
+        openWorldHint: false,
+      },
     },
-    annotations: {
+    {
+      name: "create_widget",
       title: "Create Widget",
-      readOnlyHint: false,
-      destructiveHint: false,
-      openWorldHint: false,
-    },
-    _meta: PREVIEW_TOOL_META,
-  },
-  {
-    name: "update_widget",
-    title: "Update Widget",
-    description:
-      "Update an existing widget created by create_widget using its id and edit_token. Keeps the same Universal Link URL and extends expiration by 24 hours.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        id: {
-          type: "string",
-          description: "Widget import ID returned by create_widget.",
+      description: isV2
+        ? "Compile and validate a Widget Engine v2 WidgetSpec (format: 2), store it temporarily for 24 hours, and return a one-tap Universal Link (https://aiwidgetmaker.app/open/<id>) to open the widget in AI Widget Maker. Also returns edit_token for update_widget."
+        : "Validate a declarative WidgetSpec JSON, store it temporarily for 24 hours, and return a one-tap Universal Link (https://aiwidgetmaker.app/open/<id>) to open the widget in the AI Widget Maker iOS app. Also returns an edit_token so you can iterate using update_widget. If validation fails, read the returned errors and retry.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          title: {
+            type: "string",
+            description: "Optional widget title override (max 32 characters).",
+          },
+          spec_json: {
+            type: "string",
+            description: isV2
+              ? 'JSON string of a format: 2 WidgetSpec object OR an envelope {"spec":<WidgetSpec>,"state":<WidgetState>}.'
+              : 'JSON string of either a WidgetSpec object OR an envelope {"spec":<WidgetSpec>,"initialSnapshot":<WidgetSnapshot>}.',
+          },
+          initial_snapshot_json: {
+            type: "string",
+            description:
+              'Optional JSON string of v1 WidgetSnapshot ({"strings":{},"numbers":{},"stringArrays":{},"numberArrays":{},"timestamps":{},"checklists":{}}).',
+          },
+          state_json: {
+            type: "string",
+            description:
+              'Optional JSON string of v2 WidgetState ({"values":{...}}).',
+          },
         },
-        edit_token: {
-          type: "string",
-          description: "Secret edit_token returned by create_widget.",
-        },
-        title: {
-          type: "string",
-          description: "Optional widget title override (max 32 characters).",
-        },
-        spec_json: {
-          type: "string",
-          description:
-            'Updated JSON string of either a WidgetSpec object OR an envelope {"spec":<WidgetSpec>,"initialSnapshot":<WidgetSnapshot>}.',
-        },
-        initial_snapshot_json: {
-          type: "string",
-          description: "Optional updated WidgetSnapshot JSON string.",
-        },
+        required: ["spec_json"],
+        additionalProperties: false,
       },
-      required: ["id", "edit_token", "spec_json"],
-      additionalProperties: false,
+      annotations: {
+        title: "Create Widget",
+        readOnlyHint: false,
+        destructiveHint: false,
+        openWorldHint: false,
+      },
+      _meta: PREVIEW_TOOL_META,
     },
-    annotations: {
+    {
+      name: "update_widget",
       title: "Update Widget",
-      readOnlyHint: false,
-      destructiveHint: true,
-      openWorldHint: false,
+      description:
+        "Update an existing widget created by create_widget using its id and edit_token. Keeps the same Universal Link URL and extends expiration by 24 hours.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "Widget import ID returned by create_widget.",
+          },
+          edit_token: {
+            type: "string",
+            description: "Secret edit_token returned by create_widget.",
+          },
+          title: {
+            type: "string",
+            description: "Optional widget title override (max 32 characters).",
+          },
+          spec_json: {
+            type: "string",
+            description: isV2
+              ? 'Updated JSON string of a format: 2 WidgetSpec object OR an envelope {"spec":<WidgetSpec>,"state":<WidgetState>}.'
+              : 'Updated JSON string of either a WidgetSpec object OR an envelope {"spec":<WidgetSpec>,"initialSnapshot":<WidgetSnapshot>}.',
+          },
+          initial_snapshot_json: {
+            type: "string",
+            description: "Optional updated v1 WidgetSnapshot JSON string.",
+          },
+          state_json: {
+            type: "string",
+            description:
+              'Optional updated JSON string of v2 WidgetState ({"values":{...}}).',
+          },
+        },
+        required: ["id", "edit_token", "spec_json"],
+        additionalProperties: false,
+      },
+      annotations: {
+        title: "Update Widget",
+        readOnlyHint: false,
+        destructiveHint: true,
+        openWorldHint: false,
+      },
+      _meta: PREVIEW_TOOL_META,
     },
-    _meta: PREVIEW_TOOL_META,
-  },
-];
+  ];
+}
 
 function randomToken(bytesLen = 16): string {
   const bytes = new Uint8Array(bytesLen);
@@ -189,9 +230,122 @@ function toolResult(
   };
 }
 
-function parseAndValidateImportInput(args: Record<string, unknown>):
-  | { ok: true; title: string; specObj: Record<string, unknown>; snapshotObj: Record<string, unknown>; hasExplicitSnapshot: boolean; specJson: string; snapshotJson: string }
-  | { ok: false; errors: string[] } {
+function buildMcpCapabilitiesForV2(specCandidate: Record<string, unknown>): {
+  capabilities: Capabilities;
+  prompt: string;
+} {
+  const sources = Array.isArray(specCandidate.sources)
+    ? (specCandidate.sources as Array<Record<string, unknown>>)
+    : [];
+  const stateDecls = Array.isArray(specCandidate.state)
+    ? (specCandidate.state as Array<Record<string, unknown>>)
+    : [];
+
+  const customMap = new Map<string, { id: string; kind: "rest"; name: string; fields: Record<string, { type: StateType }> }>();
+  const promptHints: string[] = [];
+
+  for (const src of sources) {
+    const kind = typeof src?.kind === "string" ? src.kind : "";
+    const id = typeof src?.id === "string" ? src.id : "";
+    if (kind === "calendar") promptHints.push("calendar");
+    if (kind === "reminders") promptHints.push("reminders");
+    if (kind.startsWith("src_") && id) {
+      const fields: Record<string, { type: StateType }> = {};
+      for (const decl of stateDecls) {
+        const from = decl?.from as { source?: string; field?: string } | undefined;
+        const declType = decl?.type as StateType | undefined;
+        if (from && from.source === id && typeof from.field === "string" && declType) {
+          fields[from.field] = { type: declType };
+        }
+      }
+      customMap.set(kind, {
+        id: kind,
+        kind: "rest",
+        name: kind,
+        fields,
+      });
+    }
+  }
+
+  return {
+    capabilities: {
+      platform: "ios",
+      sources: {
+        calendar: "notDetermined",
+        reminders: "notDetermined",
+        health: "notDetermined",
+        weather: "available",
+      },
+      custom: [...customMap.values()],
+    },
+    prompt: promptHints.length > 0 ? `widget with ${promptHints.join(" ")}` : String(specCandidate.title || "widget"),
+  };
+}
+
+export function buildPreviewV2FromV1(
+  specObj: Record<string, unknown>,
+  snapObj: Record<string, unknown>
+): { spec: Record<string, unknown>; state: Record<string, unknown> } | undefined {
+  try {
+    const converted = convertV1ToV2({ spec: specObj, initialSnapshot: snapObj });
+    if (!converted?.spec || converted.spec.format !== 2) return undefined;
+    return {
+      spec: converted.spec as unknown as Record<string, unknown>,
+      state: initialState(converted.spec) as unknown as Record<string, unknown>,
+    };
+  } catch {
+    return undefined;
+  }
+}
+
+function generateValidV2SpecId(): string {
+  const raw = randomToken(6).toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 12);
+  return `w-mcp-${raw || "widget"}`;
+}
+
+function isV2ValueCompatible(decl: Record<string, unknown>, value: unknown): boolean {
+  const t = decl.type;
+  if (t === "number") return typeof value === "number" && Number.isFinite(value);
+  if (t === "text") return typeof value === "string";
+  if (t === "flag") return typeof value === "boolean";
+  if (t === "choice") {
+    return typeof value === "string" && Array.isArray(decl.options) && decl.options.includes(value);
+  }
+  if (t === "date") return value === null || typeof value === "string";
+  if (t === "list") return Array.isArray(value) && value.every((x) => typeof x === "string");
+  if (t === "series") return Array.isArray(value) && value.every((x) => typeof x === "number" && Number.isFinite(x));
+  if (t === "checklist") {
+    return (
+      Array.isArray(value) &&
+      value.every(
+        (x) =>
+          typeof x === "object" &&
+          x !== null &&
+          typeof (x as Record<string, unknown>).label === "string" &&
+          typeof (x as Record<string, unknown>).done === "boolean"
+      )
+    );
+  }
+  return false;
+}
+
+function parseAndValidateImportInput(
+  args: Record<string, unknown>,
+  defaultFormat: 1 | 2
+):
+  | {
+      ok: true;
+      format: 1 | 2;
+      title: string;
+      specObj: Record<string, unknown>;
+      snapshotObj: Record<string, unknown>;
+      hasExplicitSnapshot: boolean;
+      specJson: string;
+      snapshotJson: string;
+      warnings?: string[];
+      previewV2?: { spec: Record<string, unknown>; state: Record<string, unknown> };
+    }
+  | { ok: false; errors: string[]; compileErrors?: unknown[] } {
   const rawSpecStr = typeof args.spec_json === "string" ? args.spec_json : "";
   if (!rawSpecStr.trim()) {
     return { ok: false, errors: ["spec_json must be a non-empty JSON string."] };
@@ -214,25 +368,43 @@ function parseAndValidateImportInput(args: Record<string, unknown>):
   const hasEnvelope = Boolean(rawObj.spec && typeof rawObj.spec === "object" && !Array.isArray(rawObj.spec));
   const envelopeSpec = hasEnvelope ? (rawObj.spec as Record<string, unknown>) : rawObj;
 
+  const isV2Input =
+    envelopeSpec.format === 2 ||
+    (defaultFormat === 2 &&
+      envelopeSpec.schemaVersion !== 1 &&
+      !("rootNode" in envelopeSpec) &&
+      !("surfaceTheme" in envelopeSpec));
+
   let snapshotObj: Record<string, unknown> = {};
   let hasExplicitSnapshot = false;
-  if (hasEnvelope && rawObj.initialSnapshot && typeof rawObj.initialSnapshot === "object" && !Array.isArray(rawObj.initialSnapshot)) {
-    snapshotObj = rawObj.initialSnapshot as Record<string, unknown>;
-    hasExplicitSnapshot = true;
+  if (hasEnvelope) {
+    if (rawObj.state && typeof rawObj.state === "object" && !Array.isArray(rawObj.state)) {
+      snapshotObj = rawObj.state as Record<string, unknown>;
+      hasExplicitSnapshot = true;
+    } else if (rawObj.initialSnapshot && typeof rawObj.initialSnapshot === "object" && !Array.isArray(rawObj.initialSnapshot)) {
+      snapshotObj = rawObj.initialSnapshot as Record<string, unknown>;
+      hasExplicitSnapshot = true;
+    }
   }
-  if (typeof args.initial_snapshot_json === "string" && args.initial_snapshot_json.trim()) {
-    if (args.initial_snapshot_json.length > MAX_SNAPSHOT_BYTES) {
-      return { ok: false, errors: [`initial_snapshot_json exceeds ${MAX_SNAPSHOT_BYTES} bytes limit.`] };
+  const explicitStateStr =
+    typeof args.state_json === "string" && args.state_json.trim()
+      ? args.state_json.trim()
+      : typeof args.initial_snapshot_json === "string" && args.initial_snapshot_json.trim()
+      ? args.initial_snapshot_json.trim()
+      : "";
+  if (explicitStateStr) {
+    if (explicitStateStr.length > MAX_SNAPSHOT_BYTES) {
+      return { ok: false, errors: [`state/initial_snapshot_json exceeds ${MAX_SNAPSHOT_BYTES} bytes limit.`] };
     }
     try {
-      const snapParsed = JSON.parse(args.initial_snapshot_json.trim());
+      const snapParsed = JSON.parse(explicitStateStr);
       if (!snapParsed || typeof snapParsed !== "object" || Array.isArray(snapParsed)) {
-        return { ok: false, errors: ["initial_snapshot_json must decode to a JSON object."] };
+        return { ok: false, errors: ["state/initial_snapshot_json must decode to a JSON object."] };
       }
       snapshotObj = snapParsed as Record<string, unknown>;
       hasExplicitSnapshot = true;
     } catch (err) {
-      return { ok: false, errors: [`Invalid JSON in initial_snapshot_json: ${String((err as Error).message || err)}`] };
+      return { ok: false, errors: [`Invalid JSON in state/initial_snapshot_json: ${String((err as Error).message || err)}`] };
     }
   }
 
@@ -240,7 +412,66 @@ function parseAndValidateImportInput(args: Record<string, unknown>):
   if (typeof args.title === "string" && args.title.trim()) {
     workingSpec.title = args.title.trim().slice(0, 32);
   }
-  // Run existing normalizer to fix minor quirks (openURL https://, cadence aliases, etc.)
+
+  if (isV2Input) {
+    workingSpec.format = 2;
+    if (typeof workingSpec.id !== "string" || !SPEC_ID_RE.test(workingSpec.id)) {
+      workingSpec.id = generateValidV2SpecId();
+    }
+    const { capabilities, prompt } = buildMcpCapabilitiesForV2(workingSpec);
+    const compiled = compile(workingSpec, {
+      mode: "build",
+      prompt,
+      capabilities,
+    });
+    if (!compiled.ok) {
+      return {
+        ok: false,
+        errors: compiled.errors.map((e) => `[${e.code}] ${e.path}: ${e.message} (Hint: ${e.hint})`),
+        compileErrors: compiled.errors,
+      };
+    }
+
+    const reconciledValues: Record<string, unknown> = { ...compiled.state.values };
+    const suppliedValues =
+      snapshotObj.values && typeof snapshotObj.values === "object" && !Array.isArray(snapshotObj.values)
+        ? (snapshotObj.values as Record<string, unknown>)
+        : null;
+    if (suppliedValues) {
+      for (const decl of compiled.spec.state as Array<Record<string, unknown>>) {
+        const key = String(decl.key);
+        if (Object.prototype.hasOwnProperty.call(suppliedValues, key) && isV2ValueCompatible(decl, suppliedValues[key])) {
+          reconciledValues[key] = suppliedValues[key];
+        }
+      }
+    }
+    const finalState = { values: reconciledValues, undo: [] as unknown[] };
+    const specJson = JSON.stringify(compiled.spec);
+    const snapshotJson = JSON.stringify(finalState);
+    if (specJson.length > MAX_SPEC_BYTES) {
+      return { ok: false, errors: [`Compiled spec exceeds ${MAX_SPEC_BYTES} bytes.`] };
+    }
+    if (snapshotJson.length > MAX_SNAPSHOT_BYTES) {
+      return { ok: false, errors: [`State exceeds ${MAX_SNAPSHOT_BYTES} bytes.`] };
+    }
+    return {
+      ok: true,
+      format: 2,
+      title: String(compiled.spec.title || "Custom Widget").slice(0, 32),
+      specObj: compiled.spec as unknown as Record<string, unknown>,
+      snapshotObj: finalState,
+      hasExplicitSnapshot,
+      specJson,
+      snapshotJson,
+      warnings: compiled.warnings.map((w) => w.message),
+      previewV2: {
+        spec: compiled.spec as unknown as Record<string, unknown>,
+        state: finalState,
+      },
+    };
+  }
+
+  // v1 branch (preserved unchanged for live App Store v1.2 users)
   const normalizedEnvelopeStr = normalizeWidgetResponse(
     JSON.stringify({ spec: workingSpec, initialSnapshot: snapshotObj }),
     "edit",
@@ -272,14 +503,18 @@ function parseAndValidateImportInput(args: Record<string, unknown>):
     return { ok: false, errors: [`Snapshot exceeds ${MAX_SNAPSHOT_BYTES} bytes.`] };
   }
 
+  const previewV2 = buildPreviewV2FromV1(specObj, finalSnap);
+
   return {
     ok: true,
+    format: 1,
     title: String(specObj.title || "Custom Widget").slice(0, 32),
     specObj,
     snapshotObj: finalSnap,
     hasExplicitSnapshot,
     specJson,
     snapshotJson,
+    previewV2,
   };
 }
 
@@ -290,6 +525,7 @@ export async function createTemporaryWidgetImport(
 ): Promise<
   | {
       ok: true;
+      format: 1 | 2;
       id: string;
       title: string;
       edit_token: string;
@@ -297,12 +533,14 @@ export async function createTemporaryWidgetImport(
       expires_at: string;
       specObj: Record<string, unknown>;
       snapshotObj: Record<string, unknown>;
+      warnings?: string[];
+      previewV2?: { spec: Record<string, unknown>; state: Record<string, unknown> };
     }
-  | { ok: false; errors: string[] }
+  | { ok: false; errors: string[]; compileErrors?: unknown[] }
 > {
-  const checked = parseAndValidateImportInput(args);
+  const checked = parseAndValidateImportInput(args, resolveMcpDefaultFormat(env));
   if (!checked.ok) {
-    return { ok: false, errors: checked.errors };
+    return { ok: false, errors: checked.errors, compileErrors: checked.compileErrors };
   }
   const importId = randomToken(16);
   const editToken = randomToken(24);
@@ -323,6 +561,7 @@ export async function createTemporaryWidgetImport(
 
   return {
     ok: true,
+    format: checked.format,
     id: importId,
     title: checked.title,
     edit_token: editToken,
@@ -330,6 +569,8 @@ export async function createTemporaryWidgetImport(
     expires_at: expiresAt,
     specObj: checked.specObj,
     snapshotObj: checked.snapshotObj,
+    warnings: checked.warnings,
+    previewV2: checked.previewV2,
   };
 }
 
@@ -345,6 +586,9 @@ export async function handleMCP(
   env: Env,
   ctx?: ExecutionContext
 ): Promise<Response> {
+  const defaultFormat = resolveMcpDefaultFormat(env);
+  const tools = buildMcpTools(defaultFormat);
+
   if (req.method === "OPTIONS") {
     return new Response(null, { status: 204, headers: mcpCorsHeaders() });
   }
@@ -355,7 +599,8 @@ export async function handleMCP(
         version: MCP_SERVER_INFO.version,
         protocol: "MCP Streamable HTTP",
         endpoint: "https://aiwidgetmaker.app/mcp",
-        tools: MCP_TOOLS.map((t) => t.name),
+        defaultFormat,
+        tools: tools.map((t) => t.name),
       }),
       { status: 200, headers: { "content-type": "application/json", ...mcpCorsHeaders() } }
     );
@@ -467,7 +712,7 @@ export async function handleMCP(
   }
 
   if (method === "tools/list") {
-    return jsonRpcResult(id, { tools: MCP_TOOLS });
+    return jsonRpcResult(id, { tools });
   }
 
   if (method === "tools/call") {
@@ -477,6 +722,23 @@ export async function handleMCP(
       : {}) as Record<string, unknown>;
 
     if (toolName === "get_widget_schema") {
+      const wantV2 = args.format === 2 || (args.format !== 1 && defaultFormat === 2);
+      if (wantV2) {
+        return jsonRpcResult(
+          id,
+          toolResult({
+            format: 2,
+            maxSpecBytes: MAX_SPEC_BYTES,
+            themes: THEME_SWATCHES,
+            fonts: FONTS_REGISTRY,
+            icons: ICON_NAMES,
+            catalog: buildSchemaCatalog(),
+            rules: V2_MCP_RULES,
+            jsonSchema: canonicalJsonSchema(),
+            examples: GOLDEN_EXAMPLES_V2.map((e) => e.envelope.spec),
+          })
+        );
+      }
       return jsonRpcResult(
         id,
         toolResult({
@@ -505,28 +767,38 @@ export async function handleMCP(
       let snapshotObj: Record<string, unknown> = {};
       try { specObj = JSON.parse(row.spec_json) as Record<string, unknown>; } catch {}
       try { snapshotObj = JSON.parse(row.snapshot_json || "{}") as Record<string, unknown>; } catch {}
-      return jsonRpcResult(
-        id,
-        toolResult({
-          ok: true,
-          id: row.id,
-          title: row.title,
-          import_url: `https://aiwidgetmaker.app/open/${row.id}`,
-          expires_at: row.expires_at,
-          spec: specObj,
-          initialSnapshot: snapshotObj,
-        })
-      );
+      const payload: Record<string, unknown> = {
+        ok: true,
+        id: row.id,
+        title: row.title,
+        import_url: `https://aiwidgetmaker.app/open/${row.id}`,
+        expires_at: row.expires_at,
+        spec: specObj,
+        initialSnapshot: snapshotObj,
+      };
+      if (specObj.format === 2) {
+        payload.format = 2;
+        payload.state = snapshotObj;
+      }
+      return jsonRpcResult(id, toolResult(payload));
     }
 
     if (toolName === "create_widget") {
       const created = await createTemporaryWidgetImport(env, ctx, args);
       if (!created.ok) {
-        return jsonRpcResult(id, toolResult({ ok: false, errors: created.errors }, true));
+        return jsonRpcResult(
+          id,
+          toolResult(
+            created.compileErrors
+              ? { ok: false, errors: created.errors, compile_errors: created.compileErrors }
+              : { ok: false, errors: created.errors },
+            true
+          )
+        );
       }
-      const designWarnings = checkDesignWarnings(created.specObj, created.snapshotObj);
       const summary: Record<string, unknown> = {
         ok: true,
+        format: created.format,
         id: created.id,
         title: created.title,
         edit_token: created.edit_token,
@@ -534,16 +806,24 @@ export async function handleMCP(
         expires_at: created.expires_at,
         note: "Share import_url with the user so they can tap it on iPhone to import the widget into AI Widget Maker. Keep edit_token to refine it with update_widget.",
       };
-      if (designWarnings.length > 0) {
-        summary.design_warnings = designWarnings;
-        summary.warning_hint = "Fix these layout/copy issues by calling update_widget once with the same id and edit_token before showing the final link.";
+      if (created.format === 1) {
+        const designWarnings = checkDesignWarnings(created.specObj, created.snapshotObj);
+        if (designWarnings.length > 0) {
+          summary.design_warnings = designWarnings;
+          summary.warning_hint = "Fix these layout/copy issues by calling update_widget once with the same id and edit_token before showing the final link.";
+        }
+      } else if (created.warnings && created.warnings.length > 0) {
+        summary.warnings = created.warnings;
       }
+      const structured: Record<string, unknown> = {
+        ...summary,
+        spec: created.specObj,
+        initialSnapshot: created.snapshotObj,
+      };
+      if (created.format === 2) structured.state = created.snapshotObj;
+      if (created.previewV2) structured.previewV2 = created.previewV2;
       return jsonRpcResult(id, {
-        ...toolResult(summary, false, {
-          ...summary,
-          spec: created.specObj,
-          initialSnapshot: created.snapshotObj,
-        }),
+        ...toolResult(summary, false, structured),
         _meta: PREVIEW_TOOL_META,
       });
     }
@@ -570,9 +850,17 @@ export async function handleMCP(
         return jsonRpcResult(id, toolResult({ ok: false, errors: ["Invalid edit_token for this widget."] }, true));
       }
 
-      const checked = parseAndValidateImportInput(args);
+      const checked = parseAndValidateImportInput(args, defaultFormat);
       if (!checked.ok) {
-        return jsonRpcResult(id, toolResult({ ok: false, errors: checked.errors }, true));
+        return jsonRpcResult(
+          id,
+          toolResult(
+            checked.compileErrors
+              ? { ok: false, errors: checked.errors, compile_errors: checked.compileErrors }
+              : { ok: false, errors: checked.errors },
+            true
+          )
+        );
       }
 
       const finalSnapshotJson = checked.hasExplicitSnapshot ? checked.snapshotJson : (existing.snapshot_json || "{}");
@@ -596,23 +884,37 @@ export async function handleMCP(
       if (!checked.hasExplicitSnapshot) {
         try { previewSnapshot = JSON.parse(existing.snapshot_json || "{}") as Record<string, unknown>; } catch {}
       }
-      const updateWarnings = checkDesignWarnings(checked.specObj, previewSnapshot);
       const updateSummary: Record<string, unknown> = {
         ok: true,
+        format: checked.format,
         id: importId,
         title: checked.title,
         import_url: `https://aiwidgetmaker.app/open/${importId}`,
         expires_at: expiresAt,
       };
-      if (updateWarnings.length > 0) {
-        updateSummary.design_warnings = updateWarnings;
+      if (checked.format === 1) {
+        const updateWarnings = checkDesignWarnings(checked.specObj, previewSnapshot);
+        if (updateWarnings.length > 0) {
+          updateSummary.design_warnings = updateWarnings;
+        }
+      } else if (checked.warnings && checked.warnings.length > 0) {
+        updateSummary.warnings = checked.warnings;
       }
+      let previewV2 = checked.previewV2;
+      if (checked.format === 2) {
+        previewV2 = { spec: checked.specObj, state: previewSnapshot };
+      } else if (!checked.hasExplicitSnapshot) {
+        previewV2 = buildPreviewV2FromV1(checked.specObj, previewSnapshot);
+      }
+      const structured: Record<string, unknown> = {
+        ...updateSummary,
+        spec: checked.specObj,
+        initialSnapshot: previewSnapshot,
+      };
+      if (checked.format === 2) structured.state = previewSnapshot;
+      if (previewV2) structured.previewV2 = previewV2;
       return jsonRpcResult(id, {
-        ...toolResult(updateSummary, false, {
-          ...updateSummary,
-          spec: checked.specObj,
-          initialSnapshot: previewSnapshot,
-        }),
+        ...toolResult(updateSummary, false, structured),
         _meta: PREVIEW_TOOL_META,
       });
     }

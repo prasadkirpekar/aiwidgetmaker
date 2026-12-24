@@ -34,6 +34,7 @@ export type Env = {
   CLAUDE_PLUGIN_URL?: string;
   CHATGPT_PLUGIN_URL?: string;
   GEMINI_PLUGIN_URL?: string;
+  MCP_DEFAULT_FORMAT?: string;
 };
 
 export const SCHEMA_VERSION = "v6";
@@ -70,6 +71,10 @@ export type ResolvedAIConfig = {
 function envStr(val: string | undefined, fallback: string): string {
   const t = typeof val === "string" ? val.trim() : "";
   return t.length > 0 ? t : fallback;
+}
+
+export function resolveMcpDefaultFormat(env: Env): 1 | 2 {
+  return String(env.MCP_DEFAULT_FORMAT ?? "").trim() === "2" ? 2 : 1;
 }
 
 export function resolveAIConfig(env: Env): ResolvedAIConfig {

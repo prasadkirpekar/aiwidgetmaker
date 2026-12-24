@@ -23,7 +23,7 @@ const SECTIONS = [
     id: "ai-consent",
     n: "02",
     title: "AI Requests & Explicit Consent",
-    body: "Before any widget prompt is sent to an AI service, AI Widget Maker asks for your explicit consent. When using Widget AI (Credits), your widget prompts and generated layouts are processed by our Widget AI service (hosted on Cloudflare Workers and routed through Cloudflare AI Gateway to Google Gemini or OpenAI) and may be cached or logged anonymously to speed up responses and improve widget quality. Personal Apple Calendar/Reminders data and your own API keys are never stored. When using Your Own API Key, prompts go directly from your iPhone to your chosen provider (Anthropic, Google Gemini, or OpenAI) using the key saved in your iOS Keychain. You can choose to stay offline anytime and use templates and manual customization instead.",
+    body: "Before any widget prompt is sent to an AI service, AI Widget Maker asks for your explicit consent. When using Widget AI (Credits), your widget prompts and generated layouts are processed by our Widget AI service (hosted on Cloudflare Workers and routed through Cloudflare AI Gateway to Google Gemini or OpenAI) and may be cached or logged anonymously to speed up responses and improve widget quality. Personal Apple Calendar/Reminders data and your own API keys are never stored. When using Your Own API Key, your saved API key stays exclusively in your iOS Keychain and never touches our servers: our server checks widget requests for layout validity without storing your BYOK prompts or outputs, and your iPhone sends provider calls directly to your chosen provider (Anthropic, Google Gemini, OpenAI, or your custom endpoint) using your Keychain key. You can choose to stay offline anytime and use templates and manual customization instead.",
   },
   {
     id: "account",
@@ -81,7 +81,7 @@ export default function PrivacyPage() {
               <span className="rounded-[14px] bg-cobalt px-3 text-white">architecture.</span>
             </h1>
             <div className="mt-5 flex flex-wrap gap-2">
-              <Sticker>LAST UPDATED · DECEMBER 23, 2026</Sticker>
+              <Sticker>LAST UPDATED · DECEMBER 24, 2026</Sticker>
               <Sticker tone="lime">NO TRACKING</Sticker>
               <Sticker tone="blue">KEYS NEVER LEAVE KEYCHAIN</Sticker>
             </div>
@@ -109,8 +109,7 @@ export default function PrivacyPage() {
             <div className="mt-8 rounded-[24px] bg-success-soft p-6">
               <h2 className="font-bold text-success">In one line</h2>
               <p className="mt-1.5 text-sm leading-relaxed text-muted">
-                Your keys never touch our servers — because in BYOK mode, requests go
-                straight from your iPhone to your provider.
+                Your keys never touch our servers. Widget requests are checked by our server and not stored for BYOK.
               </p>
             </div>
             <p className="mt-5 text-sm text-muted">

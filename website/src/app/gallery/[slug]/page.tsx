@@ -164,8 +164,8 @@ export default async function TemplateDetailPage({
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {items.map((item) => {
               const fam =
-                item.spec.showcaseFamily === "small" || item.spec.showcaseFamily === "large"
-                  ? item.spec.showcaseFamily
+                item.family === "small" || item.family === "large"
+                  ? item.family
                   : "medium";
               return (
                 <article
@@ -177,8 +177,7 @@ export default async function TemplateDetailPage({
                       payload={{
                         id: item.id,
                         title: item.title,
-                        spec: item.spec.spec,
-                        initialSnapshot: item.spec.initialSnapshot,
+                        spec: item.spec,
                       }}
                       family={fam}
                       maxHeight={fam === "large" ? 210 : 176}
@@ -227,12 +226,13 @@ export default async function TemplateDetailPage({
   // 2. All 142 enriched template detail SEO pages
   const catItem = catalog.find((t) => t.id === slug);
   if (catItem) {
-    const inner = catItem.spec.spec || {};
+    const inner = catItem.spec || {};
+    const styleObj = (inner.style && typeof inner.style === "object" ? inner.style : {}) as Record<string, unknown>;
     const fam =
-      catItem.spec.showcaseFamily === "small" || catItem.spec.showcaseFamily === "large"
-        ? catItem.spec.showcaseFamily
+      catItem.family === "small" || catItem.family === "large"
+        ? catItem.family
         : "medium";
-    const themeLabel = prettifyTheme(String(inner.surfaceTheme || "adaptive"));
+    const themeLabel = prettifyTheme(String(styleObj.theme || "adaptive"));
     const catHub = CATEGORY_HUB_BY_CATEGORY.get(catItem.category);
     const features = describeTemplateFeatures(inner);
     const samplePrompt = sampleCustomizePrompt(catItem.title, catItem.category, themeLabel);
@@ -298,8 +298,7 @@ export default async function TemplateDetailPage({
                   payload={{
                     id: catItem.id,
                     title: catItem.title,
-                    spec: catItem.spec.spec,
-                    initialSnapshot: catItem.spec.initialSnapshot,
+                    spec: catItem.spec,
                   }}
                   family={fam}
                   showSizeSwitcher
@@ -413,8 +412,8 @@ export default async function TemplateDetailPage({
               <div className="mt-8 grid gap-5 sm:grid-cols-3">
                 {related.map((r) => {
                   const rFam =
-                    r.spec.showcaseFamily === "small" || r.spec.showcaseFamily === "large"
-                      ? r.spec.showcaseFamily
+                    r.family === "small" || r.family === "large"
+                      ? r.family
                       : "medium";
                   return (
                     <article
@@ -426,8 +425,7 @@ export default async function TemplateDetailPage({
                           payload={{
                             id: r.id,
                             title: r.title,
-                            spec: r.spec.spec,
-                            initialSnapshot: r.spec.initialSnapshot,
+                            spec: r.spec,
                           }}
                           family={rFam}
                           maxHeight={170}

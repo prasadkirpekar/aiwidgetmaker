@@ -49,8 +49,8 @@ export function GuideWidgetPreview({
   showSizeSwitcher?: boolean;
 }) {
   const fam =
-    template.spec.showcaseFamily === "small" || template.spec.showcaseFamily === "large"
-      ? template.spec.showcaseFamily
+    template.family === "small" || template.family === "large"
+      ? template.family
       : "medium";
   return (
     <figure className="my-6 rounded-[26px] border border-border bg-surface p-5 shadow-sm">
@@ -59,8 +59,7 @@ export function GuideWidgetPreview({
           payload={{
             id: template.id,
             title: template.title,
-            spec: template.spec.spec,
-            initialSnapshot: template.spec.initialSnapshot,
+            spec: template.spec,
           }}
           family={fam}
           maxHeight={showSizeSwitcher ? 300 : fam === "large" ? 230 : 185}
@@ -89,8 +88,8 @@ export function GuideShowcaseGrid({
     <div className="mt-6 grid gap-5 sm:grid-cols-2">
       {items.map(({ template, badge, bestFor }) => {
         const fam =
-          template.spec.showcaseFamily === "small" || template.spec.showcaseFamily === "large"
-            ? template.spec.showcaseFamily
+          template.family === "small" || template.family === "large"
+            ? template.family
             : "medium";
         return (
           <article
@@ -102,8 +101,7 @@ export function GuideShowcaseGrid({
                 payload={{
                   id: template.id,
                   title: template.title,
-                  spec: template.spec.spec,
-                  initialSnapshot: template.spec.initialSnapshot,
+                  spec: template.spec,
                 }}
                 family={fam}
                 maxHeight={fam === "large" ? 196 : 168}
@@ -148,8 +146,8 @@ export function GuidePromptGrid({
     <div className="mt-6 grid gap-5 sm:grid-cols-2">
       {items.map((item) => {
         const fam =
-          item.template.spec.showcaseFamily === "small" || item.template.spec.showcaseFamily === "large"
-            ? item.template.spec.showcaseFamily
+          item.template.family === "small" || item.template.family === "large"
+            ? item.template.family
             : "medium";
         return (
           <article
@@ -161,8 +159,7 @@ export function GuidePromptGrid({
                 payload={{
                   id: item.template.id,
                   title: item.template.title,
-                  spec: item.template.spec.spec,
-                  initialSnapshot: item.template.spec.initialSnapshot,
+                  spec: item.template.spec,
                 }}
                 family={fam}
                 maxHeight={fam === "large" ? 192 : 165}

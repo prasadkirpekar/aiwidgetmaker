@@ -29,12 +29,30 @@ import { createWidgetInstance, REF_SIZES } from "./widget-engine.js";
     notifyHeight();
   }
 
+  function resolveRenderPayload(p) {
+    if (!p || !p.spec) return null;
+    if (p.previewV2 && p.previewV2.spec && p.previewV2.spec.format === 2) {
+      return Object.assign({}, p, {
+        spec: p.previewV2.spec,
+        state: p.previewV2.state
+      });
+    }
+    if (p.spec.format === 2) {
+      return Object.assign({}, p, {
+        state: p.state || p.initialSnapshot
+      });
+    }
+    return null;
+  }
+
   function setPayload(p) {
-    if (!p || !p.spec || !mountEl) return;
-    currentPayload = p;
-    currentFamily = (p.spec.preferredFamily === "small" || p.spec.preferredFamily === "large")
-      ? p.spec.preferredFamily
-      : "medium";
+    var renderPayload = resolveRenderPayload(p);
+    if (!renderPayload || !mountEl) return;
+    currentPayload = renderPayload;
+    var spec = renderPayload.spec;
+    currentFamily = (spec.family === "small" || spec.family === "large")
+      ? spec.family
+      : ((spec.preferredFamily === "small" || spec.preferredFamily === "large") ? spec.preferredFamily : "medium");
     document.getElementById("loading").style.display = "none";
     document.getElementById("previewRoot").style.display = "block";
 
@@ -70,7 +88,7 @@ import { createWidgetInstance, REF_SIZES } from "./widget-engine.js";
     instance = createWidgetInstance({
       mount: mountEl,
       themes: THEMES,
-      payload: p,
+      payload: renderPayload,
       family: currentFamily,
       maxHeight: STANDALONE ? 420 : 320,
       maxSmallScale: 1.15,

@@ -17,7 +17,18 @@ export interface PreviewPayload {
   expires_at?: string;
   spec: Record<string, unknown>;
   initialSnapshot?: Record<string, unknown>;
+  state?: Record<string, unknown>;
+  previewV2?: {
+    spec: Record<string, unknown>;
+    state: Record<string, unknown>;
+  };
 }
+
+const STANDALONE_FONTS_LINK =
+  '<link rel="preconnect" href="https://fonts.googleapis.com">' +
+  '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>' +
+  '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Courier+Prime:wght@400;700&family=Inter:wght@400;500;600;700;800&family=Jost:wght@400;500;600;700;800&family=Marcellus&family=Merriweather:wght@400;700&family=Noto+Serif:wght@400;600;700&family=Nunito:wght@500;600;700;800&family=Nunito+Sans:wght@400;600;700;800&family=Roboto+Mono:wght@400;600;700&display=swap">' +
+  '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,600,1,0">';
 
 function safeJsonForScript(obj: unknown): string {
   return JSON.stringify(obj)
@@ -52,7 +63,7 @@ export function buildPreviewAppHTML(
 
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title} — AI Widget Maker</title>${
     standalone
-      ? `<meta property="og:title" content="${title} — AI Widget Maker"><meta property="og:description" content="Tap to open this native iOS widget in AI Widget Maker.">`
+      ? `<meta property="og:title" content="${title} — AI Widget Maker"><meta property="og:description" content="Tap to open this native iOS widget in AI Widget Maker.">${STANDALONE_FONTS_LINK}`
       : ""
   }<style>${MINIFIED_CSS}</style></head><body class="${bodyCls}"><main class="shell"><div id="loading" class="loading">Rendering widget preview…</div><div id="previewRoot" style="display:none"><div class="topbar"><div class="meta-wrap"><div id="widgetTitle" class="wname">${title}</div><div id="famLabel" class="wsub">Preview</div></div><div class="sizes" role="tablist" aria-label="Widget size"><button class="sz-btn" data-fam="small" type="button">S</button><button class="sz-btn active" data-fam="medium" type="button">M</button><button class="sz-btn" data-fam="large" type="button">L</button></div></div><div id="widgetMount" class="stage"><div id="widgetSizer" class="widget-sizer"></div></div><div class="actions"><a id="openBtn" class="act act-primary" href="${APP_STORE_URL}" target="_blank" rel="noopener">Open in AI Widget Maker</a><button id="copyBtn" class="act act-secondary" type="button">Copy Link</button></div>${
     standalone

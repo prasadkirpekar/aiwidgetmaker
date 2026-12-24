@@ -1,6 +1,6 @@
 // Public import API, Universal Link web fallback card, AASA, and OpenAI domain challenge.
 
-import { createTemporaryWidgetImport } from "./mcp";
+import { buildPreviewV2FromV1, createTemporaryWidgetImport } from "./mcp";
 import { APP_STORE_URL, buildPreviewAppHTML } from "./preview";
 import type { Env, ExecutionContext } from "./types";
 
@@ -76,11 +76,18 @@ export async function handleCreateImport(
       : body.initialSnapshot && typeof body.initialSnapshot === "object"
       ? JSON.stringify(body.initialSnapshot)
       : undefined;
+  const stateInput =
+    typeof body.state_json === "string"
+      ? body.state_json
+      : body.state && typeof body.state === "object"
+      ? JSON.stringify(body.state)
+      : undefined;
 
   const created = await createTemporaryWidgetImport(env, ctx, {
     title: typeof body.title === "string" ? body.title : undefined,
     spec_json: specInput,
     initial_snapshot_json: snapInput,
+    state_json: stateInput,
   });
   if (!created.ok) {
     return new Response(JSON.stringify({ ok: false, error: "invalid_spec", errors: created.errors }), {
@@ -141,16 +148,22 @@ export async function handleGetImport(env: Env, id: string): Promise<Response> {
     });
   }
 
-  return new Response(
-    JSON.stringify({
-      id: row.id,
-      type: row.envelope_type || "widget",
-      title: row.title,
-      spec: JSON.parse(row.spec_json),
-      initialSnapshot: JSON.parse(row.snapshot_json || "{}"),
-      expiresAt: row.expires_at,
-    }),
-    {
+  const parsedSpec = JSON.parse(row.spec_json) as Record<string, unknown>;
+  const parsedSnap = JSON.parse(row.snapshot_json || "{}") as Record<string, unknown>;
+  const bodyObj: Record<string, unknown> = {
+    id: row.id,
+    type: row.envelope_type || "widget",
+    title: row.title,
+    spec: parsedSpec,
+    initialSnapshot: parsedSnap,
+    expiresAt: row.expires_at,
+  };
+  if (parsedSpec.format === 2) {
+    bodyObj.format = 2;
+    bodyObj.state = parsedSnap;
+  }
+
+  return new Response(JSON.stringify(bodyObj), {
       status: 200,
       headers: {
         "content-type": "application/json",
@@ -201,6 +214,8 @@ export async function handleOpenLandingPage(env: Env, id: string): Promise<Respo
   try { spec = JSON.parse(row.spec_json) as Record<string, unknown>; } catch {}
   try { snap = JSON.parse(row.snapshot_json || "{}") as Record<string, unknown>; } catch {}
 
+  const previewV2 = spec.format !== 2 ? buildPreviewV2FromV1(spec, snap) : undefined;
+
   const html = buildPreviewAppHTML(
     {
       id: safeId,
@@ -210,6 +225,8 @@ export async function handleOpenLandingPage(env: Env, id: string): Promise<Respo
       expires_at: row.expires_at,
       spec,
       initialSnapshot: snap,
+      ...(spec.format === 2 ? { state: snap } : {}),
+      ...(previewV2 ? { previewV2 } : {}),
     },
     { standalone: true }
   );

@@ -23,8 +23,8 @@ export function WidgetSpecCard({
 }) {
   const initialFamily: WidgetFamily =
     family ??
-    (payload.spec?.preferredFamily === "small" || payload.spec?.preferredFamily === "large"
-      ? (payload.spec.preferredFamily as WidgetFamily)
+    (payload.spec?.family === "small" || payload.spec?.family === "large"
+      ? (payload.spec.family as WidgetFamily)
       : "medium");
 
   const [selectedFamily, setSelectedFamily] = useState<WidgetFamily>(initialFamily);

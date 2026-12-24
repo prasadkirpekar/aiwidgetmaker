@@ -177,8 +177,7 @@ export function CatalogGallery({
                       payload={{
                         id: full.id,
                         title: full.title,
-                        spec: full.spec.spec,
-                        initialSnapshot: full.spec.initialSnapshot,
+                        spec: full.spec,
                       }}
                       family={fam === "large" ? "large" : fam === "small" ? "small" : "medium"}
                       maxHeight={fam === "large" ? 210 : 176}
