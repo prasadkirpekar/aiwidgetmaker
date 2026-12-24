@@ -10,7 +10,7 @@
     "id": {
       "description": "Widget identifier (assigned/pinned by server on build/edit).",
       "type": "string",
-      "pattern": "^w-[a-z0-9-]{3,40}$"
+      "pattern": "^[a-z][a-z0-9-]{2,47}$"
     },
     "title": {
       "type": "string",

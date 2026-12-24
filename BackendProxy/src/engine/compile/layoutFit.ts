@@ -344,7 +344,7 @@ export function checkLayoutFit(spec: Spec): {
 
   function walk(node: WidgetNode, path: string): void {
     if (!isVisibleIn(node, family)) return;
-    nodeCount++;
+    if (node.type !== "spacer" && node.type !== "divider") nodeCount++;
 
     if (RICH_LARGE_NODES.has(node.type)) hasRichLarge = true;
 

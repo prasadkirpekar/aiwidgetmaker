@@ -65,9 +65,11 @@ import {
 import {
   handleAuthSession,
   handleCompileRoute,
+  handleConvertV1Route,
   handleGenerateContinueRoute,
   handleGenerateRoute,
   handleGetAIConfig,
+  handleGetTemplatesV2,
 } from "./engine/v2Routes";
 
 function json(obj: unknown, status = 200, extraHeaders: Record<string, string> = {}): Response {
@@ -195,7 +197,15 @@ export default {
       return handleAuthSession(req, env);
     }
 
+    // Public: Engine v2 templates (edge-cached, all 142 migrated v2 specs)
+    if (req.method === "GET" && url.pathname === "/v2/templates") {
+      return handleGetTemplatesV2(url, env, ctx);
+    }
+
     // Engine v2 routes (authenticated via Bearer session JWT)
+    if (req.method === "POST" && url.pathname === "/v1/convert") {
+      return handleConvertV1Route(req, env);
+    }
     if (req.method === "POST" && url.pathname === "/v1/compile") {
       return handleCompileRoute(req, env, ctx);
     }

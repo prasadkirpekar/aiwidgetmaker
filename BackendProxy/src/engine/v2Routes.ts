@@ -8,6 +8,7 @@ import { sha256Hex, signSessionToken, verifyAppleIdentityToken } from "../auth";
 import { COST, MAX_GLOBAL_CALLS_PER_DAY, MAX_USER_CALLS_PER_HOUR, type Env, type ExecutionContext } from "../types";
 import { compile } from "./compile";
 import { buildPublicAIConfig } from "./config";
+import { convertV1ToV2 } from "./convertV1";
 import {
   continueByokSession,
   newSessionId,
@@ -517,6 +518,141 @@ export async function handleGenerateContinueRoute(
         ? 422
         : 200;
   return jsonResp(result, status);
+}
+
+export async function handleGetTemplatesV2(
+  url: URL,
+  env: Env,
+  ctx?: ExecutionContext
+): Promise<Response> {
+  const category = (url.searchParams.get("category") || "").trim().slice(0, 64);
+  const canonicalUrl = category
+    ? `${url.origin}/v2/templates?category=${encodeURIComponent(category)}`
+    : `${url.origin}/v2/templates`;
+  const edgeCache = (caches as unknown as { default?: Cache }).default;
+  const cacheKey = new Request(canonicalUrl, { method: "GET" });
+
+  if (edgeCache) {
+    const hit = await edgeCache.match(cacheKey).catch(() => undefined);
+    if (hit) {
+      const headers = new Headers(hit.headers);
+      headers.set("x-edge-cache", "HIT");
+      return new Response(hit.body, { status: hit.status, headers });
+    }
+  }
+
+  const stmt = category
+    ? env.DB.prepare(
+        "SELECT id, title, category, description, family, spec_json, state_json, sort_order, updated_at FROM templates_v2 WHERE is_active = 1 AND category = ? ORDER BY sort_order ASC, id ASC"
+      ).bind(category)
+    : env.DB.prepare(
+        "SELECT id, title, category, description, family, spec_json, state_json, sort_order, updated_at FROM templates_v2 WHERE is_active = 1 ORDER BY sort_order ASC, id ASC"
+      );
+
+  const { results } = await stmt.all<{
+    id: string;
+    title: string;
+    category: string;
+    description: string;
+    family: string;
+    spec_json: string;
+    state_json: string;
+    sort_order: number;
+    updated_at: string;
+  }>();
+
+  const templates = (results || []).map((r) => ({
+    id: r.id,
+    title: r.title,
+    category: r.category,
+    description: r.description,
+    family: r.family,
+    spec: JSON.parse(r.spec_json),
+    initialState: JSON.parse(r.state_json),
+    sortOrder: r.sort_order,
+    updatedAt: r.updated_at,
+  }));
+
+  const resp = jsonResp(
+    { format: 2, templates },
+    200,
+    {
+      "cache-control": "public, max-age=300, s-maxage=3600",
+      "x-edge-cache": "MISS",
+    }
+  );
+  if (edgeCache) {
+    const putPromise = edgeCache.put(cacheKey, resp.clone()).catch(() => {});
+    if (ctx?.waitUntil) ctx.waitUntil(putPromise);
+    else await putPromise;
+  }
+  return resp;
+}
+
+export async function handleConvertV1Route(
+  req: Request,
+  env: Env
+): Promise<Response> {
+  let account;
+  try {
+    account = await resolveAccountFromSession(env, req);
+  } catch (err) {
+    return jsonResp({ error: "unauthorized", detail: String((err as Error).message || err) }, 401);
+  }
+
+  const rate = await env.DB.prepare(
+    "SELECT COUNT(*) AS c FROM ai_generation_logs WHERE user_hash = ? AND mode = 'compile' AND created_at >= datetime('now', '-1 hour')"
+  )
+    .bind(account.userHash)
+    .first<{ c: number }>();
+  if (Number(rate?.c ?? 0) >= MAX_COMPILE_PER_HOUR) {
+    return jsonResp({ error: "rate_limit_exceeded", detail: "Hourly compile limit reached." }, 429);
+  }
+
+  const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+  const rawSpecField = body.spec;
+  if (!rawSpecField || typeof rawSpecField !== "object" || Array.isArray(rawSpecField)) {
+    return jsonResp({ error: "spec object required" }, 400);
+  }
+  const specField = rawSpecField as Record<string, unknown>;
+  const isEnvelope = Boolean(specField.spec && typeof specField.spec === "object");
+  const innerSpec = (isEnvelope ? specField.spec : specField) as Record<string, unknown>;
+  const initialSnapshot = (
+    body.initialSnapshot && typeof body.initialSnapshot === "object"
+      ? body.initialSnapshot
+      : isEnvelope && specField.initialSnapshot && typeof specField.initialSnapshot === "object"
+        ? specField.initialSnapshot
+        : undefined
+  ) as Record<string, unknown> | undefined;
+  const showcaseFamily = typeof body.showcaseFamily === "string"
+    ? body.showcaseFamily
+    : typeof specField.showcaseFamily === "string"
+      ? specField.showcaseFamily
+      : undefined;
+
+  const { spec: converted, warnings: convWarnings } = convertV1ToV2({
+    spec: innerSpec,
+    initialSnapshot,
+    showcaseFamily,
+  });
+  const compiled = compile(converted, {
+    mode: "build",
+    prompt: typeof innerSpec.title === "string" ? innerSpec.title : "Converted widget",
+  });
+
+  if (!compiled.ok) {
+    return jsonResp({ ok: false, errors: compiled.errors }, 200);
+  }
+
+  return jsonResp({
+    ok: true,
+    spec: compiled.spec,
+    state: compiled.state,
+    warnings: [
+      ...convWarnings.map((message) => ({ path: "convert", code: "convert_v1", message })),
+      ...compiled.warnings,
+    ],
+  });
 }
 
 export { addAccountPurchase, deductAccountCredits, resolveAccountFromSession, upsertIdentityAccount };

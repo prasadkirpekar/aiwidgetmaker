@@ -68,6 +68,8 @@ const NUMERIC_NODE_KEYS = new Set([
   "longitude",
 ]);
 
+const HEX_PALETTE_KEYS = new Set(["bg", "bgEnd", "ink"]);
+
 function coerceNumericString(val: unknown): unknown {
   if (typeof val !== "string") return val;
   const trimmed = val.trim();
@@ -90,9 +92,14 @@ function normalizeEnumString(key: string, val: unknown, parentType?: string): un
 
 function cleanValue(val: unknown, key?: string, parentType?: string): unknown {
   if (typeof val === "string") {
+    // Preserve whitespace inside expression literals (e.g. concat args like " ml left" or " left").
+    if (parentType === "expr") return val;
     const trimmed = val.trim();
     if (key && NUMERIC_NODE_KEYS.has(key) && parentType !== "state_text" && parentType !== "expr") {
       return coerceNumericString(trimmed);
+    }
+    if (key && HEX_PALETTE_KEYS.has(key) && /^[0-9A-Fa-f]{6}$/.test(trimmed)) {
+      return `#${trimmed}`;
     }
     if (key === "format" && trimmed === "2") return 2;
     return normalizeEnumString(key ?? "", trimmed, parentType);
@@ -108,7 +115,7 @@ function cleanValue(val: unknown, key?: string, parentType?: string): unknown {
     if (key === "amounts" || key === "initial" && parentType === "series") {
       return val.map((item) => coerceNumericString(item));
     }
-    return val.map((item) => cleanValue(item, undefined, parentType === "expr" ? "expr" : undefined));
+    return val.map((item) => cleanValue(item, undefined, parentType === "expr" || key === "args" ? "expr" : undefined));
   }
 
   if (val && typeof val === "object") {

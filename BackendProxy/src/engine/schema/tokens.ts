@@ -2,7 +2,7 @@ import { z } from "zod";
 
 export const KEY_PATTERN = /^[a-zA-Z][a-zA-Z0-9_]{0,31}$/;
 export const HEX_COLOR_PATTERN = /^#[0-9A-Fa-f]{6}$/;
-export const SPEC_ID_PATTERN = /^w-[a-z0-9-]{3,40}$/;
+export const SPEC_ID_PATTERN = /^[a-z][a-z0-9-]{2,47}$/;
 
 export const KeySchema = z
   .string()
