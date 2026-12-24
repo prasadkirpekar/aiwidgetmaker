@@ -10,9 +10,9 @@ export { GOLDEN_EXAMPLES_V2, formatGoldenExamples } from "./examples";
 
 const LAYOUT_AND_CRAFT_RULES = [
   `Output format: raw JSON ONLY (no markdown fences, no commentary) matching {"designBrief":{"palette":"...","voice":"...","hero":"...","interaction":"..."},"notice":string|null,"spec":{"format":2,...}}.`,
-  `STRICT NULL RULE (critical for strict JSON schema!): Set optional fields (surface, showIn, gradientTo, gradientDirection, custom, secondary, actions, footer, accessory, from, min, max, unit, label, spacing, align) to null unless intentionally needed!`,
-  `- Keep surface: null on header, actions, footer, and outer vStack/hStack containers — use non-null surface on AT MOST ONE inner bento sub-card (each non-null surface adds +14pt height padding and a bordered box; NEVER use surface:"ink" or surface:"muted" as a wrapper).`,
-  `- Keep showIn: null unless hiding a node on a specific family.`,
+  `COMPACT JSON RULE: Omit optional fields (surface, showIn, gradientTo, gradientDirection, custom, secondary, actions, footer, accessory, from, min, max, unit, label, spacing, align) unless intentionally needed — do NOT emit null keys.`,
+  `- Omit surface on header, actions, footer, and outer vStack/hStack containers — use surface on AT MOST ONE inner bento sub-card (each surface adds +14pt height padding and a bordered box; NEVER use surface:"ink" or surface:"muted" as a wrapper).`,
+  `- Omit showIn unless hiding a node on a specific family.`,
   `Shell & slot rules:`,
   `- shell="stack" allows ONLY slots.primary! Put the entire vStack/hStack tree inside slots.primary — NEVER put header, secondary, actions, or footer on shell="stack".`,
   `- Shells heroMetric, splitRing, chartCard, checklistCard, countdownHero require slots.primary and accept optional header, secondary, actions, footer.`,

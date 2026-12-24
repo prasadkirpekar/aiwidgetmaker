@@ -211,7 +211,8 @@ describe("BYOK relay orchestrator", () => {
       store
     );
     const firstGen = start.request.body.generationConfig as Record<string, unknown>;
-    expect(firstGen.responseJsonSchema).toBeTruthy();
+    expect(firstGen.responseMimeType).toBe("application/json");
+    expect(firstGen.responseJsonSchema).toBeUndefined();
 
     const retry = await continueByokSession(
       {
@@ -227,6 +228,6 @@ describe("BYOK relay orchestrator", () => {
     expect(retry.attempt).toBe(1); // NOT incremented!
     const retryGen = retry.request.body.generationConfig as Record<string, unknown>;
     expect(retryGen.responseJsonSchema).toBeUndefined();
-    expect(retryGen.responseMimeType).toBe("application/json");
+    expect(retryGen.responseMimeType).toBeUndefined();
   });
 });

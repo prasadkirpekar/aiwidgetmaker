@@ -1,5 +1,4 @@
 import { resolveAIConfig, type Env } from "../types";
-import { modelJsonSchema } from "./export/jsonSchema";
 
 export type ProviderID = "openai" | "anthropic" | "gemini" | "custom";
 
@@ -14,13 +13,6 @@ export type ProviderRelayRequest = {
   headers: Record<string, string>;
   body: Record<string, unknown>;
 };
-
-let cachedModelSchema: Record<string, unknown> | null = null;
-
-function getModelSchema(): Record<string, unknown> {
-  if (!cachedModelSchema) cachedModelSchema = modelJsonSchema();
-  return cachedModelSchema;
-}
 
 function isOpenAIReasoningModel(model: string): boolean {
   const lower = model.toLowerCase();
@@ -54,30 +46,22 @@ export function buildProviderRelayRequest(opts: {
   if (provider === "openai") {
     const cleanModel = model.replace(/^openai\//i, "");
     const reasoning = isOpenAIReasoningModel(cleanModel);
+    const body: Record<string, unknown> = {
+      model: cleanModel,
+      messages: [
+        { role: "system", content: systemPrompt },
+        { role: "user", content: userPrompt },
+      ],
+      ...(reasoning
+        ? { max_completion_tokens: 4096 }
+        : { max_tokens: 4096, temperature: 0.2 }),
+      ...(useSchema ? { response_format: { type: "json_object" } } : {}),
+    };
     return {
       provider: "openai",
       path: "/v1/chat/completions",
       headers: { "content-type": "application/json" },
-      body: {
-        model: cleanModel,
-        messages: [
-          { role: "system", content: systemPrompt },
-          { role: "user", content: userPrompt },
-        ],
-        ...(reasoning
-          ? { max_completion_tokens: 4096 }
-          : { max_tokens: 4096, temperature: 0.2 }),
-        response_format: useSchema
-          ? {
-              type: "json_schema",
-              json_schema: {
-                name: "widget_v2_envelope",
-                strict: true,
-                schema: getModelSchema(),
-              },
-            }
-          : { type: "json_object" },
-      },
+      body,
     };
   }
 
@@ -111,11 +95,8 @@ export function buildProviderRelayRequest(opts: {
     const generationConfig: Record<string, unknown> = {
       maxOutputTokens: 4096,
       temperature: 0.2,
-      responseMimeType: "application/json",
+      ...(useSchema ? { responseMimeType: "application/json" } : {}),
     };
-    if (useSchema) {
-      generationConfig.responseJsonSchema = getModelSchema();
-    }
     return {
       provider: "gemini",
       path: `/v1beta/models/${encodeURIComponent(cleanModel)}:generateContent`,
@@ -141,7 +122,7 @@ export function buildProviderRelayRequest(opts: {
       ],
       max_tokens: 4096,
       temperature: 0.2,
-      response_format: { type: "json_object" },
+      ...(useSchema ? { response_format: { type: "json_object" } } : {}),
     },
   };
 }
@@ -234,7 +215,6 @@ async function callSingleHostedV2(
   userPrompt: string,
   customSchema?: Record<string, unknown>
 ): Promise<string> {
-  const schema = customSchema ?? getModelSchema();
   const opts = {
     gateway: { id: gatewayId },
     extraHeaders: { "x-session-affinity": affinityKey },
@@ -303,9 +283,12 @@ async function callSingleHostedV2(
   if (model.startsWith("google/")) {
     const isGemini3 = model.includes("gemini-3");
     const thinkingConfig = isGemini3 ? { thinkingLevel: "minimal" } : { thinkingBudget: 0 };
-    const baseGenConfig: Record<string, unknown> = {
+    const plainGenConfig: Record<string, unknown> = {
       maxOutputTokens: 4096,
       temperature: 0.2,
+    };
+    const jsonGenConfig: Record<string, unknown> = {
+      ...plainGenConfig,
       responseMimeType: "application/json",
     };
     const baseContents = {
@@ -313,12 +296,19 @@ async function callSingleHostedV2(
       contents: [{ role: "user", parts: [{ text: userPrompt }] }],
     };
 
-    const attempts: Array<Record<string, unknown>> = [
-      { ...baseGenConfig, thinkingConfig, responseJsonSchema: schema },
-      { ...baseGenConfig, responseJsonSchema: schema },
-      { ...baseGenConfig, thinkingConfig },
-      baseGenConfig,
-    ];
+    const attempts: Array<Record<string, unknown>> = customSchema
+      ? [
+          { ...jsonGenConfig, thinkingConfig, responseJsonSchema: customSchema },
+          { ...jsonGenConfig, responseJsonSchema: customSchema },
+          { ...jsonGenConfig, thinkingConfig },
+          jsonGenConfig,
+          plainGenConfig,
+        ]
+      : [
+          { ...jsonGenConfig, thinkingConfig },
+          jsonGenConfig,
+          plainGenConfig,
+        ];
 
     let lastErr: unknown;
     for (const generationConfig of attempts) {
@@ -346,22 +336,31 @@ async function callSingleHostedV2(
         : { max_tokens: 4096, temperature: 0.2 }),
     };
 
-    const formats: Array<Record<string, unknown>> = [
-      {
-        type: "json_schema",
-        json_schema: {
-          name: customSchema ? "structured_response" : "widget_v2_envelope",
-          strict: true,
-          schema,
-        },
-      },
-      { type: "json_object" },
-    ];
+    const payloads: Array<Record<string, unknown>> = customSchema
+      ? [
+          {
+            ...basePayload,
+            response_format: {
+              type: "json_schema",
+              json_schema: {
+                name: "structured_response",
+                strict: true,
+                schema: customSchema,
+              },
+            },
+          },
+          { ...basePayload, response_format: { type: "json_object" } },
+          basePayload,
+        ]
+      : [
+          { ...basePayload, response_format: { type: "json_object" } },
+          basePayload,
+        ];
 
     let lastErr: unknown;
-    for (const response_format of formats) {
+    for (const payload of payloads) {
       try {
-        res = await env.AI.run(model, { ...basePayload, response_format }, { gateway: { id: gatewayId } });
+        res = await env.AI.run(model, payload, { gateway: { id: gatewayId } });
         lastErr = undefined;
         break;
       } catch (err) {

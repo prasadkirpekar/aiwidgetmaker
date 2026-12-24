@@ -4,7 +4,6 @@
 // Run: CLOUDFLARE_API_TOKEN=... /opt/homebrew/bin/bun eval/run.ts
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
-import { modelJsonSchema } from "../src/engine/export/jsonSchema";
 import { orchestrateHosted, type AttemptLogEntry } from "../src/engine/generate";
 import { extractProviderOutput } from "../src/engine/providers";
 import type { Capabilities, Spec } from "../src/engine/schema";
@@ -34,8 +33,6 @@ if (!TOKEN) {
   console.error("CLOUDFLARE_API_TOKEN is required");
   process.exit(1);
 }
-
-const strictSchema = modelJsonSchema();
 
 type EvalCase =
   | {
@@ -153,14 +150,7 @@ async function callGateway(args: {
         { role: "user", content: args.userPrompt },
       ],
       ...(isReasoning ? { max_completion_tokens: 4096 } : { max_tokens: 4096, temperature: 0.2 }),
-      response_format: {
-        type: "json_schema",
-        json_schema: {
-          name: "widget_v2_envelope",
-          strict: true,
-          schema: strictSchema,
-        },
-      },
+      response_format: { type: "json_object" },
     });
 
   let resp: Response;

@@ -196,4 +196,59 @@ describe("BYOK provider relay security & formatting", () => {
       (openaiCall!.input.response_format as { json_schema?: { schema?: unknown } })?.json_schema?.schema
     ).toEqual(customSchema);
   });
+
+  it("BYOK OpenAI, Gemini, and hosted OpenAI widget builds omit big JSON schema (MCP-style JSON mode)", async () => {
+    const oaiRelay = buildProviderRelayRequest({
+      provider: "openai",
+      model: "gpt-5.4",
+      systemPrompt: "sys",
+      userPrompt: "usr",
+      useSchema: true,
+    });
+    expect(oaiRelay.body.response_format).toEqual({ type: "json_object" });
+
+    const oaiRetry = buildProviderRelayRequest({
+      provider: "openai",
+      model: "gpt-5.4",
+      systemPrompt: "sys",
+      userPrompt: "usr",
+      useSchema: false,
+    });
+    expect(oaiRetry.body.response_format).toBeUndefined();
+
+    const gemRelay = buildProviderRelayRequest({
+      provider: "gemini",
+      model: "gemini-3.8-flash",
+      systemPrompt: "sys",
+      userPrompt: "usr",
+      useSchema: true,
+    });
+    const gemGen = gemRelay.body.generationConfig as Record<string, unknown>;
+    expect(gemGen.responseMimeType).toBe("application/json");
+    expect(gemGen.responseJsonSchema).toBeUndefined();
+
+    const gemRetry = buildProviderRelayRequest({
+      provider: "gemini",
+      model: "gemini-3.8-flash",
+      systemPrompt: "sys",
+      userPrompt: "usr",
+      useSchema: false,
+    });
+    const gemRetryGen = gemRetry.body.generationConfig as Record<string, unknown>;
+    expect(gemRetryGen.responseMimeType).toBeUndefined();
+    expect(gemRetryGen.responseJsonSchema).toBeUndefined();
+
+    const calls: Array<{ model: string; input: Record<string, unknown> }> = [];
+    const mockEnv = {
+      AI: {
+        async run(model: string, input: Record<string, unknown>) {
+          calls.push({ model, input });
+          return { choices: [{ message: { content: '{"format":2}' } }] };
+        },
+      },
+    } as unknown as Env;
+    const res = await runHostedV2Model(mockEnv, "openai/gpt-5.4", "aff-3", "sys", "usr");
+    expect(res.model).toBe("openai/gpt-5.4");
+    expect(calls[0].input.response_format).toEqual({ type: "json_object" });
+  });
 });
