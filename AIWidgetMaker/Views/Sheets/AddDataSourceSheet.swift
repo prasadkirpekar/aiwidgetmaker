@@ -17,22 +17,22 @@ struct AddDataSourceSheet: View {
     }
 }
 
-// MARK: - REST API Sheet (Read-Only GET)
+// MARK: - REST API Sheet (GET / POST / PUT / PATCH / DELETE + Multi-Query Params)
 
 private struct AddRESTSourceSheet: View {
     @Environment(AppCoordinator.self) private var coordinator
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var colorScheme
     @State private var testing = false
-    @State private var authMode: RESTAuthMode = .bearer
+    @State private var authMode: RESTAuthMode = .none
     @State private var customHeaderName = "X-API-Key"
-    @State private var urlParamName = "api_key"
+
+    private let httpMethods = ["GET", "POST", "PUT", "PATCH", "DELETE"]
 
     private enum RESTAuthMode: String, CaseIterable {
         case none = "None"
         case bearer = "Bearer"
         case header = "Header"
-        case urlKey = "URL Key"
     }
 
     private var isEditing: Bool { coordinator.addSourceForm.editingId != nil }
@@ -41,6 +41,16 @@ private struct AddRESTSourceSheet: View {
     }
     private var cardStroke: Color {
         Color.primary.opacity(colorScheme == .dark ? 0.08 : 0.05)
+    }
+
+    private var queryPreviewString: String {
+        let parts = coordinator.addSourceForm.queryParams.compactMap { p -> String? in
+            let name = p.name.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !name.isEmpty else { return nil }
+            let val = p.isSecret ? "••••" : p.value
+            return "\(name)=\(val)"
+        }
+        return parts.isEmpty ? "" : "?" + parts.joined(separator: "&")
     }
 
     private func syncAuthHeader() {
@@ -52,20 +62,23 @@ private struct AddRESTSourceSheet: View {
         case .header:
             let h = customHeaderName.trimmingCharacters(in: .whitespacesAndNewlines)
             coordinator.addSourceForm.authHeader = h.isEmpty ? "X-API-Key" : h
-        case .urlKey:
-            let p = urlParamName.trimmingCharacters(in: .whitespacesAndNewlines)
-            coordinator.addSourceForm.authHeader = p.isEmpty ? "" : "query:\(p)"
         }
     }
 
-    private func loadAuthMode() {
+    private func loadAuthModeAndMigrateLegacyQuery() {
         let h = coordinator.addSourceForm.authHeader.trimmingCharacters(in: .whitespacesAndNewlines)
         if h.isEmpty {
             authMode = .none
         } else if h.lowercased().hasPrefix("query:") {
-            authMode = .urlKey
             let p = String(h.dropFirst("query:".count)).trimmingCharacters(in: .whitespacesAndNewlines)
-            urlParamName = p.isEmpty ? "api_key" : p
+            if !p.isEmpty && !coordinator.addSourceForm.queryParams.contains(where: { $0.name == p }) {
+                let legacyToken = coordinator.addSourceForm.editingId.flatMap { KeychainStore.read(key: "source.secret.\($0)") } ?? ""
+                coordinator.addSourceForm.queryParams.append(
+                    RESTQueryParam(name: p, value: legacyToken, isSecret: true)
+                )
+            }
+            coordinator.addSourceForm.authHeader = ""
+            authMode = .none
         } else if h.lowercased() == "authorization: bearer" || h.lowercased() == "bearer" {
             authMode = .bearer
         } else {
@@ -81,12 +94,117 @@ private struct AddRESTSourceSheet: View {
                 VStack(alignment: .leading, spacing: 18) {
                     VStack(alignment: .leading, spacing: 8) {
                         SectionLabel(text: "Endpoint")
-                        VStack(spacing: 12) {
+                        VStack(alignment: .leading, spacing: 12) {
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text("HTTP Method")
+                                    .font(.system(size: 13))
+                                    .foregroundStyle(.secondary)
+                                Picker("HTTP Method", selection: $c.addSourceForm.httpMethod) {
+                                    ForEach(httpMethods, id: \.self) { m in
+                                        Text(m).tag(m)
+                                    }
+                                }
+                                .pickerStyle(.segmented)
+                            }
                             SourceTextField(label: "Label", placeholder: "e.g. Transit Status", text: $c.addSourceForm.label)
                             SourceTextField(label: "Endpoint URL (HTTPS)", placeholder: "https://api.example.com/data", text: $c.addSourceForm.url, mono: true)
                         }
                         .padding(16)
                         .sourceFormCard(stroke: cardStroke)
+                    }
+
+                    VStack(alignment: .leading, spacing: 8) {
+                        SectionLabel(text: "Query Parameters")
+                        VStack(alignment: .leading, spacing: 10) {
+                            ForEach($c.addSourceForm.queryParams) { $param in
+                                HStack(spacing: 8) {
+                                    TextField("key", text: $param.name)
+                                        .font(.system(size: 13, design: .monospaced))
+                                        .textInputAutocapitalization(.never)
+                                        .autocorrectionDisabled()
+                                        .padding(.horizontal, 10)
+                                        .frame(maxWidth: .infinity, minHeight: 40)
+                                        .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Color.primary.opacity(0.06)))
+
+                                    Group {
+                                        if param.isSecret {
+                                            SecureField("secret", text: $param.value)
+                                        } else {
+                                            TextField("value", text: $param.value)
+                                        }
+                                    }
+                                    .font(.system(size: 13, design: .monospaced))
+                                    .textInputAutocapitalization(.never)
+                                    .autocorrectionDisabled()
+                                    .padding(.horizontal, 10)
+                                    .frame(maxWidth: .infinity, minHeight: 40)
+                                    .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Color.primary.opacity(0.06)))
+
+                                    Button {
+                                        param.isSecret.toggle()
+                                    } label: {
+                                        Image(systemName: param.isSecret ? "lock.fill" : "lock.open")
+                                            .font(.system(size: 14, weight: .medium))
+                                            .foregroundStyle(param.isSecret ? Color(hex: 0x16A34A) : Color.secondary)
+                                            .frame(width: 32, height: 36)
+                                    }
+                                    .buttonStyle(.plain)
+                                    .accessibilityLabel(param.isSecret ? "Secret parameter (stored in Keychain)" : "Mark parameter as secret")
+
+                                    Button {
+                                        let id = param.id
+                                        c.addSourceForm.queryParams.removeAll { $0.id == id }
+                                    } label: {
+                                        Image(systemName: "minus.circle.fill")
+                                            .font(.system(size: 17))
+                                            .foregroundStyle(Color.secondary)
+                                            .frame(width: 28, height: 36)
+                                    }
+                                    .buttonStyle(.plain)
+                                    .accessibilityLabel("Remove parameter")
+                                }
+                            }
+
+                            Button {
+                                c.addSourceForm.queryParams.append(RESTQueryParam())
+                            } label: {
+                                Label("Add Query Parameter", systemImage: "plus")
+                                    .font(.system(size: 14, weight: .medium))
+                            }
+                            .buttonStyle(.plain)
+                            .foregroundStyle(Color(hex: 0x2563EB))
+                            .frame(minHeight: 34)
+
+                            if !queryPreviewString.isEmpty {
+                                Text("Query string: \(queryPreviewString)")
+                                    .font(.system(size: 12, design: .monospaced))
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(2)
+                            }
+                        }
+                        .padding(16)
+                        .sourceFormCard(stroke: cardStroke)
+                    }
+
+                    if c.addSourceForm.httpMethod != "GET" {
+                        VStack(alignment: .leading, spacing: 8) {
+                            SectionLabel(text: "Request Body")
+                            VStack(alignment: .leading, spacing: 8) {
+                                TextEditor(text: $c.addSourceForm.requestBody)
+                                    .font(.system(size: 13, design: .monospaced))
+                                    .textInputAutocapitalization(.never)
+                                    .autocorrectionDisabled()
+                                    .scrollContentBackground(.hidden)
+                                    .padding(8)
+                                    .frame(minHeight: 96)
+                                    .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.primary.opacity(0.06)))
+                                Text("Sent as application/json")
+                                    .font(.system(size: 12))
+                                    .foregroundStyle(.secondary)
+                            }
+                            .padding(16)
+                            .sourceFormCard(stroke: cardStroke)
+                        }
                     }
 
                     VStack(alignment: .leading, spacing: 8) {
@@ -102,7 +220,7 @@ private struct AddRESTSourceSheet: View {
 
                             switch authMode {
                             case .none:
-                                Text("No credentials required for public endpoints.")
+                                Text("No header authentication required.")
                                     .font(.system(size: 12))
                                     .foregroundStyle(.secondary)
                             case .bearer:
@@ -131,27 +249,6 @@ private struct AddRESTSourceSheet: View {
                                     mono: true,
                                     secure: true
                                 )
-                            case .urlKey:
-                                let previewParam = urlParamName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                                    ? "api_key"
-                                    : urlParamName.trimmingCharacters(in: .whitespacesAndNewlines)
-                                SourceTextField(
-                                    label: "Parameter Name",
-                                    placeholder: "api_key",
-                                    text: $urlParamName,
-                                    mono: true
-                                )
-                                .onChange(of: urlParamName) { _, _ in syncAuthHeader() }
-                                SourceTextField(
-                                    label: isEditing ? "API Key (leave blank to keep)" : "API Key",
-                                    placeholder: "Paste key…",
-                                    text: $c.addSourceForm.token,
-                                    mono: true,
-                                    secure: true
-                                )
-                                Text("Appended to the request URL as ?\(previewParam)=••••")
-                                    .font(.system(size: 12))
-                                    .foregroundStyle(.secondary)
                             }
                         }
                         .padding(16)
@@ -160,7 +257,6 @@ private struct AddRESTSourceSheet: View {
 
                     Button {
                         testing = true
-                        c.addSourceForm.readOnly = true
                         syncAuthHeader()
                         Task { await coordinator.testAddSourceForm(); testing = false }
                     } label: {
@@ -181,7 +277,7 @@ private struct AddRESTSourceSheet: View {
                         SourceInferredFieldsCard(allowAutoName: true)
                     }
 
-                    Text("REST endpoints are read-only GET requests. Keys stay encrypted on this device in iOS Keychain.")
+                    Text("Tokens and locked query parameters stay encrypted on this device in iOS Keychain.")
                         .font(.system(size: 12))
                         .foregroundStyle(.secondary)
                         .padding(.horizontal, 4)
@@ -198,7 +294,6 @@ private struct AddRESTSourceSheet: View {
                 ToolbarItem(placement: .topBarLeading) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Save") {
-                        coordinator.addSourceForm.readOnly = true
                         syncAuthHeader()
                         coordinator.saveAddSource()
                         dismiss()
@@ -212,8 +307,7 @@ private struct AddRESTSourceSheet: View {
             if coordinator.addSourceForm.editingId == nil {
                 coordinator.addSourceForm = .defaults(for: .restAPI)
             }
-            coordinator.addSourceForm.readOnly = true
-            loadAuthMode()
+            loadAuthModeAndMigrateLegacyQuery()
         }
     }
 }

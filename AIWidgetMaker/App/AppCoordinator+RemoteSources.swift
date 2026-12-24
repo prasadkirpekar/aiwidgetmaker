@@ -104,14 +104,31 @@ extension AppCoordinator {
         activeSheet = .addSource(kind: kind)
     }
 
+    func resolvedQueryParams(sourceId: String?, params: [RESTQueryParam]) -> [RESTQueryParam] {
+        params.map { p in
+            guard p.isSecret else { return p }
+            if !p.value.isEmpty { return p }
+            if let sid = sourceId, let stored = KeychainStore.read(key: "source.qparam.\(sid).\(p.id)") {
+                return RESTQueryParam(id: p.id, name: p.name, value: stored, isSecret: true)
+            }
+            return p
+        }
+    }
+
     public func openEditSource(id: String) {
         guard let ep = remoteEndpoints.first(where: { $0.id == id }) else { return }
+        let editableParams = ep.queryParams.map { p in
+            p.isSecret ? RESTQueryParam(id: p.id, name: p.name, value: "", isSecret: true) : p
+        }
         addSourceForm = AddSourceFormData(
             editingId: ep.id,
             kind: ep.kind,
             label: ep.name,
             url: ep.url,
             authHeader: ep.authHeader,
+            httpMethod: ep.httpMethod,
+            queryParams: editableParams,
+            requestBody: ep.requestBody ?? "",
             token: "",
             readOnly: ep.readOnly,
             testResult: ep.testStatus,
@@ -151,7 +168,13 @@ extension AppCoordinator {
     }
 
     public func removeRemoteEndpoint(id: String) {
-        let wasShortcut = remoteEndpoints.first(where: { $0.id == id })?.kind == .shortcut
+        let removed = remoteEndpoints.first(where: { $0.id == id })
+        let wasShortcut = removed?.kind == .shortcut
+        if let removed {
+            for p in removed.queryParams where p.isSecret {
+                KeychainStore.delete(key: "source.qparam.\(id).\(p.id)")
+            }
+        }
         remoteEndpoints.removeAll { $0.id == id }
         studioExcludedSourceIds.remove(id)
         KeychainStore.delete(key: "source.secret.\(id)")
@@ -234,7 +257,15 @@ extension AppCoordinator {
                     syncSourcesIndex()
                 }
             case .restAPI:
-                let (status, data) = try await RESTTokenClient().fetchData(urlString: ep.url, authHeader: ep.authHeader, token: token)
+                let params = resolvedQueryParams(sourceId: ep.id, params: ep.queryParams)
+                let (status, data) = try await RESTTokenClient().fetchData(
+                    urlString: ep.url,
+                    authHeader: ep.authHeader,
+                    token: token,
+                    httpMethod: ep.httpMethod,
+                    queryParams: params,
+                    requestBody: ep.requestBody
+                )
                 if let i = remoteEndpoints.firstIndex(where: { $0.id == id }) {
                     if status == 401 || status == 403 {
                         remoteEndpoints[i].testStatus = "HTTP \(status) · Check the Keychain token and try again."
@@ -245,9 +276,9 @@ extension AppCoordinator {
                             remoteEndpoints[i].fields = inferred.fields
                             remoteEndpoints[i].sampleSchema = inferred.fields.map { "\($0.name) (\($0.type.rawValue))" }
                             remoteEndpoints[i].sampleCapturedAt = Date()
-                            remoteEndpoints[i].testStatus = "HTTP \(status) · Sampled \(inferred.fields.count) fields"
+                            remoteEndpoints[i].testStatus = "HTTP \(status) · Sampled \(inferred.fields.count) fields (\(ep.httpMethod))"
                         } else {
-                            remoteEndpoints[i].testStatus = "HTTP \(status) · Response received (\(data.count) bytes · read-only GET)"
+                            remoteEndpoints[i].testStatus = "HTTP \(status) · Response received (\(data.count) bytes · \(ep.httpMethod))"
                         }
                     }
                     persistRemoteEndpointState(remoteEndpoints[i])
@@ -293,13 +324,38 @@ extension AppCoordinator {
         let schemaSummary = cleanedFields.isEmpty
             ? f.sampleSchema
             : cleanedFields.filter(\.enabled).map { "\($0.name) (\($0.type.rawValue))" }
+        let normalizedMethod = f.kind == .restAPI ? f.httpMethod.uppercased() : "GET"
+        let trimmedBody = f.requestBody.trimmingCharacters(in: .whitespacesAndNewlines)
+        let bodyToStore: String? = (f.kind == .restAPI && normalizedMethod != "GET" && !trimmedBody.isEmpty) ? trimmedBody : nil
+        let validParams = f.kind == .restAPI
+            ? f.queryParams.filter { !$0.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+            : []
 
         if let editId = f.editingId, let idx = remoteEndpoints.firstIndex(where: { $0.id == editId }) {
             if !f.token.isEmpty { KeychainStore.save(key: "source.secret.\(editId)", value: f.token) }
+            let previousSecretIds = Set(remoteEndpoints[idx].queryParams.filter(\.isSecret).map(\.id))
+            let newSecretIds = Set(validParams.filter(\.isSecret).map(\.id))
+            for removedId in previousSecretIds.subtracting(newSecretIds) {
+                KeychainStore.delete(key: "source.qparam.\(editId).\(removedId)")
+            }
+            for p in validParams where p.isSecret && !p.value.isEmpty {
+                KeychainStore.save(key: "source.qparam.\(editId).\(p.id)", value: p.value)
+            }
+            let sanitizedParams = validParams.map { p in
+                RESTQueryParam(
+                    id: p.id,
+                    name: p.name.trimmingCharacters(in: .whitespacesAndNewlines),
+                    value: p.isSecret ? "" : p.value,
+                    isSecret: p.isSecret
+                )
+            }
             let hasSavedToken = !f.token.isEmpty || KeychainStore.read(key: "source.secret.\(editId)") != nil
             remoteEndpoints[idx].name = resolvedLabel
             remoteEndpoints[idx].url = url
             remoteEndpoints[idx].authHeader = f.authHeader
+            remoteEndpoints[idx].httpMethod = normalizedMethod
+            remoteEndpoints[idx].queryParams = sanitizedParams
+            remoteEndpoints[idx].requestBody = bodyToStore
             remoteEndpoints[idx].tokenMask = hasSavedToken ? "Saved securely on this iPhone" : "No token"
             remoteEndpoints[idx].readOnly = readOnly
             remoteEndpoints[idx].tools = f.toolDescriptors.map(\.name)
@@ -337,6 +393,17 @@ extension AppCoordinator {
 
         let id = "src_" + UUID().uuidString.prefix(8).lowercased()
         if !f.token.isEmpty { KeychainStore.save(key: "source.secret.\(id)", value: f.token) }
+        for p in validParams where p.isSecret && !p.value.isEmpty {
+            KeychainStore.save(key: "source.qparam.\(id).\(p.id)", value: p.value)
+        }
+        let sanitizedParams = validParams.map { p in
+            RESTQueryParam(
+                id: p.id,
+                name: p.name.trimmingCharacters(in: .whitespacesAndNewlines),
+                value: p.isSecret ? "" : p.value,
+                isSecret: p.isSecret
+            )
+        }
         remoteEndpoints.append(RemoteEndpoint(
             id: id,
             name: resolvedLabel,
@@ -348,6 +415,9 @@ extension AppCoordinator {
             tools: f.toolDescriptors.map(\.name),
             testStatus: f.testResult,
             kind: f.kind,
+            httpMethod: normalizedMethod,
+            queryParams: sanitizedParams,
+            requestBody: bodyToStore,
             toolDescriptors: f.toolDescriptors,
             sampleResponse: f.sampleResponse,
             sampleSchema: schemaSummary,
@@ -403,7 +473,15 @@ extension AppCoordinator {
                     await refineAddSourceFieldsWithAI(silent: true)
                 }
             case .restAPI:
-                let (status, data) = try await RESTTokenClient().fetchData(urlString: url, authHeader: f.authHeader, token: token)
+                let params = resolvedQueryParams(sourceId: f.editingId, params: f.queryParams)
+                let (status, data) = try await RESTTokenClient().fetchData(
+                    urlString: url,
+                    authHeader: f.authHeader,
+                    token: token,
+                    httpMethod: f.httpMethod,
+                    queryParams: params,
+                    requestBody: f.requestBody
+                )
                 if status == 401 || status == 403 {
                     addSourceForm.testResult = "HTTP \(status) · Check the Keychain token and try again."
                 } else {
@@ -414,12 +492,12 @@ extension AppCoordinator {
                         addSourceForm.writes = []
                         addSourceForm.sampleSchema = inferred.fields.map { "\($0.name) (\($0.type.rawValue))" }
                         addSourceForm.sampleCapturedAt = Date()
-                        addSourceForm.testResult = "HTTP \(status) · Sampled \(inferred.fields.count) fields"
+                        addSourceForm.testResult = "HTTP \(status) · Sampled \(inferred.fields.count) fields (\(f.httpMethod.uppercased()))"
                         if aiConsentAccepted && HostedCreditsAIClient.isSignedIn && !inferred.compactSample.isEmpty {
                             await refineAddSourceFieldsWithAI(silent: true)
                         }
                     } else {
-                        addSourceForm.testResult = "HTTP \(status) · Response received (\(data.count) bytes · read-only GET)"
+                        addSourceForm.testResult = "HTTP \(status) · Response received (\(data.count) bytes · \(f.httpMethod.uppercased()))"
                     }
                 }
             case .rss:

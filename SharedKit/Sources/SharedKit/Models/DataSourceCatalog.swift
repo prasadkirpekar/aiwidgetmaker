@@ -106,6 +106,20 @@ public struct CustomSourceFieldMapping: Codable, Equatable, Sendable, Identifiab
     }
 }
 
+public struct RESTQueryParam: Codable, Equatable, Sendable, Identifiable {
+    public var id: String
+    public var name: String
+    public var value: String
+    public var isSecret: Bool
+
+    public init(id: String = UUID().uuidString, name: String = "", value: String = "", isSecret: Bool = false) {
+        self.id = id
+        self.name = name
+        self.value = value
+        self.isSecret = isSecret
+    }
+}
+
 /// Compact App Group mirror of configured external data sources so both the main
 /// app (SwiftData + Studio AI context) and the WidgetKit extension (no SwiftData)
 /// can inspect endpoints, schemas, and MCP tool metadata seamlessly.
@@ -115,6 +129,9 @@ public struct SharedDataSourceConfig: Codable, Equatable, Sendable, Identifiable
     public var name: String
     public var url: String
     public var authHeader: String
+    public var httpMethod: String
+    public var queryParams: [RESTQueryParam]
+    public var requestBody: String?
     public var readOnly: Bool
     public var enabled: Bool
     public var tools: [MCPToolDescriptor]
@@ -125,7 +142,7 @@ public struct SharedDataSourceConfig: Codable, Equatable, Sendable, Identifiable
     public var writes: [SourceManifestWrite]
 
     private enum CodingKeys: String, CodingKey {
-        case id, kind, name, url, authHeader, readOnly, enabled, tools, sampleResponse, sampleSchema, sampleCapturedAt, fields, writes
+        case id, kind, name, url, authHeader, httpMethod, queryParams, requestBody, readOnly, enabled, tools, sampleResponse, sampleSchema, sampleCapturedAt, fields, writes
     }
 
     public init(
@@ -134,6 +151,9 @@ public struct SharedDataSourceConfig: Codable, Equatable, Sendable, Identifiable
         name: String,
         url: String,
         authHeader: String = "",
+        httpMethod: String = "GET",
+        queryParams: [RESTQueryParam] = [],
+        requestBody: String? = nil,
         readOnly: Bool = true,
         enabled: Bool = true,
         tools: [MCPToolDescriptor] = [],
@@ -148,6 +168,9 @@ public struct SharedDataSourceConfig: Codable, Equatable, Sendable, Identifiable
         self.name = name
         self.url = url
         self.authHeader = authHeader
+        self.httpMethod = httpMethod
+        self.queryParams = queryParams
+        self.requestBody = requestBody
         self.readOnly = readOnly
         self.enabled = enabled
         self.tools = tools
@@ -165,6 +188,9 @@ public struct SharedDataSourceConfig: Codable, Equatable, Sendable, Identifiable
         name = try c.decode(String.self, forKey: .name)
         url = try c.decodeIfPresent(String.self, forKey: .url) ?? ""
         authHeader = try c.decodeIfPresent(String.self, forKey: .authHeader) ?? ""
+        httpMethod = try c.decodeIfPresent(String.self, forKey: .httpMethod) ?? "GET"
+        queryParams = try c.decodeIfPresent([RESTQueryParam].self, forKey: .queryParams) ?? []
+        requestBody = try c.decodeIfPresent(String.self, forKey: .requestBody)
         readOnly = try c.decodeIfPresent(Bool.self, forKey: .readOnly) ?? true
         enabled = try c.decodeIfPresent(Bool.self, forKey: .enabled) ?? true
         tools = try c.decodeIfPresent([MCPToolDescriptor].self, forKey: .tools) ?? []

@@ -35,6 +35,36 @@ final class M6SourcesTests: XCTestCase {
         ))
     }
 
+    func testRESTTokenClientPostBodyAndMultipleQueryParams() throws {
+        let req = try RESTTokenClient.buildRequest(
+            urlString: "https://api.example.com/v1/query",
+            authHeader: "X-Client-Id",
+            token: "CLIENT_1",
+            httpMethod: "post",
+            queryParams: [
+                RESTQueryParam(name: "line", value: "tozai", isSecret: false),
+                RESTQueryParam(name: "api_key", value: "SECRET_2", isSecret: true),
+                RESTQueryParam(name: "   ", value: "ignored", isSecret: false),
+            ],
+            requestBody: "{\"limit\":5}"
+        )
+        XCTAssertEqual(req.httpMethod, "POST")
+        XCTAssertEqual(req.value(forHTTPHeaderField: "Content-Type"), "application/json")
+        XCTAssertEqual(req.value(forHTTPHeaderField: "X-Client-Id"), "CLIENT_1")
+        XCTAssertEqual(String(data: req.httpBody ?? Data(), encoding: .utf8), "{\"limit\":5}")
+        let comps = URLComponents(url: req.url!, resolvingAgainstBaseURL: false)
+        XCTAssertEqual(comps?.queryItems?.first(where: { $0.name == "line" })?.value, "tozai")
+        XCTAssertEqual(comps?.queryItems?.first(where: { $0.name == "api_key" })?.value, "SECRET_2")
+        XCTAssertEqual(comps?.queryItems?.count, 2)
+
+        // Legacy SharedDataSourceConfig JSON without new fields decodes with defaults.
+        let legacyJSON = #"{"id":"src_old","kind":"REST API","name":"Legacy","url":"https://api.example.com"}"#.data(using: .utf8)!
+        let decoded = try JSONDecoder().decode(SharedDataSourceConfig.self, from: legacyJSON)
+        XCTAssertEqual(decoded.httpMethod, "GET")
+        XCTAssertTrue(decoded.queryParams.isEmpty)
+        XCTAssertNil(decoded.requestBody)
+    }
+
     func testJSONPathExtractorHandlesBracketQuotedColonAndDotKeys() throws {
         let json = """
         [

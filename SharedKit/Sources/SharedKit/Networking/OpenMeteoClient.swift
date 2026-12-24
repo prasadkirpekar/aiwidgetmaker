@@ -203,12 +203,21 @@ public struct RESTTokenClient: Sendable {
     public var session: URLSession
     public init(session: URLSession = .shared) { self.session = session }
 
-    /// Builds a read-only GET URLRequest enforcing HTTPS. Supports:
+    public static let allowedMethods: Set<String> = ["GET", "POST", "PUT", "PATCH", "DELETE"]
+
+    /// Builds an HTTPS URLRequest with optional HTTP method, multiple query params, JSON body, and Keychain auth. Supports:
     /// - `""` / `"Authorization: Bearer"` / `"Bearer"` -> `Authorization: Bearer <token>`
     /// - `"Header: Scheme"` -> `<Header>: <Scheme> <token>`
     /// - `"Header"` -> `<Header>: <token>`
-    /// - `"query:<paramName>"` (case-insensitive) -> appends `<paramName>=<token>` via URLComponents in-memory
-    public static func buildRequest(urlString: String, authHeader: String, token: String?) throws -> URLRequest {
+    /// - `"query:<paramName>"` (case-insensitive) -> appends `<paramName>=<token>` via URLComponents in-memory (legacy compatibility)
+    public static func buildRequest(
+        urlString: String,
+        authHeader: String,
+        token: String?,
+        httpMethod: String = "GET",
+        queryParams: [RESTQueryParam] = [],
+        requestBody: String? = nil
+    ) throws -> URLRequest {
         let trimmedURL = urlString.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let initialURL = URL(string: trimmedURL),
               initialURL.scheme?.lowercased() == "https",
@@ -220,22 +229,43 @@ public struct RESTTokenClient: Sendable {
         let trimmedAuth = authHeader.trimmingCharacters(in: .whitespacesAndNewlines)
         let isQueryAuth = trimmedAuth.lowercased().hasPrefix("query:")
 
-        if isQueryAuth, let token, !token.isEmpty {
-            let paramName = String(trimmedAuth.dropFirst("query:".count)).trimmingCharacters(in: .whitespacesAndNewlines)
-            if !paramName.isEmpty, var comps = URLComponents(url: initialURL, resolvingAgainstBaseURL: false) {
+        let validParams = queryParams.compactMap { p -> (name: String, value: String)? in
+            let name = p.name.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !name.isEmpty else { return nil }
+            return (name, p.value)
+        }
+
+        if !validParams.isEmpty || (isQueryAuth && token?.isEmpty == false) {
+            if var comps = URLComponents(url: initialURL, resolvingAgainstBaseURL: false) {
                 var items = comps.queryItems ?? []
-                items.removeAll { $0.name == paramName }
-                items.append(URLQueryItem(name: paramName, value: token))
-                comps.queryItems = items
+                for param in validParams {
+                    items.removeAll { $0.name == param.name }
+                    items.append(URLQueryItem(name: param.name, value: param.value))
+                }
+                if isQueryAuth, let token, !token.isEmpty {
+                    let paramName = String(trimmedAuth.dropFirst("query:".count)).trimmingCharacters(in: .whitespacesAndNewlines)
+                    if !paramName.isEmpty {
+                        items.removeAll { $0.name == paramName }
+                        items.append(URLQueryItem(name: paramName, value: token))
+                    }
+                }
+                comps.queryItems = items.isEmpty ? nil : items
                 if let built = comps.url {
                     finalURL = built
                 }
             }
         }
 
+        let normalizedMethod = httpMethod.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        let method = allowedMethods.contains(normalizedMethod) ? normalizedMethod : "GET"
+
         var req = URLRequest(url: finalURL, timeoutInterval: 8)
-        req.httpMethod = "GET"
+        req.httpMethod = method
         req.setValue("application/json, application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9, */*;q=0.8", forHTTPHeaderField: "Accept")
+        if method != "GET", let body = requestBody?.trimmingCharacters(in: .whitespacesAndNewlines), !body.isEmpty {
+            req.httpBody = Data(body.utf8)
+            req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        }
         if !isQueryAuth, let token, !token.isEmpty {
             if trimmedAuth.isEmpty || trimmedAuth.lowercased() == "authorization: bearer" || trimmedAuth.lowercased() == "bearer" {
                 req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
@@ -252,15 +282,43 @@ public struct RESTTokenClient: Sendable {
         return req
     }
 
-    public func fetchData(urlString: String, authHeader: String, token: String?) async throws -> (status: Int, data: Data) {
-        let req = try Self.buildRequest(urlString: urlString, authHeader: authHeader, token: token)
+    public func fetchData(
+        urlString: String,
+        authHeader: String,
+        token: String?,
+        httpMethod: String = "GET",
+        queryParams: [RESTQueryParam] = [],
+        requestBody: String? = nil
+    ) async throws -> (status: Int, data: Data) {
+        let req = try Self.buildRequest(
+            urlString: urlString,
+            authHeader: authHeader,
+            token: token,
+            httpMethod: httpMethod,
+            queryParams: queryParams,
+            requestBody: requestBody
+        )
         let (data, response) = try await session.data(for: req)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         return (status, data)
     }
 
-    public func fetchText(urlString: String, authHeader: String, token: String?) async throws -> (status: Int, text: String) {
-        let (status, data) = try await fetchData(urlString: urlString, authHeader: authHeader, token: token)
+    public func fetchText(
+        urlString: String,
+        authHeader: String,
+        token: String?,
+        httpMethod: String = "GET",
+        queryParams: [RESTQueryParam] = [],
+        requestBody: String? = nil
+    ) async throws -> (status: Int, text: String) {
+        let (status, data) = try await fetchData(
+            urlString: urlString,
+            authHeader: authHeader,
+            token: token,
+            httpMethod: httpMethod,
+            queryParams: queryParams,
+            requestBody: requestBody
+        )
         let text = String(data: data, encoding: .utf8) ?? ""
         return (status, String(text.prefix(4000)))
     }

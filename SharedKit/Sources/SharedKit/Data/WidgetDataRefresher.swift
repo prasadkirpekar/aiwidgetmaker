@@ -61,7 +61,19 @@ public struct WidgetDataRefresher: Sendable {
                 let token = KeychainStore.read(key: "source.secret.\(custom.id)")
                 switch custom.kind {
                 case .restAPI:
-                    if let (status, data) = try? await RESTTokenClient(session: session).fetchData(urlString: custom.url, authHeader: custom.authHeader, token: token),
+                    let resolvedParams = custom.queryParams.map { p -> RESTQueryParam in
+                        guard p.isSecret else { return p }
+                        let secret = KeychainStore.read(key: "source.qparam.\(custom.id).\(p.id)") ?? p.value
+                        return RESTQueryParam(id: p.id, name: p.name, value: secret, isSecret: true)
+                    }
+                    if let (status, data) = try? await RESTTokenClient(session: session).fetchData(
+                        urlString: custom.url,
+                        authHeader: custom.authHeader,
+                        token: token,
+                        httpMethod: custom.httpMethod,
+                        queryParams: resolvedParams,
+                        requestBody: custom.requestBody
+                    ),
                        (200..<300).contains(status) {
                         rawDataBySourceId[src.id] = (.restAPI, data)
                         fetchedBySourceId[src.id] = JSONPathExtractor.extractAllFields(jsonData: data)

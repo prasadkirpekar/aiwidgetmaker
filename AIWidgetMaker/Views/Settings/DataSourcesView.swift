@@ -287,7 +287,10 @@ struct DataSourcesView: View {
                         if ep.kind == .rss {
                             PillBadge(text: "Read-Only Feed", tone: "green")
                         } else if ep.kind == .restAPI {
-                            PillBadge(text: "Read-Only GET", tone: "green")
+                            PillBadge(text: ep.httpMethod, tone: ep.httpMethod == "GET" ? "green" : "amber")
+                            if !ep.queryParams.isEmpty {
+                                PillBadge(text: "\(ep.queryParams.count) \(ep.queryParams.count == 1 ? "param" : "params")", tone: "blue")
+                            }
                         } else {
                             PillBadge(text: ep.readOnly ? "Read-Only Enforced" : "Read-Write", tone: ep.readOnly ? "green" : "amber")
                         }

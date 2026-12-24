@@ -112,6 +112,9 @@ public struct RemoteEndpoint: Identifiable, Equatable, Sendable {
     public var tokenMask: String; public var readOnly: Bool; public var enabled: Bool
     public var tools: [String]; public var testStatus: String?
     public var kind: RemoteSourceKind = .remoteMCP
+    public var httpMethod: String = "GET"
+    public var queryParams: [RESTQueryParam] = []
+    public var requestBody: String? = nil
     public var toolDescriptors: [MCPToolDescriptor] = []
     public var sampleResponse: String? = nil
     public var sampleSchema: [String] = []
@@ -120,12 +123,18 @@ public struct RemoteEndpoint: Identifiable, Equatable, Sendable {
     public var writes: [SourceManifestWrite] = []
 
     public func toSharedConfig() -> SharedDataSourceConfig {
-        SharedDataSourceConfig(
+        let sanitizedParams = queryParams.map { p in
+            p.isSecret ? RESTQueryParam(id: p.id, name: p.name, value: "", isSecret: true) : p
+        }
+        return SharedDataSourceConfig(
             id: id,
             kind: kind,
             name: name,
             url: url,
             authHeader: authHeader,
+            httpMethod: httpMethod,
+            queryParams: sanitizedParams,
+            requestBody: requestBody,
             readOnly: readOnly,
             enabled: enabled,
             tools: toolDescriptors.isEmpty ? tools.map { MCPToolDescriptor(name: $0) } : toolDescriptors,
@@ -144,6 +153,9 @@ public struct AddSourceFormData: Equatable, Sendable {
     public var label: String = "My REST API"
     public var url: String = "https://api.example.com/v1/status"
     public var authHeader: String = "Authorization: Bearer"
+    public var httpMethod: String = "GET"
+    public var queryParams: [RESTQueryParam] = []
+    public var requestBody: String = ""
     public var token: String = ""
     public var readOnly: Bool = true
     public var testResult: String?
@@ -157,13 +169,13 @@ public struct AddSourceFormData: Equatable, Sendable {
     public static func defaults(for kind: RemoteSourceKind) -> AddSourceFormData {
         switch kind {
         case .restAPI:
-            return AddSourceFormData(kind: .restAPI, label: "My REST API", url: "https://api.example.com/v1/status", authHeader: "Authorization: Bearer", token: "", readOnly: true, testResult: nil)
+            return AddSourceFormData(kind: .restAPI, label: "My REST API", url: "https://api.example.com/v1/status", authHeader: "Authorization: Bearer", httpMethod: "GET", queryParams: [], requestBody: "", token: "", readOnly: true, testResult: nil)
         case .rss:
-            return AddSourceFormData(kind: .rss, label: "My RSS Feed", url: "https://example.com/feed.xml", authHeader: "", token: "", readOnly: true, testResult: nil)
+            return AddSourceFormData(kind: .rss, label: "My RSS Feed", url: "https://example.com/feed.xml", authHeader: "", httpMethod: "GET", queryParams: [], requestBody: "", token: "", readOnly: true, testResult: nil)
         case .remoteMCP:
-            return AddSourceFormData(kind: .remoteMCP, label: "My MCP Server", url: "https://mcp.example.com/mcp", authHeader: "Authorization: Bearer", token: "", readOnly: true, testResult: nil)
+            return AddSourceFormData(kind: .remoteMCP, label: "My MCP Server", url: "https://mcp.example.com/mcp", authHeader: "Authorization: Bearer", httpMethod: "GET", queryParams: [], requestBody: "", token: "", readOnly: true, testResult: nil)
         case .shortcut:
-            return AddSourceFormData(kind: .shortcut, label: "My Shortcut", url: "", authHeader: "", token: "", readOnly: true, testResult: nil)
+            return AddSourceFormData(kind: .shortcut, label: "My Shortcut", url: "", authHeader: "", httpMethod: "GET", queryParams: [], requestBody: "", token: "", readOnly: true, testResult: nil)
         }
     }
 }
