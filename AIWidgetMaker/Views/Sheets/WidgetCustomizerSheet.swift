@@ -45,6 +45,7 @@ struct WidgetCustomizerSheet: View {
     @State private var previewSurface: WidgetSurfaceMode = .light
     @State private var activeTab: Tab = .theme
     @State var newChecklistItemDraft: [String: String] = [:]
+    @State var newListItemDraft: [String: String] = [:]
 
     private var widget: StudioWidget? {
         coordinator.widgets.first(where: { $0.id == widgetId })

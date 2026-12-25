@@ -28,6 +28,18 @@ public enum IconRegistry {
 
     public static func sfSymbol(for semanticName: String) -> String {
         let trimmed = semanticName.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.hasPrefix("sf:") {
+            let direct = String(trimmed.dropFirst(3)).trimmingCharacters(in: .whitespacesAndNewlines)
+            if !direct.isEmpty {
+                #if canImport(UIKit)
+                if UIImage(systemName: direct) != nil {
+                    return direct
+                }
+                #else
+                return direct
+                #endif
+            }
+        }
         if let entry = map[trimmed] {
             return entry.sf
         }

@@ -90,13 +90,31 @@ public enum StateValue: Codable, Equatable, Sendable {
     }
 }
 
-public struct StateUndoEntry: Codable, Equatable, Sendable {
+public struct StateUndoKeySnapshot: Codable, Equatable, Sendable {
     public var key: String
     public var previous: StateValue
 
     public init(key: String, previous: StateValue) {
         self.key = key
         self.previous = previous
+    }
+}
+
+public struct StateUndoEntry: Codable, Equatable, Sendable {
+    public var key: String?
+    public var previous: StateValue?
+    public var batch: [StateUndoKeySnapshot]?
+
+    public init(key: String, previous: StateValue) {
+        self.key = key
+        self.previous = previous
+        self.batch = nil
+    }
+
+    public init(batch: [StateUndoKeySnapshot]) {
+        self.key = nil
+        self.previous = nil
+        self.batch = batch
     }
 }
 
@@ -296,9 +314,38 @@ public enum WidgetRuntime {
         }
     }
 
-    private static func utcDayFloorMs(date: Date) -> Double {
-        let comps = utcCalendar.dateComponents([.year, .month, .day], from: date)
-        let floored = utcCalendar.date(from: comps) ?? date
+    private static let dateOnlyRegex = try! NSRegularExpression(
+        pattern: #"^(\d{4})-(\d{2})-(\d{2})$"#
+    )
+
+    /// Parses an ISO date string into a local-calendar day index (UTC midnight of local Y-M-D),
+    /// matching `evaluate.ts` and immune to DST transitions.
+    private static func localCalendarDayMs(raw: String) -> Double? {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        let ns = trimmed as NSString
+        if let m = dateOnlyRegex.firstMatch(in: trimmed, options: [], range: NSRange(location: 0, length: ns.length)) {
+            guard let y = Int(ns.substring(with: m.range(at: 1))),
+                  let mo = Int(ns.substring(with: m.range(at: 2))),
+                  let d = Int(ns.substring(with: m.range(at: 3))),
+                  (1...12).contains(mo), (1...31).contains(d) else { return nil }
+            var comps = DateComponents()
+            comps.year = y; comps.month = mo; comps.day = d
+            guard let utcDate = utcCalendar.date(from: comps) else { return nil }
+            let check = utcCalendar.dateComponents([.year, .month, .day], from: utcDate)
+            guard check.year == y, check.month == mo, check.day == d else { return nil }
+            return utcDate.timeIntervalSince1970 * 1000.0
+        }
+        guard let parsed = parseISODate(trimmed) else { return nil }
+        return localCalendarDayMs(date: parsed)
+    }
+
+    private static func localCalendarDayMs(date: Date) -> Double {
+        let local = Calendar.current.dateComponents([.year, .month, .day], from: date)
+        var utcComps = DateComponents()
+        utcComps.year = local.year
+        utcComps.month = local.month
+        utcComps.day = local.day
+        let floored = utcCalendar.date(from: utcComps) ?? date
         return floored.timeIntervalSince1970 * 1000.0
     }
 
@@ -353,6 +400,10 @@ public enum WidgetRuntime {
                 let nums = vals.compactMap(asNumber)
                 guard nums.count == vals.count, let m = nums.max() else { return .null }
                 return .number(m == 0 ? 0 : m)
+            case .abs:
+                guard let v = vals.first, let n = asNumber(v) else { return .null }
+                let out = Swift.abs(n)
+                return .number(out == 0 ? 0 : out)
             case .round:
                 guard vals.count >= 1, let n = asNumber(vals[0]) else { return .null }
                 let decimals = vals.count >= 2 ? (asNumber(vals[1]) ?? 0) : 0
@@ -362,6 +413,15 @@ public enum WidgetRuntime {
                 return .number(out == 0 ? 0 : out)
             case .concat:
                 return .text(vals.map(valueToString).joined())
+            case .plural:
+                guard vals.count >= 3 else { return .text("") }
+                guard let n = asNumber(vals[0]) else { return .text(valueToString(vals[2])) }
+                let singular = valueToString(vals[1])
+                let plural = valueToString(vals[2])
+                if n == 0, vals.count >= 4, vals[3] != .null {
+                    return .text(valueToString(vals[3]))
+                }
+                return .text(Swift.abs(n) == 1 ? singular : plural)
             case .coalesce:
                 for v in vals where isNonEmpty(v) {
                     return v
@@ -403,10 +463,10 @@ public enum WidgetRuntime {
                 guard let v = vals.first else { return .flag(false) }
                 return .flag(isNonEmpty(v))
             case .daysUntil:
-                guard let v = vals.first, case .text(let raw) = v, let targetDate = parseISODate(raw) else {
+                guard let v = vals.first, case .text(let raw) = v, let targetDayMs = localCalendarDayMs(raw: raw) else {
                     return .null
                 }
-                let diffMs = utcDayFloorMs(date: targetDate) - utcDayFloorMs(date: now)
+                let diffMs = targetDayMs - localCalendarDayMs(date: now)
                 return .number(jsRound(diffMs / 86_400_000.0))
             case .if:
                 return .null
@@ -517,33 +577,19 @@ public enum WidgetRuntime {
 
     // MARK: - Actions (matches actions.ts)
 
-    public static func applyAction(
+    private static func applyLeafAction(
         spec: WidgetSpec,
-        state: WidgetState,
+        declByKey: [String: WidgetStateDecl],
+        values: [String: StateValue],
         action: WidgetAction
-    ) -> WidgetState {
-        let declByKey = Dictionary(uniqueKeysWithValues: spec.state.map { ($0.key, $0) })
-
-        func pushUndo(_ key: String, previous: StateValue, nextValues: [String: StateValue]) -> WidgetState {
-            var undo = state.undo
-            undo.append(StateUndoEntry(key: key, previous: previous))
-            if undo.count > maxUndo {
-                undo.removeFirst(undo.count - maxUndo)
-            }
-            var next = state
-            next.values = nextValues
-            next.undo = undo
-            next.updatedAt = Date()
-            return next
-        }
-
+    ) -> (nextValues: [String: StateValue], changed: [StateUndoKeySnapshot]) {
         switch action {
         case .increment(let key, let step, let wrap):
             guard case .number(_, let initial, let minVal, let maxVal, _) = declByKey[key] else {
-                return state
+                return (values, [])
             }
             let base: Double
-            if case .number(let cur) = state.values[key], cur.isFinite {
+            if case .number(let cur) = values[key], cur.isFinite {
                 base = cur
             } else {
                 base = initial
@@ -556,58 +602,176 @@ public enum WidgetRuntime {
                 if let minVal, next < minVal { next = minVal }
                 if let maxVal, next > maxVal { next = maxVal }
             }
-            if next == base { return state }
-            var values = state.values
-            values[key] = .number(next == 0 ? 0 : next)
-            return pushUndo(key, previous: .number(base), nextValues: values)
+            if next == base { return (values, []) }
+            var out = values
+            out[key] = .number(next == 0 ? 0 : next)
+            return (out, [StateUndoKeySnapshot(key: key, previous: .number(base))])
 
         case .toggleItem(let key, let index):
             guard case .checklist = declByKey[key],
-                  case .checklist(let cur) = state.values[key],
+                  case .checklist(let cur) = values[key],
                   cur.indices.contains(index) else {
-                return state
+                return (values, [])
             }
             var nextList = cur
             nextList[index].done.toggle()
-            var values = state.values
-            values[key] = .checklist(nextList)
-            return pushUndo(key, previous: .checklist(cur), nextValues: values)
+            var out = values
+            out[key] = .checklist(nextList)
+            return (out, [StateUndoKeySnapshot(key: key, previous: .checklist(cur))])
 
         case .toggleFlag(let key):
-            guard case .flag(_, let initial, _) = declByKey[key] else { return state }
+            guard case .flag(_, let initial, _) = declByKey[key] else { return (values, []) }
             let base: Bool
-            if case .flag(let cur) = state.values[key] { base = cur } else { base = initial }
-            var values = state.values
-            values[key] = .flag(!base)
-            return pushUndo(key, previous: .flag(base), nextValues: values)
+            if case .flag(let cur) = values[key] { base = cur } else { base = initial }
+            var out = values
+            out[key] = .flag(!base)
+            return (out, [StateUndoKeySnapshot(key: key, previous: .flag(base))])
 
         case .cycle(let key):
             guard case .choice(_, let options, let initial, _) = declByKey[key], !options.isEmpty else {
-                return state
+                return (values, [])
             }
             let curStr: String
-            if case .text(let s) = state.values[key] { curStr = s } else { curStr = initial }
+            if case .text(let s) = values[key] { curStr = s } else { curStr = initial }
             let idx = options.firstIndex(of: curStr) ?? -1
             let next = options[(idx + 1) % options.count]
-            var values = state.values
-            values[key] = .text(next)
-            return pushUndo(key, previous: .text(curStr), nextValues: values)
+            if next == curStr { return (values, []) }
+            var out = values
+            out[key] = .text(next)
+            return (out, [StateUndoKeySnapshot(key: key, previous: .text(curStr))])
 
-        case .set(let key, let target):
-            guard case .choice(_, let options, let initial, _) = declByKey[key],
-                  options.contains(target) else {
-                return state
+        case .set(let key, let scalar):
+            guard let decl = declByKey[key] else { return (values, []) }
+            let cur = values[key] ?? initialValue(for: decl)
+            let target: StateValue
+            switch (decl, scalar) {
+            case (.choice(_, let options, _, _), .string(let s)):
+                guard options.contains(s) else { return (values, []) }
+                target = .text(s)
+            case (.number(_, _, let minVal, let maxVal, _), .number(let rawN)):
+                guard rawN.isFinite else { return (values, []) }
+                var n = rawN
+                if let minVal, n < minVal { n = minVal }
+                if let maxVal, n > maxVal { n = maxVal }
+                target = .number(n == 0 ? 0 : n)
+            case (.text, .string(let s)):
+                target = .text(s)
+            case (.flag, .bool(let b)):
+                target = .flag(b)
+            default:
+                return (values, [])
             }
-            let cur = state.values[key] ?? .text(initial)
-            if cur == .text(target) { return state }
-            var values = state.values
-            values[key] = .text(target)
-            return pushUndo(key, previous: cur, nextValues: values)
+            if cur == target { return (values, []) }
+            var out = values
+            out[key] = target
+            return (out, [StateUndoKeySnapshot(key: key, previous: cur)])
+
+        case .reset(let keys):
+            let targets: [WidgetStateDecl] = {
+                if let keys { return keys.compactMap { declByKey[$0] } }
+                return spec.state.filter { $0.from == nil }
+            }()
+            var out = values
+            var changed: [StateUndoKeySnapshot] = []
+            for decl in targets {
+                let prev = values[decl.key] ?? initialValue(for: decl)
+                let initVal = initialValue(for: decl)
+                if prev != initVal {
+                    changed.append(StateUndoKeySnapshot(key: decl.key, previous: prev))
+                    out[decl.key] = initVal
+                }
+            }
+            return (out, changed)
+
+        case .pushSeries(let key, let operand, let maxLength):
+            guard case .series(_, let initial, _) = declByKey[key] else { return (values, []) }
+            let numVal: Double? = {
+                switch operand {
+                case .literal(let d): return d.isFinite ? d : nil
+                case .key(let refKey):
+                    if case .number(let n) = values[refKey], n.isFinite { return n }
+                    let derived = evaluateDerived(spec: spec, values: values)
+                    if case .number(let n) = derived[refKey], n.isFinite { return n }
+                    return nil
+                }
+            }()
+            guard let numVal else { return (values, []) }
+            let cur: [Double]
+            if case .series(let arr) = values[key] { cur = arr } else { cur = initial }
+            let cap = max(2, min(60, maxLength ?? 14))
+            var nextArr = cur + [numVal == 0 ? 0 : numVal]
+            if nextArr.count > cap {
+                nextArr.removeFirst(nextArr.count - cap)
+            }
+            var out = values
+            out[key] = .series(nextArr)
+            return (out, [StateUndoKeySnapshot(key: key, previous: .series(cur))])
+
+        default:
+            return (values, [])
+        }
+    }
+
+    public static func applyAction(
+        spec: WidgetSpec,
+        state: WidgetState,
+        action: WidgetAction
+    ) -> WidgetState {
+        let declByKey = Dictionary(uniqueKeysWithValues: spec.state.map { ($0.key, $0) })
+
+        func pushUndo(_ entry: StateUndoEntry, nextValues: [String: StateValue]) -> WidgetState {
+            var undo = state.undo
+            undo.append(entry)
+            if undo.count > maxUndo {
+                undo.removeFirst(undo.count - maxUndo)
+            }
+            var next = state
+            next.values = nextValues
+            next.undo = undo
+            next.updatedAt = Date()
+            return next
+        }
+
+        switch action {
+        case .increment, .toggleItem, .toggleFlag, .cycle, .set, .reset, .pushSeries:
+            let res = applyLeafAction(spec: spec, declByKey: declByKey, values: state.values, action: action)
+            guard !res.changed.isEmpty else { return state }
+            let entry = res.changed.count == 1
+                ? StateUndoEntry(key: res.changed[0].key, previous: res.changed[0].previous)
+                : StateUndoEntry(batch: res.changed)
+            return pushUndo(entry, nextValues: res.nextValues)
+
+        case .batch(let actions):
+            var curValues = state.values
+            var firstOrder: [String] = []
+            var firstSnapshot: [String: StateValue] = [:]
+            for step in actions {
+                let res = applyLeafAction(spec: spec, declByKey: declByKey, values: curValues, action: step)
+                for c in res.changed {
+                    if firstSnapshot[c.key] == nil {
+                        firstOrder.append(c.key)
+                        firstSnapshot[c.key] = c.previous
+                    }
+                }
+                curValues = res.nextValues
+            }
+            guard !firstOrder.isEmpty else { return state }
+            let snaps = firstOrder.compactMap { k in firstSnapshot[k].map { StateUndoKeySnapshot(key: k, previous: $0) } }
+            let entry = snaps.count == 1
+                ? StateUndoEntry(key: snaps[0].key, previous: snaps[0].previous)
+                : StateUndoEntry(batch: snaps)
+            return pushUndo(entry, nextValues: curValues)
 
         case .undo:
             guard let last = state.undo.last else { return state }
             var next = state
-            next.values[last.key] = last.previous
+            if let batch = last.batch, !batch.isEmpty {
+                for item in batch {
+                    next.values[item.key] = item.previous
+                }
+            } else if let key = last.key, let prev = last.previous {
+                next.values[key] = prev
+            }
             next.undo.removeLast()
             next.updatedAt = Date()
             return next

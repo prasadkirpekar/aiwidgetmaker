@@ -29,12 +29,12 @@ extension DeclarativeWidgetView {
     }
 
     @ViewBuilder
-    func progressRingNodeView(valueKey: String, goalKey: String, unit: String, color: ColorToken?, explicitSize: CGFloat? = nil) -> some View {
+    func progressRingNodeView(valueKey: String, goal: NumOperand, unit: String, color: ColorToken?, explicitSize: CGFloat? = nil) -> some View {
         let value = numberValue(valueKey) ?? 0
-        let goal = max(0.0001, numberValue(goalKey) ?? 1)
-        let ratio = min(1, max(0, value / goal))
+        let goalVal = max(0.0001, resolveNumOperand(goal) ?? 1)
+        let ratio = min(1, max(0, value / goalVal))
         let valLabel = WidgetRuntime.formatRuntimeNumber(value)
-        let goalLabel = WidgetRuntime.formatRuntimeNumber(goal)
+        let goalLabel = WidgetRuntime.formatRuntimeNumber(goalVal)
         let strokeColor = resolveColor(color ?? style.accent, fallback: style.theme == .adaptive ? Color(hex: 0x2563EB) : colors.ink)
         let ringSide: CGFloat = explicitSize ?? (family == .small ? 50 : (family == .medium ? 60 : 72))
         let lineW: CGFloat = ringSide >= 80 ? 8.0 : 6.5
@@ -48,6 +48,7 @@ extension DeclarativeWidgetView {
                 Text("\(valLabel)/\(goalLabel)")
                     .font(widgetFont(size: (ringSide >= 80 ? 15 : 12.5) * fontScale, weight: .bold))
                     .monospacedDigit()
+                    .contentTransition(.numericText())
                     .minimumScaleFactor(0.45)
                     .lineLimit(1)
                 if ringSide >= 80 && !unit.isEmpty && unit.count <= 8 {
@@ -167,7 +168,7 @@ extension DeclarativeWidgetView {
         ZStack {
             ForEach(Array(rings.prefix(3).enumerated()), id: \.offset) { idx, ring in
                 let val = numberValue(ring.value) ?? 0
-                let goal = max(0.0001, numberValue(ring.goal) ?? 1)
+                let goal = max(0.0001, resolveNumOperand(ring.goal) ?? 1)
                 let ratio = min(1, max(0, val / goal))
                 let ringColor = resolveColor(ring.color)
                 let inset = CGFloat(idx) * (lineWidth + gap)

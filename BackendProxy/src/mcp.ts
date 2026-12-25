@@ -8,8 +8,10 @@ import { convertV1ToV2 } from "./engine/convertV1";
 import { canonicalJsonSchema } from "./engine/export/jsonSchema";
 import { buildSchemaCatalog } from "./engine/prompts/catalog";
 import { GOLDEN_EXAMPLES_V2 } from "./engine/prompts/examples";
-import { initialState } from "./engine/runtime";
-import { ICON_NAMES, type Capabilities, type StateType } from "./engine/schema";
+import { initialState, reconcileState } from "./engine/runtime";
+import { ICON_NAMES, type Capabilities, type Spec, type StateType } from "./engine/schema";
+import { BUILTIN_SOURCE_MANIFESTS } from "./sources/manifests";
+import { checkLayoutFit } from "./engine/compile/layoutFit";
 import { normalizeWidgetResponse } from "./normalize";
 import {
   PREVIEW_MIME_TYPE,
@@ -35,12 +37,17 @@ const MCP_SERVER_INFO = {
 
 const V2_MCP_RULES = [
   "Return a WidgetSpec JSON object with format: 2, title (<=32 chars), family (small|medium|large), style, state[], optional derived[], optional sources[], and layout.",
-  "Use semantic icon names ONLY from icons[] (never raw SF Symbols). Fonts use semantic tokens from fonts.",
-  "All data lives in typed state[] entries; read data in text/badge/accessory ONLY via {key} placeholders.",
+  "Use semantic icon names from icons[] OR any Apple SF Symbol prefixed with 'sf:' (e.g. 'sf:figure.run'). Colors accept semantic tokens OR #RRGGBB hex.",
+  "All data lives in typed state[] entries; read data in text/badge/accessory ONLY via {key} placeholders. Numeric goals accept either a numeric key or a positive number literal.",
+  "daysUntil(date) computes signed LOCAL calendar days (>0 future, 0 today, <0 past), and local countdown/calendar widgets auto-refresh at local midnight.",
   "For layout.shell='stack', include ONLY slots.primary.",
   "Every interactive control must mutate rendered state or open a safe https:// URL. Do NOT include refresh{} unless spec.sources is non-empty.",
-  "Do NOT bind calendar/reminders unless the user explicitly asked about calendar, meetings, schedule, or reminders.",
+  "Check sources[] manifests before binding live sources; do NOT bind calendar/reminders unless the user explicitly asked about calendar, meetings, schedule, or reminders.",
 ];
+
+const LIVE_IOS_SOURCE_MANIFESTS = BUILTIN_SOURCE_MANIFESTS.filter(
+  (m) => m.platforms.includes("ios") && m.kind !== "health"
+);
 
 const PREVIEW_TOOL_META = {
   ui: { resourceUri: PREVIEW_RESOURCE_URI },
@@ -273,7 +280,7 @@ function buildMcpCapabilitiesForV2(specCandidate: Record<string, unknown>): {
       sources: {
         calendar: "notDetermined",
         reminders: "notDetermined",
-        health: "notDetermined",
+        health: "unavailable",
         weather: "available",
       },
       custom: [...customMap.values()],
@@ -331,7 +338,8 @@ function isV2ValueCompatible(decl: Record<string, unknown>, value: unknown): boo
 
 function parseAndValidateImportInput(
   args: Record<string, unknown>,
-  defaultFormat: 1 | 2
+  defaultFormat: 1 | 2,
+  options?: { baseSpec?: Spec }
 ):
   | {
       ok: true;
@@ -415,13 +423,22 @@ function parseAndValidateImportInput(
 
   if (isV2Input) {
     workingSpec.format = 2;
-    if (typeof workingSpec.id !== "string" || !SPEC_ID_RE.test(workingSpec.id)) {
+    if (options?.baseSpec?.id && SPEC_ID_RE.test(options.baseSpec.id)) {
+      if (typeof workingSpec.id !== "string" || !SPEC_ID_RE.test(workingSpec.id)) {
+        workingSpec.id = options.baseSpec.id;
+      }
+    } else if (typeof workingSpec.id !== "string" || !SPEC_ID_RE.test(workingSpec.id)) {
       workingSpec.id = generateValidV2SpecId();
     }
     const { capabilities, prompt } = buildMcpCapabilitiesForV2(workingSpec);
+    const resizeHint =
+      options?.baseSpec && typeof workingSpec.family === "string" && workingSpec.family !== options.baseSpec.family
+        ? ` resize ${workingSpec.family}`
+        : "";
     const compiled = compile(workingSpec, {
-      mode: "build",
-      prompt,
+      mode: options?.baseSpec ? "edit" : "build",
+      prompt: `${prompt}${resizeHint}`,
+      baseSpec: options?.baseSpec,
       capabilities,
     });
     if (!compiled.ok) {
@@ -732,6 +749,7 @@ export async function handleMCP(
             themes: THEME_SWATCHES,
             fonts: FONTS_REGISTRY,
             icons: ICON_NAMES,
+            sources: LIVE_IOS_SOURCE_MANIFESTS,
             catalog: buildSchemaCatalog(),
             rules: V2_MCP_RULES,
             jsonSchema: canonicalJsonSchema(),
@@ -779,6 +797,12 @@ export async function handleMCP(
       if (specObj.format === 2) {
         payload.format = 2;
         payload.state = snapshotObj;
+        try {
+          const fit = checkLayoutFit(specObj as unknown as Spec);
+          if (fit.warnings.length > 0) {
+            payload.warnings = fit.warnings.map((w) => w.message);
+          }
+        } catch {}
       }
       return jsonRpcResult(id, toolResult(payload));
     }
@@ -832,38 +856,73 @@ export async function handleMCP(
       const importId = typeof args.id === "string" ? args.id.trim() : "";
       const editToken = typeof args.edit_token === "string" ? args.edit_token.trim() : "";
       if (!importId || !editToken) {
-        return jsonRpcResult(id, toolResult({ ok: false, errors: ["id and edit_token are required."] }, true));
+        return jsonRpcResult(
+          id,
+          toolResult({ ok: false, error_code: "missing_credentials", errors: ["id and edit_token are required."] }, true)
+        );
       }
 
       const existing = await env.DB.prepare(
-        "SELECT edit_token_hash, snapshot_json FROM widget_imports WHERE id = ?"
+        "SELECT edit_token_hash, spec_json, snapshot_json FROM widget_imports WHERE id = ?"
       )
         .bind(importId)
-        .first<{ edit_token_hash: string; snapshot_json: string }>();
+        .first<{ edit_token_hash: string; spec_json: string; snapshot_json: string }>();
 
       if (!existing) {
-        return jsonRpcResult(id, toolResult({ ok: false, errors: ["Widget import not found or expired."] }, true));
+        return jsonRpcResult(
+          id,
+          toolResult({ ok: false, error_code: "not_found", errors: ["Widget import not found or expired."] }, true)
+        );
       }
 
       const suppliedHash = await sha256Hex(editToken);
       if (suppliedHash !== existing.edit_token_hash) {
-        return jsonRpcResult(id, toolResult({ ok: false, errors: ["Invalid edit_token for this widget."] }, true));
+        return jsonRpcResult(
+          id,
+          toolResult({ ok: false, error_code: "invalid_edit_token", errors: ["Invalid edit_token for this widget."] }, true)
+        );
       }
 
-      const checked = parseAndValidateImportInput(args, defaultFormat);
+      let existingBaseSpec: Spec | undefined;
+      try {
+        const parsedPrev = JSON.parse(existing.spec_json || "{}") as Record<string, unknown>;
+        if (parsedPrev.format === 2) existingBaseSpec = parsedPrev as unknown as Spec;
+      } catch {}
+
+      const checked = parseAndValidateImportInput(args, defaultFormat, { baseSpec: existingBaseSpec });
       if (!checked.ok) {
         return jsonRpcResult(
           id,
           toolResult(
             checked.compileErrors
-              ? { ok: false, errors: checked.errors, compile_errors: checked.compileErrors }
-              : { ok: false, errors: checked.errors },
+              ? { ok: false, error_code: "compile_failed", errors: checked.errors, compile_errors: checked.compileErrors }
+              : { ok: false, error_code: "validation_failed", errors: checked.errors },
             true
           )
         );
       }
 
-      const finalSnapshotJson = checked.hasExplicitSnapshot ? checked.snapshotJson : (existing.snapshot_json || "{}");
+      let previewSnapshot: Record<string, unknown> = checked.snapshotObj;
+      let finalSnapshotJson = checked.snapshotJson;
+      if (!checked.hasExplicitSnapshot) {
+        if (checked.format === 2) {
+          let prevState: Record<string, unknown> | null = null;
+          try {
+            prevState = JSON.parse(existing.snapshot_json || "{}") as Record<string, unknown>;
+          } catch {}
+          const reconciled = reconcileState(
+            checked.specObj as unknown as Spec,
+            prevState as unknown as Parameters<typeof reconcileState>[1]
+          );
+          previewSnapshot = reconciled as unknown as Record<string, unknown>;
+          finalSnapshotJson = JSON.stringify(reconciled);
+        } else {
+          finalSnapshotJson = existing.snapshot_json || "{}";
+          try {
+            previewSnapshot = JSON.parse(finalSnapshotJson) as Record<string, unknown>;
+          } catch {}
+        }
+      }
 
       const expiresAt = new Date(Date.now() + IMPORT_TTL_HOURS * 3600 * 1000)
         .toISOString()
@@ -879,11 +938,6 @@ export async function handleMCP(
         .run();
 
       pruneExpiredImportsAsync(env, ctx);
-
-      let previewSnapshot: Record<string, unknown> = checked.snapshotObj;
-      if (!checked.hasExplicitSnapshot) {
-        try { previewSnapshot = JSON.parse(existing.snapshot_json || "{}") as Record<string, unknown>; } catch {}
-      }
       const updateSummary: Record<string, unknown> = {
         ok: true,
         format: checked.format,

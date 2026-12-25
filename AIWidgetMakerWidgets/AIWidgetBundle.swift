@@ -31,6 +31,7 @@ struct AIWidgetEntry: TimelineEntry {
 struct AIWidgetEntryView: View {
     @Environment(\.widgetFamily) private var family
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.widgetRenderingMode) private var renderingMode
     var entry: AIWidgetEntry
 
     var body: some View {
@@ -41,7 +42,8 @@ struct AIWidgetEntryView: View {
                 DeclarativeWidgetView(spec: spec, state: state, family: familySize, widgetKitMode: true, cornerRadius: 0)
                     .containerBackground(for: .widget) {
                         let dark = scheme == .dark
-                        BrandSurface.backgroundGradient(theme: spec.style.theme, gradientTo: spec.style.gradientTo, dark: dark, tinted: false)
+                        let isAccented = renderingMode == .accented
+                        BrandSurface.backgroundGradient(theme: spec.style.theme, gradientTo: spec.style.gradientTo, dark: dark, tinted: isAccented)
                     }
             }
         } else if let legacyTitle = entry.legacyTitle {
@@ -195,21 +197,53 @@ struct AIWidgetEntryView: View {
         let title = WidgetRuntime.interpolate(titleRaw, values: state.values, derived: derived, stateTypes: types)
         let subtitle = WidgetRuntime.interpolate(subRaw, values: state.values, derived: derived, stateTypes: types)
         let symbol = spec.accessory?.icon.map(IconRegistry.sfSymbol) ?? "sparkles"
+        let progressRatio: Double? = {
+            guard let prog = spec.accessory?.progress else { return nil }
+            let val: Double? = {
+                let raw = derived[prog.value] ?? state.values[prog.value]
+                if case .number(let n) = raw, n.isFinite { return n }
+                return nil
+            }()
+            let goal: Double? = {
+                switch prog.goal {
+                case .literal(let d): return d > 0 ? d : nil
+                case .key(let k):
+                    let raw = derived[k] ?? state.values[k]
+                    if case .number(let n) = raw, n > 0 { return n }
+                    return nil
+                }
+            }()
+            guard let val, let goal, goal > 0 else { return nil }
+            return min(1, max(0, val / goal))
+        }()
 
         switch family {
         case .accessoryInline:
             Label(title, systemImage: symbol)
                 .containerBackground(for: .widget) { Color.clear }
         case .accessoryCircular:
-            ZStack {
-                AccessoryWidgetBackground()
-                VStack(spacing: 1) {
-                    if !symbol.isEmpty { Image(systemName: symbol).font(.system(size: 12, weight: .bold)) }
-                    Text(title).font(.system(size: 11, weight: .bold)).minimumScaleFactor(0.6).lineLimit(1)
+            if let ratio = progressRatio {
+                Gauge(value: ratio, in: 0...1) {
+                    Image(systemName: symbol)
+                } currentValueLabel: {
+                    Text(title)
+                        .font(.system(size: 10, weight: .bold))
+                        .minimumScaleFactor(0.55)
+                        .lineLimit(1)
                 }
-                .padding(4)
+                .gaugeStyle(.accessoryCircular)
+                .containerBackground(for: .widget) { Color.clear }
+            } else {
+                ZStack {
+                    AccessoryWidgetBackground()
+                    VStack(spacing: 1) {
+                        if !symbol.isEmpty { Image(systemName: symbol).font(.system(size: 12, weight: .bold)) }
+                        Text(title).font(.system(size: 11, weight: .bold)).minimumScaleFactor(0.6).lineLimit(1)
+                    }
+                    .padding(4)
+                }
+                .containerBackground(for: .widget) { Color.clear }
             }
-            .containerBackground(for: .widget) { Color.clear }
         default:
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 4) {
@@ -218,6 +252,11 @@ struct AIWidgetEntryView: View {
                 }
                 if !subtitle.isEmpty {
                     Text(subtitle).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                }
+                if let ratio = progressRatio {
+                    ProgressView(value: ratio)
+                        .progressViewStyle(.linear)
+                        .padding(.top, 2)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)

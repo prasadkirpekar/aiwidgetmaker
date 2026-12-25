@@ -104,6 +104,39 @@ import { createWidgetInstance, REF_SIZES } from "./widget-engine.js";
         if (instance) instance.setFamily(currentFamily);
       };
     });
+
+    // Show simulated date picker when widget uses date state, daysUntil, or calendar nodes
+    var dateBar = document.getElementById("dateSimBar");
+    var dateInput = document.getElementById("dateSimInput");
+    var dateReset = document.getElementById("dateSimReset");
+    if (dateBar && dateInput && dateReset) {
+      var specStr = "";
+      try { specStr = JSON.stringify(spec); } catch (e) {}
+      var usesDate = (Array.isArray(spec.state) && spec.state.some(function (d) { return d && d.type === "date"; }))
+        || specStr.indexOf('"daysUntil"') !== -1
+        || specStr.indexOf('"relativeDate"') !== -1
+        || specStr.indexOf('"weekStrip"') !== -1
+        || specStr.indexOf('"miniCalendar"') !== -1;
+      dateBar.classList.toggle("visible", usesDate);
+      var todayStr = (function () {
+        var now = new Date();
+        var mm = String(now.getMonth() + 1).padStart(2, "0");
+        var dd = String(now.getDate()).padStart(2, "0");
+        return now.getFullYear() + "-" + mm + "-" + dd;
+      })();
+      dateInput.value = todayStr;
+      dateInput.onchange = function () {
+        if (!instance) return;
+        var val = dateInput.value;
+        if (!val) { instance.setNow(null); return; }
+        var parts = val.split("-").map(Number);
+        if (parts.length === 3) instance.setNow(new Date(parts[0], parts[1] - 1, parts[2], 12, 0, 0));
+      };
+      dateReset.onclick = function () {
+        dateInput.value = todayStr;
+        if (instance) instance.setNow(null);
+      };
+    }
   }
 
   function extractFromResult(res) {

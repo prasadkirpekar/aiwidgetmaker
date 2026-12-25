@@ -1,3 +1,4 @@
+import { THEME_SWATCHES } from "../../themes";
 import type { ColorToken, Family, Spec, ThemeToken, WidgetNode } from "../schema";
 import type { CompileError, CompileWarning } from "./types";
 
@@ -19,6 +20,8 @@ const RICH_LARGE_NODES = new Set([
   "stackedBar",
   "mapSnapshot",
   "image",
+  "shape",
+  "path",
 ]);
 
 const LOW_CONTRAST_PAIRS: Partial<Record<ThemeToken, Set<ColorToken>>> = {
@@ -31,13 +34,63 @@ const LOW_CONTRAST_PAIRS: Partial<Record<ThemeToken, Set<ColorToken>>> = {
   amber: new Set(["orange", "yellow", "amber"]),
 };
 
+function parseHexRGB(hex: string): [number, number, number] | null {
+  const m = /^#([0-9A-Fa-f]{6})$/.exec(hex.trim());
+  if (!m) return null;
+  const n = parseInt(m[1], 16);
+  return [(n >> 16) & 0xff, (n >> 8) & 0xff, n & 0xff];
+}
+
+function relativeLuminance(rgb: [number, number, number]): number {
+  const ch = rgb.map((v) => {
+    const s = v / 255;
+    return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+  });
+  return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
+}
+
+function contrastRatio(hexA: string, hexB: string): number | null {
+  const a = parseHexRGB(hexA);
+  const b = parseHexRGB(hexB);
+  if (!a || !b) return null;
+  const l1 = relativeLuminance(a);
+  const l2 = relativeLuminance(b);
+  const hi = Math.max(l1, l2);
+  const lo = Math.min(l1, l2);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
 function isVisibleIn(node: WidgetNode, family: Family): boolean {
   if (!node.showIn || node.showIn.length === 0) return true;
   return node.showIn.includes(family);
 }
 
+function collectShowInFamilies(spec: Spec): Set<Family> {
+  const out = new Set<Family>([spec.family]);
+  const walk = (node: WidgetNode): void => {
+    if (Array.isArray(node.showIn)) {
+      for (const f of node.showIn) {
+        if (f === "small" || f === "medium" || f === "large") out.add(f);
+      }
+    }
+    if (node.type === "when") {
+      walk(node.show as WidgetNode);
+      if (node.otherwise) walk(node.otherwise as WidgetNode);
+      return;
+    }
+    if (Array.isArray(node.children)) {
+      for (const c of node.children as WidgetNode[]) walk(c);
+    }
+  };
+  for (const node of Object.values(spec.layout.slots)) {
+    if (node) walk(node);
+  }
+  return out;
+}
+
 function containsInteractive(node: WidgetNode, family: Family): boolean {
   if (!isVisibleIn(node, family)) return false;
+  if (node.action) return true;
   switch (node.type) {
     case "actionButton":
     case "toggleButton":
@@ -60,6 +113,12 @@ function containsInteractive(node: WidgetNode, family: Family): boolean {
   }
 }
 
+function containerExtraPadding(node: WidgetNode): number {
+  if (typeof node.padding === "number") return node.padding * 2;
+  if (node.surface || node.background) return 14;
+  return 0;
+}
+
 function estimateNodeHeight(node: WidgetNode, family: Family, depth = 0): number {
   if (depth > 8 || !isVisibleIn(node, family)) return 0;
   const isShort = family === "small" || family === "medium";
@@ -77,12 +136,12 @@ function estimateNodeHeight(node: WidgetNode, family: Family, depth = 0): number
         (c) => c.type !== "spacer" && isVisibleIn(c, family)
       );
       const sum = visible.reduce((acc, c) => acc + estimateNodeHeight(c, family, depth + 1), 0);
-      const pad = node.surface ? 14 : 0;
+      const pad = containerExtraPadding(node);
       return sum + Math.max(0, visible.length - 1) * gap + pad;
     }
     case "hStack":
     case "zStack": {
-      const pad = node.surface ? 14 : 0;
+      const pad = containerExtraPadding(node);
       const kids = ((node.children as WidgetNode[]) ?? []).map((c) => estimateNodeHeight(c, family, depth + 1));
       return (kids.length > 0 ? Math.max(...kids) : 0) + pad;
     }
@@ -92,15 +151,22 @@ function estimateNodeHeight(node: WidgetNode, family: Family, depth = 0): number
       const visible = ((node.children as WidgetNode[]) ?? []).filter((c) => isVisibleIn(c, family));
       const rows = Math.ceil(visible.length / cols);
       const maxChild = visible.length > 0 ? Math.max(...visible.map((c) => estimateNodeHeight(c, family, depth + 1))) : 28;
-      return rows * maxChild + Math.max(0, rows - 1) * spacing;
+      const pad = containerExtraPadding(node);
+      return rows * maxChild + Math.max(0, rows - 1) * spacing + pad;
     }
     case "spacer":
       return 0;
     case "divider":
       return 1;
+    case "shape":
+      return typeof node.height === "number" ? node.height : typeof node.width === "number" ? node.width : 28;
+    case "path":
+      return typeof node.height === "number" ? node.height : 48;
     case "text": {
-      const lineH =
-        node.style === "metric"
+      const explicitSize = typeof node.size === "number" ? node.size : null;
+      const lineH = explicitSize
+        ? Math.ceil(explicitSize * 1.18)
+        : node.style === "metric"
           ? family === "small"
             ? 26
             : 32
@@ -269,30 +335,32 @@ export function estimateLayoutHeight(spec: Spec, family: Family): number {
   return parts.reduce((a, b) => a + b, 0) + Math.max(0, parts.length - 1) * gap;
 }
 
-export function checkLayoutFit(spec: Spec): {
-  errors: CompileError[];
-  warnings: CompileWarning[];
-} {
-  const errors: CompileError[] = [];
-  const warnings: CompileWarning[] = [];
-  const family = spec.family;
+function buildRowBreakdown(spec: Spec, family: Family): string {
   const { shell, slots } = spec.layout;
-
-  // 1. Shell slot rules: stack allows ONLY slots.primary
-  if (shell === "stack") {
-    for (const extra of ["header", "secondary", "actions", "footer"] as const) {
-      if (slots[extra] !== undefined) {
-        errors.push({
-          path: `layout.slots.${extra}`,
-          code: "layout_rule",
-          message: `Shell 'stack' allows only slots.primary; found extra slot '${extra}'.`,
-          hint: "Move everything into slots.primary or pick a shell like heroMetric/splitRing/chartCard.",
-        });
-      }
+  if (shell === "stack" && slots.primary.type === "vStack" && Array.isArray(slots.primary.children)) {
+    const kids = (slots.primary.children as WidgetNode[]).filter((c) => c.type !== "spacer" && isVisibleIn(c, family));
+    if (kids.length > 0) {
+      return kids
+        .map((c, idx) => `row${idx}(${c.type})=${Math.round(estimateNodeHeight(c, family))}pt`)
+        .join(", ");
     }
   }
+  return Object.entries(slots)
+    .filter(([, node]) => Boolean(node))
+    .map(([name, node]) => `${name}=${Math.round(estimateNodeHeight(node!, family))}pt`)
+    .join(", ");
+}
 
-  // 2. Height budget (with per-slot breakdown & non-null surface count diagnostics)
+function validateFamilyLayout(
+  spec: Spec,
+  family: Family,
+  isPrimaryFamily: boolean,
+  errors: CompileError[],
+  warnings: CompileWarning[]
+): void {
+  const { shell, slots } = spec.layout;
+
+  // Height budget check
   const padV = family === "small" ? 14 : 16;
   const maxH = REFERENCE_HEIGHT[family] - padV * 2;
   const estH = estimateLayoutHeight(spec, family);
@@ -300,7 +368,7 @@ export function checkLayoutFit(spec: Spec): {
   let surfaceCount = 0;
   const countSurfaces = (node: WidgetNode): void => {
     if (!isVisibleIn(node, family)) return;
-    if ((node.type === "vStack" || node.type === "hStack" || node.type === "zStack") && node.surface) {
+    if ((node.type === "vStack" || node.type === "hStack" || node.type === "zStack") && (node.surface || node.background)) {
       surfaceCount++;
     }
     if (node.type === "when") {
@@ -317,6 +385,7 @@ export function checkLayoutFit(spec: Spec): {
   }
 
   if (estH - maxH > 4) {
+    const overflowPts = Math.ceil(estH - maxH);
     let hasOversizedImage = false;
     const checkOversizedImage = (node: WidgetNode): void => {
       if (!isVisibleIn(node, family)) return;
@@ -336,29 +405,27 @@ export function checkLayoutFit(spec: Spec): {
       if (node) checkOversizedImage(node);
     }
     const imageHint = hasOversizedImage
-      ? "Shrink image.height to <= 120 in medium or <= 120 in small. "
+      ? "Shrink image.height to <= 120 in medium/small. "
       : "";
-    const slotBreakdown = Object.entries(slots)
-      .filter(([, node]) => Boolean(node))
-      .map(([name, node]) => `${name}=${Math.round(estimateNodeHeight(node!, family))}pt`)
-      .join(", ");
+    const breakdown = buildRowBreakdown(spec, family);
     const surfaceHint =
       surfaceCount >= 2
-        ? `Found ${surfaceCount} containers with non-null 'surface' (+${surfaceCount * 14}pt padding) — set surface: null on header and outer stacks. `
+        ? `Found ${surfaceCount} boxed containers (+${surfaceCount * 14}pt padding) — remove surface/background on outer stacks. `
         : "";
     const shellHint =
       shell !== "splitRing"
         ? "Consider splitRing for horizontal 2-column layout, "
         : "Keep left column compact (maxLines: 1, icon size <= 13, no surface wrappers), ";
+    const sizeScope = isPrimaryFamily ? family : `showIn '${family}'`;
     errors.push({
       path: "layout",
       code: "layout_overflow",
-      message: `Estimated content height ~${Math.round(estH)}pt exceeds ${family} budget (${maxH}pt) [slots: ${slotBreakdown}].`,
-      hint: `${imageHint}${surfaceHint}${shellHint}shrink rings/charts, remove a row, or choose a larger family.`,
+      message: `Estimated content height ~${Math.round(estH)}pt exceeds ${sizeScope} budget (${maxH}pt) by ${overflowPts}pt [${breakdown}].`,
+      hint: `Remove at least ${overflowPts}pt. ${imageHint}${surfaceHint}${shellHint}shrink rings/charts, remove a row, or choose a larger family.`,
     });
   }
 
-  // 3. Walk visible nodes for hard family rules & stylistic warnings
+  // Walk visible nodes for hard family rules & stylistic warnings
   let nodeCount = 0;
   let hasRichLarge = false;
   const progressValueKeys: string[] = [];
@@ -375,21 +442,30 @@ export function checkLayoutFit(spec: Spec): {
           path,
           code: "layout_rule",
           message: `Node '${node.type}' is not allowed in small widgets (~158x158).`,
-          hint: "Switch family to 'medium' or remove this node.",
+          hint: isPrimaryFamily
+            ? "Switch family to 'medium' or remove this node."
+            : "Remove 'small' from this node's showIn array.",
         });
       } else if (node.type === "stepper" && typeof node.label === "string" && node.label.length > 0) {
         errors.push({
           path,
           code: "layout_rule",
           message: "Labeled stepper is too wide for small widgets.",
-          hint: "Omit stepper.label or use family 'medium'.",
+          hint: "Omit stepper.label or restrict showIn to ['medium', 'large'].",
         });
       } else if (node.type === "barChart" && (typeof node.maxBars === "number" ? node.maxBars : 7) > 5) {
         errors.push({
           path,
           code: "layout_rule",
           message: "barChart with >5 bars is too dense for small widgets.",
-          hint: "Set maxBars <= 5 or use family 'medium'.",
+          hint: "Set maxBars <= 5 or restrict showIn to ['medium', 'large'].",
+        });
+      } else if (node.type === "text" && typeof node.size === "number" && node.size > 44) {
+        errors.push({
+          path: `${path}.size`,
+          code: "layout_rule",
+          message: `Text size ${node.size}pt is too large for small widgets (max 44pt).`,
+          hint: "Reduce text.size to <= 44pt for small widgets.",
         });
       }
     }
@@ -406,18 +482,20 @@ export function checkLayoutFit(spec: Spec): {
       }
     }
 
-    if (node.type === "progressBar" || node.type === "progressRing") {
-      progressValueKeys.push(String(node.value));
-    }
+    if (isPrimaryFamily) {
+      if (node.type === "progressBar" || node.type === "progressRing") {
+        progressValueKeys.push(String(node.value));
+      }
 
-    if (node.type === "quickAddRow") {
-      const amounts = (node.amounts as number[]) ?? [];
-      if (amounts.length > 3) {
-        warnings.push({
-          path: `${path}.amounts`,
-          code: "layout_density",
-          message: "quickAddRow has >3 buttons; consider trimming to 2-3 amounts.",
-        });
+      if (node.type === "quickAddRow") {
+        const amounts = (node.amounts as number[]) ?? [];
+        if (amounts.length > 3) {
+          warnings.push({
+            path: `${path}.amounts`,
+            code: "layout_density",
+            message: "quickAddRow has >3 buttons; consider trimming to 2-3 amounts.",
+          });
+        }
       }
     }
 
@@ -446,7 +524,7 @@ export function checkLayoutFit(spec: Spec): {
     });
   }
 
-  if (family === "large" && !hasRichLarge) {
+  if (isPrimaryFamily && family === "large" && !hasRichLarge) {
     warnings.push({
       path: "layout",
       code: "large_sparse",
@@ -454,26 +532,85 @@ export function checkLayoutFit(spec: Spec): {
     });
   }
 
-  // Redundant double progress bars/rings on same key (warning)
-  const counts = new Map<string, number>();
-  for (const k of progressValueKeys) counts.set(k, (counts.get(k) ?? 0) + 1);
-  for (const [k, c] of counts) {
-    if (c >= 2) {
+  if (isPrimaryFamily) {
+    const counts = new Map<string, number>();
+    for (const k of progressValueKeys) counts.set(k, (counts.get(k) ?? 0) + 1);
+    for (const [k, c] of counts) {
+      if (c >= 2) {
+        warnings.push({
+          path: "layout",
+          code: "redundant_progress",
+          message: `Multiple progress indicators track '${k}'. Prefer either progressRing or progressBar.`,
+        });
+      }
+    }
+  }
+}
+
+export function checkLayoutFit(spec: Spec): {
+  errors: CompileError[];
+  warnings: CompileWarning[];
+} {
+  const errors: CompileError[] = [];
+  const warnings: CompileWarning[] = [];
+  const { shell, slots } = spec.layout;
+
+  // 1. Shell slot rules: stack allows ONLY slots.primary
+  if (shell === "stack") {
+    for (const extra of ["header", "secondary", "actions", "footer"] as const) {
+      if (slots[extra] !== undefined) {
+        errors.push({
+          path: `layout.slots.${extra}`,
+          code: "layout_rule",
+          message: `Shell 'stack' allows only slots.primary; found extra slot '${extra}'.`,
+          hint: "Move everything into slots.primary or pick a shell like heroMetric/splitRing/chartCard.",
+        });
+      }
+    }
+  }
+
+  // 2. Validate spec.family AND every alternate family explicitly referenced via showIn
+  const familiesToCheck = collectShowInFamilies(spec);
+  for (const fam of familiesToCheck) {
+    validateFamilyLayout(spec, fam, fam === spec.family, errors, warnings);
+  }
+
+  // 3. Contrast warnings (semantic theme pairs + custom hex WCAG luminance checks)
+  const accent = spec.style.custom?.accent ?? spec.style.accent;
+  const bgHex =
+    spec.style.custom?.bgStops?.[0] ??
+    spec.style.custom?.bg ??
+    THEME_SWATCHES[spec.style.theme]?.bg;
+  const inkHex = spec.style.custom?.ink ?? THEME_SWATCHES[spec.style.theme]?.ink;
+
+  if (accent) {
+    if (accent.startsWith("#") && bgHex) {
+      const ratio = contrastRatio(accent, bgHex);
+      if (ratio !== null && ratio < 2.6) {
+        warnings.push({
+          path: "style.accent",
+          code: "low_contrast",
+          message: `Custom accent '${accent}' has low contrast (${ratio.toFixed(1)}:1) against background '${bgHex}'.`,
+        });
+      }
+    } else if (!accent.startsWith("#") && LOW_CONTRAST_PAIRS[spec.style.theme]?.has(accent as ColorToken)) {
       warnings.push({
-        path: "layout",
-        code: "redundant_progress",
-        message: `Multiple progress indicators track '${k}'. Prefer either progressRing or progressBar.`,
+        path: "style.accent",
+        code: "low_contrast",
+        message: `Accent '${accent}' has low contrast on theme '${spec.style.theme}'.`,
       });
     }
   }
 
-  // Low-contrast accent on themed canvas (warning)
-  if (spec.style.accent && LOW_CONTRAST_PAIRS[spec.style.theme]?.has(spec.style.accent)) {
-    warnings.push({
-      path: "style.accent",
-      code: "low_contrast",
-      message: `Accent '${spec.style.accent}' has low contrast on theme '${spec.style.theme}'.`,
-    });
+  if (spec.style.custom?.ink && bgHex) {
+    const ratio = contrastRatio(spec.style.custom.ink, bgHex);
+    if (ratio !== null && ratio < 4.0) {
+      warnings.push({
+        path: "style.custom.ink",
+        code: "low_contrast",
+        message: `Custom ink '${inkHex}' has low contrast (${ratio.toFixed(1)}:1) against background '${bgHex}'.`,
+      });
+    }
   }
 
   return { errors, warnings };

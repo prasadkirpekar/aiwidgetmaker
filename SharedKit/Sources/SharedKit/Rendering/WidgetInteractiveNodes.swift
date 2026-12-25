@@ -69,6 +69,7 @@ extension DeclarativeWidgetView {
                 Text(valStr)
                     .font(widgetFont(size: 14 * fontScale, weight: .bold))
                     .monospacedDigit()
+                    .contentTransition(.numericText())
                     .lineLimit(1)
                     .minimumScaleFactor(0.85)
                     .fixedSize(horizontal: true, vertical: false)
@@ -138,7 +139,7 @@ extension DeclarativeWidgetView {
                 HStack(spacing: 5) {
                     ForEach(options, id: \.self) { opt in
                         let selected = opt == current
-                        actionContainer(action: .set(key: valueKey, value: opt)) {
+                        actionContainer(action: .set(key: valueKey, value: .string(opt))) {
                             Text(opt)
                                 .font(widgetFont(size: 11 * fontScale, weight: .semibold))
                                 .lineLimit(1)
@@ -166,6 +167,7 @@ extension DeclarativeWidgetView {
                 Text(value)
                     .font(widgetFont(size: (family == .large ? 38 : 30) * displayFontScale, weight: .heavy))
                     .monospacedDigit()
+                    .contentTransition(.numericText())
                     .minimumScaleFactor(0.65)
                     .lineLimit(1)
                     .foregroundStyle(metricColor)
@@ -188,14 +190,27 @@ extension DeclarativeWidgetView {
             EmptyView()
         } else {
             let items = checklistValue(key)
-            let visibleItems = isShortHeight ? Array(items.prefix(4)) : Array(items.prefix(8))
-            let useSingleColumn = family == .large && visibleItems.count <= 3
-            let colCount = useSingleColumn ? 1 : 2
-            let gridGap: CGFloat = spacious ? 6 : 4
-            let cols = Array(repeating: GridItem(.flexible(), spacing: gridGap, alignment: .leading), count: colCount)
-            LazyVGrid(columns: cols, alignment: .leading, spacing: gridGap) {
-                ForEach(Array(visibleItems.enumerated()), id: \.offset) { idx, item in
-                    checklistPill(item, index: idx, key: key, checkedColor: checkedColor, spacious: spacious)
+            if items.isEmpty {
+                HStack(spacing: 6) {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(resolveColor(checkedColor ?? style.accent))
+                    Text("All clear")
+                        .font(widgetFont(size: 12 * fontScale, weight: .medium))
+                        .opacity(0.75)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.vertical, 6)
+            } else {
+                let visibleItems = isShortHeight ? Array(items.prefix(4)) : Array(items.prefix(8))
+                let useSingleColumn = family == .large && visibleItems.count <= 3
+                let colCount = useSingleColumn ? 1 : 2
+                let gridGap: CGFloat = spacious ? 6 : 4
+                let cols = Array(repeating: GridItem(.flexible(), spacing: gridGap, alignment: .leading), count: colCount)
+                LazyVGrid(columns: cols, alignment: .leading, spacing: gridGap) {
+                    ForEach(Array(visibleItems.enumerated()), id: \.offset) { idx, item in
+                        checklistPill(item, index: idx, key: key, checkedColor: checkedColor, spacious: spacious)
+                    }
                 }
             }
         }
@@ -323,7 +338,15 @@ extension DeclarativeWidgetView {
             Button(intent: CycleStateIntent(widgetId: spec.id, stateKey: key)) { label() }
                 .buttonStyle(.plain)
         case .set(let key, let value):
-            Button(intent: SetStateIntent(widgetId: spec.id, stateKey: key, value: value)) { label() }
+            if case .string(let s) = value {
+                Button(intent: SetStateIntent(widgetId: spec.id, stateKey: key, value: s)) { label() }
+                    .buttonStyle(.plain)
+            } else {
+                Button(intent: RunWidgetActionIntent(widgetId: spec.id, action: action)) { label() }
+                    .buttonStyle(.plain)
+            }
+        case .reset, .pushSeries, .batch:
+            Button(intent: RunWidgetActionIntent(widgetId: spec.id, action: action)) { label() }
                 .buttonStyle(.plain)
         case .refresh:
             Button(intent: RefreshWidgetDataIntent(widgetId: spec.id)) { label() }

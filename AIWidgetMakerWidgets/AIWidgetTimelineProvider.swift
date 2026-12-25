@@ -57,7 +57,11 @@ struct AIWidgetTimelineProvider: AppIntentTimelineProvider {
             st.lastError = "Paused after 7d inactive · Open app"
             policy = .never
         case .manualTap:
-            policy = .never
+            if spec.needsMidnightRollover, let nextMidnight = Self.nextLocalMidnight(after: now) {
+                policy = .after(nextMidnight)
+            } else {
+                policy = .never
+            }
         case .healthLocked:
             policy = .after(now.addingTimeInterval(1800))
         case .fetchLocal:
@@ -73,13 +77,27 @@ struct AIWidgetTimelineProvider: AppIntentTimelineProvider {
     }
 
     private func reloadPolicy(spec: WidgetSpec, now: Date) -> TimelineReloadPolicy {
-        switch spec.primaryCadence {
-        case .fifteenMin: return .after(now.addingTimeInterval(900))
-        case .thirtyMin: return .after(now.addingTimeInterval(1800))
-        case .hourly: return .after(now.addingTimeInterval(3600))
-        case .daily: return .after(now.addingTimeInterval(86_400))
-        case .manual: return .never
+        let baseDate: Date? = {
+            switch spec.primaryCadence {
+            case .fifteenMin: return now.addingTimeInterval(900)
+            case .thirtyMin: return now.addingTimeInterval(1800)
+            case .hourly: return now.addingTimeInterval(3600)
+            case .daily: return now.addingTimeInterval(86_400)
+            case .manual: return nil
+            }
+        }()
+        let midnightDate = spec.needsMidnightRollover ? Self.nextLocalMidnight(after: now) : nil
+        switch (baseDate, midnightDate) {
+        case (let a?, let b?): return .after(min(a, b))
+        case (let a?, nil): return .after(a)
+        case (nil, let b?): return .after(b)
+        case (nil, nil): return .never
         }
+    }
+
+    static func nextLocalMidnight(after now: Date, calendar: Calendar = .current) -> Date? {
+        let startOfToday = calendar.startOfDay(for: now)
+        return calendar.date(byAdding: .day, value: 1, to: startOfToday)
     }
 
     private func load(widgetId: String) -> (spec: WidgetSpec?, state: WidgetState?, legacyTitle: String?) {

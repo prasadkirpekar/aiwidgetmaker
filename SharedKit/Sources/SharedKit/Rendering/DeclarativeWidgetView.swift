@@ -145,6 +145,13 @@ public struct DeclarativeWidgetView: View {
         }
     }
 
+    func resolveNumOperand(_ operand: NumOperand) -> Double? {
+        switch operand {
+        case .literal(let d): return d.isFinite ? d : nil
+        case .key(let key): return numberValue(key)
+        }
+    }
+
     // MARK: - Style & Surface Tokens
 
     var isShortHeight: Bool { family.heightTier == .short }
@@ -179,14 +186,35 @@ public struct DeclarativeWidgetView: View {
         return Color(red: r, green: g, blue: b)
     }
 
+    private var resolvedGradientPoints: (start: UnitPoint, end: UnitPoint) {
+        if let deg = style.custom?.bgAngle {
+            let rad = deg * .pi / 180.0
+            let dx = sin(rad) * 0.5
+            let dy = cos(rad) * 0.5
+            return (
+                UnitPoint(x: 0.5 - dx, y: 0.5 - dy),
+                UnitPoint(x: 0.5 + dx, y: 0.5 + dy)
+            )
+        }
+        switch style.gradientDirection ?? .diagonal {
+        case .vertical: return (.top, .bottom)
+        case .horizontal: return (.leading, .trailing)
+        case .diagonal, .radial: return (.topLeading, .bottomTrailing)
+        }
+    }
+
     @ViewBuilder
     private var resolvedBackgroundView: some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         let dir = style.gradientDirection ?? .diagonal
+        let stopColors = (style.custom?.bgStops ?? []).compactMap(Self.parseHex)
         let hasCustomEnd = style.custom?.bgEnd != nil || style.gradientTo != nil
         let hasCustomStart = style.custom?.bg != nil
         if isTinted {
             shape.fill(BrandSurface.backgroundGradient(theme: style.theme, gradientTo: style.gradientTo, dark: isDark, tinted: true))
+        } else if stopColors.count >= 2 {
+            let pts = resolvedGradientPoints
+            shape.fill(LinearGradient(colors: stopColors, startPoint: pts.start, endPoint: pts.end))
         } else if !hasCustomStart && !hasCustomEnd {
             if dir == .radial {
                 shape.fill(RadialGradient(colors: [colors.background.opacity(0.95), colors.background], center: .topLeading, startRadius: 10, endRadius: 240))
@@ -196,15 +224,11 @@ public struct DeclarativeWidgetView: View {
         } else {
             let start = colors.background
             let end = endBackgroundColor
-            switch dir {
-            case .vertical:
-                shape.fill(LinearGradient(colors: [start, end], startPoint: .top, endPoint: .bottom))
-            case .horizontal:
-                shape.fill(LinearGradient(colors: [start, end], startPoint: .leading, endPoint: .trailing))
-            case .diagonal:
-                shape.fill(LinearGradient(colors: [start, end], startPoint: .topLeading, endPoint: .bottomTrailing))
-            case .radial:
+            if dir == .radial && style.custom?.bgAngle == nil {
                 shape.fill(RadialGradient(colors: [end, start], center: .topLeading, startRadius: 8, endRadius: 260))
+            } else {
+                let pts = resolvedGradientPoints
+                shape.fill(LinearGradient(colors: [start, end], startPoint: pts.start, endPoint: pts.end))
             }
         }
     }
@@ -274,7 +298,7 @@ public struct DeclarativeWidgetView: View {
     }
 
     private var customBgIsLight: Bool? {
-        guard let hex = style.custom?.bg?
+        guard let hex = (style.custom?.bgStops?.first ?? style.custom?.bg)?
             .trimmingCharacters(in: CharacterSet(charactersIn: "# "))
             .uppercased(),
               hex.count == 6,
@@ -321,27 +345,44 @@ public struct DeclarativeWidgetView: View {
         }
     }
 
+    var effectiveAccentToken: ColorToken? {
+        if let hex = style.custom?.accent { return .hex(hex) }
+        return style.accent
+    }
+
     func resolveColor(_ token: ColorToken?, fallback: Color? = nil) -> Color {
         if isTinted { return colors.ink }
         guard let token else { return fallback ?? colors.ink }
+        if case .hex(let raw) = token {
+            return Self.parseHex(raw) ?? fallback ?? colors.ink
+        }
         if token == .ink { return colors.ink }
         if token == .muted { return colors.ink.opacity(isLightCanvas ? 0.64 : 0.72) }
         if token == .accent {
+            if let customHex = style.custom?.accent, let c = Self.parseHex(customHex) {
+                return c
+            }
             let resolvedAccent = safeToken(style.accent ?? .accent)
+            if case .hex(let raw) = resolvedAccent {
+                return Self.parseHex(raw) ?? colors.ink
+            }
             if resolvedAccent == .ink { return colors.ink }
-            return BrandSurface.tokenColor(resolvedAccent, on: style.theme, dark: effectiveDark, accent: style.accent)
+            return BrandSurface.tokenColor(resolvedAccent, on: style.theme, dark: effectiveDark, accent: effectiveAccentToken)
         }
         let safe = safeToken(token)
         if safe == .ink { return colors.ink }
-        return BrandSurface.tokenColor(safe, on: style.theme, dark: effectiveDark, accent: style.accent)
+        return BrandSurface.tokenColor(safe, on: style.theme, dark: effectiveDark, accent: effectiveAccentToken)
     }
 
     func resolveSurface(_ token: ColorToken) -> Color {
         if isTinted { return colors.ink.opacity(0.14) }
-        let target = (token == .accent && style.accent != nil && style.accent != .accent) ? style.accent! : token
+        if case .hex(let raw) = token, let c = Self.parseHex(raw) {
+            return c.opacity(isLightCanvas ? 0.13 : 0.22)
+        }
+        let target = (token == .accent && effectiveAccentToken != nil && effectiveAccentToken != .accent) ? effectiveAccentToken! : token
         let safe = safeToken(target)
         if safe == .ink { return colors.ink.opacity(isLightCanvas ? 0.10 : 0.18) }
-        return BrandSurface.tokenSurface(safe, on: style.theme, dark: effectiveDark, accent: style.accent)
+        return BrandSurface.tokenSurface(safe, on: style.theme, dark: effectiveDark, accent: effectiveAccentToken)
     }
 
     @ViewBuilder
@@ -418,7 +459,7 @@ public struct DeclarativeWidgetView: View {
 
     @ViewBuilder
     private func renderRootNode(_ root: WidgetNode, expands: Bool) -> some View {
-        if expands, case .vStack(let spacing, let align, let surface, let children) = root.kind, surface == nil, children.count >= 2 {
+        if expands, case .vStack(let spacing, let align, let surface, let box, let children) = root.kind, surface == nil, !box.hasVisualBox, box.action == nil, children.count >= 2 {
             let hasExplicitSpacer = children.contains { if case .spacer = $0.kind { return true }; return false }
             let hasFlexibleBlock = children.contains {
                 switch $0.kind {
@@ -618,9 +659,9 @@ public struct DeclarativeWidgetView: View {
     @ViewBuilder
     private func renderSecondaryHero(_ node: WidgetNode) -> some View {
         switch node.kind {
-        case .progressRing(let valueKey, let goalKey, let unit, let color):
+        case .progressRing(let valueKey, let goal, let unit, let color):
             let heroSide: CGFloat = family == .small ? 52 : (family == .medium ? 82 : 92)
-            progressRingNodeView(valueKey: valueKey, goalKey: goalKey, unit: unit ?? "", color: color, explicitSize: heroSide)
+            progressRingNodeView(valueKey: valueKey, goal: goal, unit: unit ?? "", color: color, explicitSize: heroSide)
         case .activityRings(let rings, let size):
             let targetSize: Double = family == .medium ? max(size ?? 82, 82) : (size ?? (family == .small ? 54 : 88))
             activityRingsView(rings: rings, size: targetSize)
@@ -661,7 +702,7 @@ public struct DeclarativeWidgetView: View {
         }
 
         switch node.kind {
-        case .vStack(let spacing, let align, let surface, let children):
+        case .vStack(let spacing, let align, let surface, let box, let children):
             let rawSpacing = spacing ?? 8
             let clamped = family == .small ? min(rawSpacing, 5) : (isShortHeight ? min(rawSpacing, 6) : rawSpacing)
             let baseSpacing = CGFloat(clamped)
@@ -677,45 +718,63 @@ public struct DeclarativeWidgetView: View {
                 }
                 return AnyView(
                     ViewThatFits(in: .vertical) {
-                        applyContainerSurface(fullStack, surfaceColor: surface)
-                        applyContainerSurface(compactStack, surfaceColor: surface)
+                        applyContainerBox(fullStack, surfaceColor: surface, box: box)
+                        applyContainerBox(compactStack, surfaceColor: surface, box: box)
                     }
                 )
             }
             let stack = VStack(alignment: horizontalAlignment(align), spacing: resolvedSpacing) {
                 ForEach(Array(children.enumerated()), id: \.offset) { _, child in render(child) }
             }
-            return AnyView(applyContainerSurface(stack, surfaceColor: surface))
+            return AnyView(applyContainerBox(stack, surfaceColor: surface, box: box))
 
-        case .hStack(let spacing, let surface, let children):
+        case .hStack(let spacing, let surface, let box, let children):
             let resolvedSpacing = family == .small ? min(CGFloat(spacing ?? 8), 5) : (isShortHeight ? min(CGFloat(spacing ?? 8), 6) : CGFloat(spacing ?? 8))
             let stack = HStack(spacing: resolvedSpacing) {
                 ForEach(Array(children.enumerated()), id: \.offset) { _, child in render(child) }
             }
-            return AnyView(applyContainerSurface(stack, surfaceColor: surface))
+            return AnyView(applyContainerBox(stack, surfaceColor: surface, box: box))
 
-        case .zStack(let align, let surface, let children):
-            let stack = ZStack(alignment: zAlignment(align)) {
+        case .zStack(let align, let anchor, let surface, let box, let children):
+            let stack = ZStack(alignment: zAlignment(align, anchor: anchor)) {
                 ForEach(Array(children.enumerated()), id: \.offset) { _, child in render(child) }
             }
-            return AnyView(applyContainerSurface(stack, surfaceColor: surface))
+            return AnyView(applyContainerBox(stack, surfaceColor: surface, box: box))
 
-        case .grid(let columns, let spacing, let children):
+        case .grid(let columns, let spacing, let box, let children):
             let cols = Array(repeating: GridItem(.flexible(), spacing: CGFloat(spacing ?? 8), alignment: .leading), count: max(1, min(4, columns)))
-            return AnyView(LazyVGrid(columns: cols, alignment: .leading, spacing: CGFloat(spacing ?? 8)) {
+            let gridView = LazyVGrid(columns: cols, alignment: .leading, spacing: CGFloat(spacing ?? 8)) {
                 ForEach(Array(children.enumerated()), id: \.offset) { _, child in render(child) }
-            })
+            }
+            return AnyView(applyContainerBox(gridView, surfaceColor: nil, box: box))
 
         case .spacer:
             return AnyView(Spacer(minLength: 4))
 
-        case .divider:
-            return AnyView(Rectangle().fill(colors.ink.opacity(0.18)).frame(height: 1))
+        case .divider(let color, let opacity):
+            let divColor = color.map { resolveColor($0) } ?? colors.ink.opacity(0.18)
+            return AnyView(Rectangle().fill(divColor).opacity(opacity ?? 1.0).frame(height: 1))
 
-        case .icon(let name, let size, let color, let chip):
+        case .shape(let kind, let width, let height, let cornerRadius, let fill, let fillEnd, let gradientDirection, let stroke, let strokeWidth, let opacity, let offsetX, let offsetY):
+            return AnyView(shapeNodeView(
+                kind: kind, width: width, height: height, cornerRadius: cornerRadius,
+                fill: fill, fillEnd: fillEnd, gradientDirection: gradientDirection,
+                stroke: stroke, strokeWidth: strokeWidth,
+                opacity: opacity, offsetX: offsetX, offsetY: offsetY
+            ))
+
+        case .path(let d, let viewBox, let width, let height, let fill, let fillEnd, let gradientDirection, let stroke, let strokeWidth, let opacity, let offsetX, let offsetY):
+            return AnyView(pathNodeView(
+                d: d, viewBox: viewBox, width: width, height: height,
+                fill: fill, fillEnd: fillEnd, gradientDirection: gradientDirection,
+                stroke: stroke, strokeWidth: strokeWidth,
+                opacity: opacity, offsetX: offsetX, offsetY: offsetY
+            ))
+
+        case .icon(let name, let size, let color, let chip, let opacity, let offsetX, let offsetY):
             let sf = IconRegistry.sfSymbol(for: name)
             let pts = (size ?? 16) * fontScale
-            let fg = resolveColor(color ?? style.accent, fallback: colors.ink)
+            let fg = resolveColor(color ?? effectiveAccentToken, fallback: colors.ink)
             if chip == true {
                 let chipSide = family == .small ? pts + 8 : pts + 12
                 return AnyView(
@@ -723,7 +782,9 @@ public struct DeclarativeWidgetView: View {
                         .font(widgetFont(size: pts, weight: .semibold))
                         .foregroundStyle(fg)
                         .frame(width: chipSide, height: chipSide)
-                        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(resolveSurface(color ?? style.accent ?? .accent)))
+                        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(resolveSurface(color ?? effectiveAccentToken ?? .accent)))
+                        .opacity(opacity ?? 1.0)
+                        .offset(x: CGFloat(offsetX ?? 0), y: CGFloat(offsetY ?? 0))
                         .widgetAccentable(isTinted)
                 )
             }
@@ -731,10 +792,12 @@ public struct DeclarativeWidgetView: View {
                 Image(systemName: sf)
                     .font(widgetFont(size: pts, weight: .semibold))
                     .foregroundStyle(fg)
+                    .opacity(opacity ?? 1.0)
+                    .offset(x: CGFloat(offsetX ?? 0), y: CGFloat(offsetY ?? 0))
                     .widgetAccentable(isTinted)
             )
 
-        case .image(let url, let width, let height, let cornerRadius, let fit, let circular, let fallbackIcon):
+        case .image(let url, let width, let height, let cornerRadius, let fit, let circular, let fallbackIcon, let opacity):
             return AnyView(imageNodeView(
                 url: url,
                 width: width,
@@ -743,7 +806,7 @@ public struct DeclarativeWidgetView: View {
                 fit: fit ?? .fill,
                 circular: circular ?? false,
                 fallbackIcon: fallbackIcon
-            ))
+            ).opacity(opacity ?? 1.0))
 
         case .qrCode(let content, let size, _):
             let resolved = resolveText(content)
@@ -777,8 +840,8 @@ public struct DeclarativeWidgetView: View {
                 cornerRadius: cornerRadius
             ))
 
-        case .text(let content, let textStyle, let maxLines, let color):
-            return AnyView(textView(resolveText(content), style: textStyle, maxLines: maxLines, color: color))
+        case .text(let content, let textStyle, let maxLines, let color, let overrides):
+            return AnyView(textView(resolveText(content), style: textStyle, maxLines: maxLines, color: color, overrides: overrides))
 
         case .badge(let label, let color):
             return AnyView(badgeView(resolveText(label), color: color))
@@ -801,11 +864,11 @@ public struct DeclarativeWidgetView: View {
                 }
             })
 
-        case .dotMatrix(let dots, let valueKey, let goalKey, let color):
+        case .dotMatrix(let dots, let valueKey, let goal, let color):
             let completed = numberValue(valueKey) ?? 0
-            let total = numberValue(goalKey) ?? Double(dots)
+            let total = resolveNumOperand(goal) ?? Double(dots)
             let filled = total > 0 ? min(dots, max(0, Int(round(completed / total * Double(dots))))) : 0
-            let dotColor = resolveColor(color ?? style.accent, fallback: colors.ink)
+            let dotColor = resolveColor(color ?? effectiveAccentToken, fallback: colors.ink)
             return AnyView(HStack(spacing: 4) {
                 ForEach(0..<dots, id: \.self) { i in
                     RoundedRectangle(cornerRadius: 3)
@@ -815,12 +878,12 @@ public struct DeclarativeWidgetView: View {
                 }
             })
 
-        case .progressBar(let valueKey, let goalKey, let label, let color):
+        case .progressBar(let valueKey, let goal, let label, let color):
             let value = numberValue(valueKey) ?? 0
-            let goal = max(0.0001, numberValue(goalKey) ?? 1)
-            let ratio = min(1, max(0, value / goal))
+            let goalVal = max(0.0001, resolveNumOperand(goal) ?? 1)
+            let ratio = min(1, max(0, value / goalVal))
             let pct = Int(round(ratio * 100))
-            let barColor = resolveColor(color ?? style.accent, fallback: style.theme == .adaptive ? Color(hex: 0x2563EB) : colors.ink)
+            let barColor = resolveColor(color ?? effectiveAccentToken, fallback: style.theme == .adaptive ? Color(hex: 0x2563EB) : colors.ink)
             return AnyView(VStack(alignment: .leading, spacing: 4) {
                 if let label, !label.isEmpty {
                     HStack {
@@ -831,6 +894,7 @@ public struct DeclarativeWidgetView: View {
                         Text("\(pct)%")
                             .font(widgetFont(size: 11 * fontScale, weight: .semibold))
                             .monospacedDigit()
+                            .contentTransition(.numericText())
                             .opacity(0.85)
                     }
                 }
@@ -846,8 +910,8 @@ public struct DeclarativeWidgetView: View {
                 .frame(height: 8)
             })
 
-        case .progressRing(let valueKey, let goalKey, let unit, let color):
-            return AnyView(progressRingNodeView(valueKey: valueKey, goalKey: goalKey, unit: unit ?? "", color: color))
+        case .progressRing(let valueKey, let goal, let unit, let color):
+            return AnyView(progressRingNodeView(valueKey: valueKey, goal: goal, unit: unit ?? "", color: color))
 
         case .activityRings(let rings, let size):
             return AnyView(activityRingsView(rings: rings, size: size))
@@ -933,6 +997,7 @@ public struct DeclarativeWidgetView: View {
                         Text(humanText)
                             .font(widgetFont(size: displaySize * displayFontScale, weight: .heavy))
                             .monospacedDigit()
+                            .contentTransition(.numericText())
                             .lineLimit(1)
                             .minimumScaleFactor(0.7)
                             .foregroundStyle(resolveColor(color))
@@ -1030,7 +1095,20 @@ public struct DeclarativeWidgetView: View {
         }
     }
 
-    private func zAlignment(_ align: StackAlign?) -> Alignment {
+    private func zAlignment(_ align: StackAlign?, anchor: ZStackAnchor?) -> Alignment {
+        if let anchor {
+            switch anchor {
+            case .topLeading: return .topLeading
+            case .top: return .top
+            case .topTrailing: return .topTrailing
+            case .leading: return .leading
+            case .center: return .center
+            case .trailing: return .trailing
+            case .bottomLeading: return .bottomLeading
+            case .bottom: return .bottom
+            case .bottomTrailing: return .bottomTrailing
+            }
+        }
         switch align {
         case .leading: return .leading
         case .trailing: return .trailing

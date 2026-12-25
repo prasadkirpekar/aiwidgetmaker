@@ -181,7 +181,7 @@ public enum WidgetMediaCache {
         mapCoords: inout [(Double, Double)]
     ) {
         switch node.kind {
-        case .image(let url, _, _, _, _, _, _):
+        case .image(let url, _, _, _, _, _, _, _):
             let resolved = WidgetRuntime.interpolate(url, values: values, derived: derived, stateTypes: stateTypes)
                 .trimmingCharacters(in: .whitespacesAndNewlines)
             if resolved.lowercased().hasPrefix("https://"), !imageURLs.contains(resolved) {

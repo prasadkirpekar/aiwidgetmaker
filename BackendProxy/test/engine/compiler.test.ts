@@ -401,3 +401,180 @@ describe("production regressions (D1 rows #17-#20)", () => {
     expect(err.hint).toContain("image.height");
   });
 });
+
+describe("Wave 1 & Visual Engine upgrades", () => {
+  it("rejects undeclared ref inside spec.derived[]", () => {
+    const s = baseSpec();
+    s.derived = [
+      { key: "broken", expr: { op: "add", args: [{ ref: "doesNotExist" }, 1] } },
+    ];
+    expectError(s, "unknown_ref", { pathIncludes: "derived[0].expr" });
+  });
+
+  it("validates source params against manifest.params", () => {
+    const s = baseSpec();
+    s.sources = [{ id: "wx", kind: "weather", params: [{ name: "banana", value: "Tokyo" }] }];
+    s.state = [
+      { key: "tempC", type: "number", initial: 20, from: { source: "wx", field: "tempC" } },
+    ];
+    s.derived = [];
+    s.layout = {
+      shell: "heroMetric",
+      slots: { primary: { type: "text", content: "{tempC}°C", style: "metric" } },
+    };
+    expectError(s, "unknown_field", {
+      capabilities: { platform: "ios", sources: { weather: "available" }, custom: [] },
+      prompt: "Weather in Tokyo",
+      pathIncludes: "sources[0].params[0].name",
+    });
+  });
+
+  it("rejects impossible dates, out-of-range numeric initial, literal div/0, and <2 static series", () => {
+    const badDate = baseSpec();
+    badDate.state = [{ key: "d", type: "date", initial: "2026-02-30" }];
+    badDate.derived = [];
+    badDate.layout = { shell: "heroMetric", slots: { primary: { type: "text", content: "{d}", style: "metric" } } };
+    expectError(badDate, "schema", { pathIncludes: "state[0].initial" });
+
+    const badNum = baseSpec();
+    badNum.state = [{ key: "n", type: "number", initial: 50, min: 0, max: 10 }];
+    badNum.derived = [];
+    badNum.layout = { shell: "heroMetric", slots: { primary: { type: "text", content: "{n}", style: "metric" } } };
+    expectError(badNum, "schema", { pathIncludes: "state[0].initial" });
+
+    const divZero = baseSpec();
+    divZero.derived = [{ key: "z", expr: { op: "div", args: [10, 0] } }];
+    expectError(divZero, "expr_type", { pathIncludes: "derived[0].expr.args[1]" });
+
+    const shortSeries = baseSpec();
+    shortSeries.state = [{ key: "vals", type: "series", initial: [5] }];
+    shortSeries.derived = [];
+    shortSeries.layout = {
+      shell: "chartCard",
+      slots: {
+        primary: { type: "text", content: "Trend", style: "headline" },
+        secondary: { type: "sparkline", values: "vals" },
+      },
+    };
+    expectError(shortSeries, "schema", { pathIncludes: "layout.slots.secondary.values" });
+  });
+
+  it("validates showIn alternate sizes (blocks checklist marked showIn: ['small'] inside medium spec)", () => {
+    const s = baseSpec();
+    s.family = "medium";
+    s.state = [{ key: "tasks", type: "checklist", initial: [{ label: "Ship", done: false }] }];
+    s.derived = [];
+    s.layout = {
+      shell: "heroMetric",
+      slots: {
+        primary: { type: "checklist", items: "tasks", showIn: ["small", "medium"] },
+      },
+    };
+    expectError(s, "layout_rule", { pathIncludes: "layout.slots.primary" });
+  });
+
+  it("compiles hex colors, bgStops, shape, guarded SVG path, zStack anchor, text overrides, sf: icon, literal goal, abs/plural, reset/batch/pushSeries, and accessory.progress", () => {
+    const rich = {
+      format: 2,
+      id: "w-kyoto-trip",
+      title: "Kyoto Trip",
+      family: "medium",
+      style: {
+        theme: "obsidian",
+        accent: "#FF7A59",
+        font: "editorial",
+        custom: {
+          bgStops: ["#0F172A", "#1E1B4B", "#312E81"],
+          bgAngle: 145,
+          ink: "#F8FAFC",
+          accent: "#FF7A59",
+        },
+      },
+      state: [
+        { key: "tripDate", type: "date", initial: "2027-02-05" },
+        { key: "streak", type: "number", initial: 4, min: 0, max: 30 },
+        { key: "doneToday", type: "flag", initial: false },
+        { key: "history", type: "series", initial: [1, 2, 3, 4] },
+      ],
+      derived: [
+        { key: "days", expr: { op: "daysUntil", args: [{ ref: "tripDate" }] } },
+        { key: "absDays", expr: { op: "abs", args: [{ ref: "days" }] } },
+        { key: "dayUnit", expr: { op: "plural", args: [{ ref: "absDays" }, "day", "days", "today"] } },
+      ],
+      sources: [],
+      layout: {
+        shell: "stack",
+        slots: {
+          primary: {
+            type: "zStack",
+            anchor: "bottom",
+            children: [
+              {
+                type: "path",
+                d: "M0 90 L0 58 Q85 20 170 46 T338 30 L338 90 Z",
+                viewBox: [338, 90],
+                height: 70,
+                fill: "#1E3A5F",
+                fillEnd: "#0F172A",
+                opacity: 0.65,
+              },
+              {
+                type: "vStack",
+                spacing: 4,
+                padding: 4,
+                cornerRadius: 12,
+                background: "#0F172A",
+                backgroundOpacity: 0.35,
+                action: {
+                  type: "batch",
+                  actions: [
+                    { type: "increment", key: "streak", step: 1 },
+                    { type: "set", key: "doneToday", value: true },
+                    { type: "pushSeries", key: "history", value: "streak", maxLength: 14 },
+                  ],
+                },
+                children: [
+                  {
+                    type: "hStack",
+                    spacing: 6,
+                    children: [
+                      { type: "icon", name: "sf:figure.run", size: 14, color: "#FF7A59" },
+                      { type: "text", content: "{absDays} {dayUnit}", style: "metric", size: 24, weight: "heavy", font: "mono", color: "#FFFFFF" },
+                      { type: "spacer" },
+                      { type: "shape", kind: "circle", width: 10, height: 10, fill: "#34D399" },
+                    ],
+                  },
+                  { type: "progressBar", value: "streak", goal: 30, color: "#FF7A59" },
+                  {
+                    type: "hStack",
+                    spacing: 6,
+                    children: [
+                      { type: "text", content: "History {history} · {doneToday}", style: "caption", color: "#CBD5E1" },
+                      { type: "spacer" },
+                      { type: "actionButton", label: "Reset", tone: "subtle", action: { type: "reset" } },
+                      { type: "actionButton", label: "Undo", tone: "undoPill", action: { type: "undo" } },
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+        },
+      },
+      accessory: {
+        title: "{absDays}d",
+        subtitle: "Kyoto",
+        icon: "sf:airplane",
+        progress: { value: "streak", goal: 30 },
+      },
+    };
+    const res = compile(rich, { mode: "build", prompt: "Kyoto countdown" });
+    if (!res.ok) throw new Error(JSON.stringify(res.errors));
+    expect(res.ok).toBe(true);
+
+    // Malformed SVG path must be rejected
+    const badPath = structuredClone(rich);
+    (badPath.layout.slots.primary.children[0] as { d: string }).d = "A10 10 0 0 1 20 20";
+    expectError(badPath, "schema", { pathIncludes: "d" });
+  });
+});

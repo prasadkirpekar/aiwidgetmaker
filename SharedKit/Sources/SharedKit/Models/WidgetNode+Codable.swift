@@ -3,10 +3,10 @@ import Foundation
 public struct ActivityRingItem: Codable, Equatable, Sendable {
     public var label: String
     public var value: String
-    public var goal: String
+    public var goal: NumOperand
     public var color: ColorToken
 
-    public init(label: String, value: String, goal: String, color: ColorToken = .accent) {
+    public init(label: String, value: String, goal: NumOperand, color: ColorToken = .accent) {
         self.label = label
         self.value = value
         self.goal = goal
@@ -37,6 +37,81 @@ public struct ScoreTileSpec: Codable, Equatable, Sendable {
         self.value = value
         self.color = color
         self.action = action
+    }
+}
+
+public struct ContainerBoxStyle: Equatable, Sendable {
+    public var padding: Double?
+    public var cornerRadius: Double?
+    public var background: ColorToken?
+    public var backgroundEnd: ColorToken?
+    public var backgroundOpacity: Double?
+    public var borderColor: ColorToken?
+    public var borderWidth: Double?
+    public var opacity: Double?
+    public var offsetX: Double?
+    public var offsetY: Double?
+    public var action: WidgetAction?
+
+    public init(
+        padding: Double? = nil,
+        cornerRadius: Double? = nil,
+        background: ColorToken? = nil,
+        backgroundEnd: ColorToken? = nil,
+        backgroundOpacity: Double? = nil,
+        borderColor: ColorToken? = nil,
+        borderWidth: Double? = nil,
+        opacity: Double? = nil,
+        offsetX: Double? = nil,
+        offsetY: Double? = nil,
+        action: WidgetAction? = nil
+    ) {
+        self.padding = padding
+        self.cornerRadius = cornerRadius
+        self.background = background
+        self.backgroundEnd = backgroundEnd
+        self.backgroundOpacity = backgroundOpacity
+        self.borderColor = borderColor
+        self.borderWidth = borderWidth
+        self.opacity = opacity
+        self.offsetX = offsetX
+        self.offsetY = offsetY
+        self.action = action
+    }
+
+    public var hasVisualBox: Bool {
+        padding != nil || cornerRadius != nil || background != nil || borderColor != nil || borderWidth != nil
+    }
+}
+
+public struct TextOverrides: Equatable, Sendable {
+    public var size: Double?
+    public var weight: FontWeightToken?
+    public var align: StackAlign?
+    public var uppercase: Bool?
+    public var font: FontToken?
+    public var opacity: Double?
+    public var offsetX: Double?
+    public var offsetY: Double?
+
+    public init(
+        size: Double? = nil,
+        weight: FontWeightToken? = nil,
+        align: StackAlign? = nil,
+        uppercase: Bool? = nil,
+        font: FontToken? = nil,
+        opacity: Double? = nil,
+        offsetX: Double? = nil,
+        offsetY: Double? = nil
+    ) {
+        self.size = size
+        self.weight = weight
+        self.align = align
+        self.uppercase = uppercase
+        self.font = font
+        self.opacity = opacity
+        self.offsetX = offsetX
+        self.offsetY = offsetY
     }
 }
 
@@ -81,29 +156,59 @@ public struct WidgetNode: Codable, Equatable, Sendable {
 
     public indirect enum WidgetNodeKind: Equatable, Sendable {
         // Containers & spacing
-        case vStack(spacing: Double?, align: StackAlign?, surface: ColorToken?, children: [WidgetNode])
-        case hStack(spacing: Double?, surface: ColorToken?, children: [WidgetNode])
-        case zStack(align: StackAlign?, surface: ColorToken?, children: [WidgetNode])
-        case grid(columns: Int, spacing: Double?, children: [WidgetNode])
+        case vStack(spacing: Double?, align: StackAlign?, surface: ColorToken?, box: ContainerBoxStyle = ContainerBoxStyle(), children: [WidgetNode])
+        case hStack(spacing: Double?, surface: ColorToken?, box: ContainerBoxStyle = ContainerBoxStyle(), children: [WidgetNode])
+        case zStack(align: StackAlign?, anchor: ZStackAnchor? = nil, surface: ColorToken?, box: ContainerBoxStyle = ContainerBoxStyle(), children: [WidgetNode])
+        case grid(columns: Int, spacing: Double?, box: ContainerBoxStyle = ContainerBoxStyle(), children: [WidgetNode])
         case spacer
-        case divider
+        case divider(color: ColorToken? = nil, opacity: Double? = nil)
+
+        // Vector primitives
+        case shape(
+            kind: ShapeKindToken,
+            width: Double?,
+            height: Double?,
+            cornerRadius: Double?,
+            fill: ColorToken?,
+            fillEnd: ColorToken?,
+            gradientDirection: GradientDirectionToken?,
+            stroke: ColorToken?,
+            strokeWidth: Double?,
+            opacity: Double?,
+            offsetX: Double?,
+            offsetY: Double?
+        )
+        case path(
+            d: String,
+            viewBox: [Double],
+            width: Double?,
+            height: Double?,
+            fill: ColorToken?,
+            fillEnd: ColorToken?,
+            gradientDirection: GradientDirectionToken?,
+            stroke: ColorToken?,
+            strokeWidth: Double?,
+            opacity: Double?,
+            offsetX: Double?,
+            offsetY: Double?
+        )
 
         // Media
-        case icon(name: String, size: Double?, color: ColorToken?, chip: Bool?)
-        case image(url: String, width: Double?, height: Double?, cornerRadius: Double?, fit: ImageContentMode?, circular: Bool?, fallbackIcon: String?)
+        case icon(name: String, size: Double?, color: ColorToken?, chip: Bool?, opacity: Double? = nil, offsetX: Double? = nil, offsetY: Double? = nil)
+        case image(url: String, width: Double?, height: Double?, cornerRadius: Double?, fit: ImageContentMode?, circular: Bool?, fallbackIcon: String?, opacity: Double? = nil)
         case qrCode(content: String, size: Double?, color: ColorToken?)
         case mapSnapshot(latitude: CoordOperand, longitude: CoordOperand, label: String?, width: Double?, height: Double?, cornerRadius: Double?)
 
         // Text & lists
-        case text(content: String, style: TextStyleToken, maxLines: Int?, color: ColorToken?)
+        case text(content: String, style: TextStyleToken, maxLines: Int?, color: ColorToken?, overrides: TextOverrides = TextOverrides())
         case badge(label: String, color: ColorToken)
         case deltaBadge(value: String, suffix: String?, positiveColor: ColorToken?, negativeColor: ColorToken?)
         case bulletList(items: String, fallback: [String]?)
 
         // Progress
-        case dotMatrix(dots: Int, value: String, goal: String, color: ColorToken?)
-        case progressBar(value: String, goal: String, label: String?, color: ColorToken?)
-        case progressRing(value: String, goal: String, unit: String?, color: ColorToken?)
+        case dotMatrix(dots: Int, value: String, goal: NumOperand, color: ColorToken?)
+        case progressBar(value: String, goal: NumOperand, label: String?, color: ColorToken?)
+        case progressRing(value: String, goal: NumOperand, unit: String?, color: ColorToken?)
         case activityRings(rings: [ActivityRingItem], size: Double?)
         case gauge(value: String, min: Double?, max: Double, label: String?, unit: String?, style: GaugeDisplayStyle?, color: ColorToken?)
 
@@ -136,7 +241,7 @@ public struct WidgetNode: Codable, Equatable, Sendable {
 
     public var children: [WidgetNode] {
         switch kind {
-        case .vStack(_, _, _, let c), .hStack(_, _, let c), .zStack(_, _, let c), .grid(_, _, let c):
+        case .vStack(_, _, _, _, let c), .hStack(_, _, _, let c), .zStack(_, _, _, _, let c), .grid(_, _, _, let c):
             return c
         case .when(_, let show, let otherwise):
             return [show] + (otherwise.map { [$0] } ?? [])
@@ -152,11 +257,13 @@ public struct WidgetNode: Codable, Equatable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
         case type, showIn
-        case spacing, align, surface, children, columns
+        case spacing, align, anchor, surface, children, columns
+        case padding, background, backgroundEnd, backgroundOpacity, borderColor, borderWidth, opacity, offsetX, offsetY
+        case kind, d, viewBox, fill, fillEnd, gradientDirection, stroke, strokeWidth
         case name, size, color, chip
         case url, width, height, cornerRadius, fit, circular, fallbackIcon
         case content, latitude, longitude, label
-        case style, maxLines
+        case style, maxLines, weight, uppercase, font
         case value, suffix, positiveColor, negativeColor
         case items, fallback
         case dots, goal, unit, rings, min, max
@@ -168,6 +275,36 @@ public struct WidgetNode: Codable, Equatable, Sendable {
         case onLabel, offLabel, onColor, offColor, icon
         case step, amounts
         case condition, show, otherwise
+    }
+
+    private static func decodeBox(_ c: KeyedDecodingContainer<CodingKeys>) throws -> ContainerBoxStyle {
+        ContainerBoxStyle(
+            padding: try c.decodeIfPresent(Double.self, forKey: .padding),
+            cornerRadius: try c.decodeIfPresent(Double.self, forKey: .cornerRadius),
+            background: try c.decodeIfPresent(ColorToken.self, forKey: .background),
+            backgroundEnd: try c.decodeIfPresent(ColorToken.self, forKey: .backgroundEnd),
+            backgroundOpacity: try c.decodeIfPresent(Double.self, forKey: .backgroundOpacity),
+            borderColor: try c.decodeIfPresent(ColorToken.self, forKey: .borderColor),
+            borderWidth: try c.decodeIfPresent(Double.self, forKey: .borderWidth),
+            opacity: try c.decodeIfPresent(Double.self, forKey: .opacity),
+            offsetX: try c.decodeIfPresent(Double.self, forKey: .offsetX),
+            offsetY: try c.decodeIfPresent(Double.self, forKey: .offsetY),
+            action: try c.decodeIfPresent(WidgetAction.self, forKey: .action)
+        )
+    }
+
+    private static func encodeBox(_ box: ContainerBoxStyle, into c: inout KeyedEncodingContainer<CodingKeys>) throws {
+        try c.encodeIfPresent(box.padding, forKey: .padding)
+        try c.encodeIfPresent(box.cornerRadius, forKey: .cornerRadius)
+        try c.encodeIfPresent(box.background, forKey: .background)
+        try c.encodeIfPresent(box.backgroundEnd, forKey: .backgroundEnd)
+        try c.encodeIfPresent(box.backgroundOpacity, forKey: .backgroundOpacity)
+        try c.encodeIfPresent(box.borderColor, forKey: .borderColor)
+        try c.encodeIfPresent(box.borderWidth, forKey: .borderWidth)
+        try c.encodeIfPresent(box.opacity, forKey: .opacity)
+        try c.encodeIfPresent(box.offsetX, forKey: .offsetX)
+        try c.encodeIfPresent(box.offsetY, forKey: .offsetY)
+        try c.encodeIfPresent(box.action, forKey: .action)
     }
 
     public init(from decoder: Decoder) throws {
@@ -182,36 +319,77 @@ public struct WidgetNode: Codable, Equatable, Sendable {
                 spacing: try c.decodeIfPresent(Double.self, forKey: .spacing),
                 align: try c.decodeIfPresent(StackAlign.self, forKey: .align),
                 surface: try c.decodeIfPresent(ColorToken.self, forKey: .surface),
+                box: try Self.decodeBox(c),
                 children: try c.decode([WidgetNode].self, forKey: .children)
             )
         case "hStack":
             self.kind = .hStack(
                 spacing: try c.decodeIfPresent(Double.self, forKey: .spacing),
                 surface: try c.decodeIfPresent(ColorToken.self, forKey: .surface),
+                box: try Self.decodeBox(c),
                 children: try c.decode([WidgetNode].self, forKey: .children)
             )
         case "zStack":
             self.kind = .zStack(
                 align: try c.decodeIfPresent(StackAlign.self, forKey: .align),
+                anchor: try c.decodeIfPresent(ZStackAnchor.self, forKey: .anchor),
                 surface: try c.decodeIfPresent(ColorToken.self, forKey: .surface),
+                box: try Self.decodeBox(c),
                 children: try c.decode([WidgetNode].self, forKey: .children)
             )
         case "grid":
             self.kind = .grid(
                 columns: try c.decode(Int.self, forKey: .columns),
                 spacing: try c.decodeIfPresent(Double.self, forKey: .spacing),
+                box: try Self.decodeBox(c),
                 children: try c.decode([WidgetNode].self, forKey: .children)
             )
         case "spacer":
             self.kind = .spacer
         case "divider":
-            self.kind = .divider
+            self.kind = .divider(
+                color: try c.decodeIfPresent(ColorToken.self, forKey: .color),
+                opacity: try c.decodeIfPresent(Double.self, forKey: .opacity)
+            )
+        case "shape":
+            self.kind = .shape(
+                kind: try c.decode(ShapeKindToken.self, forKey: .kind),
+                width: try c.decodeIfPresent(Double.self, forKey: .width),
+                height: try c.decodeIfPresent(Double.self, forKey: .height),
+                cornerRadius: try c.decodeIfPresent(Double.self, forKey: .cornerRadius),
+                fill: try c.decodeIfPresent(ColorToken.self, forKey: .fill),
+                fillEnd: try c.decodeIfPresent(ColorToken.self, forKey: .fillEnd),
+                gradientDirection: try c.decodeIfPresent(GradientDirectionToken.self, forKey: .gradientDirection),
+                stroke: try c.decodeIfPresent(ColorToken.self, forKey: .stroke),
+                strokeWidth: try c.decodeIfPresent(Double.self, forKey: .strokeWidth),
+                opacity: try c.decodeIfPresent(Double.self, forKey: .opacity),
+                offsetX: try c.decodeIfPresent(Double.self, forKey: .offsetX),
+                offsetY: try c.decodeIfPresent(Double.self, forKey: .offsetY)
+            )
+        case "path":
+            self.kind = .path(
+                d: try c.decode(String.self, forKey: .d),
+                viewBox: try c.decode([Double].self, forKey: .viewBox),
+                width: try c.decodeIfPresent(Double.self, forKey: .width),
+                height: try c.decodeIfPresent(Double.self, forKey: .height),
+                fill: try c.decodeIfPresent(ColorToken.self, forKey: .fill),
+                fillEnd: try c.decodeIfPresent(ColorToken.self, forKey: .fillEnd),
+                gradientDirection: try c.decodeIfPresent(GradientDirectionToken.self, forKey: .gradientDirection),
+                stroke: try c.decodeIfPresent(ColorToken.self, forKey: .stroke),
+                strokeWidth: try c.decodeIfPresent(Double.self, forKey: .strokeWidth),
+                opacity: try c.decodeIfPresent(Double.self, forKey: .opacity),
+                offsetX: try c.decodeIfPresent(Double.self, forKey: .offsetX),
+                offsetY: try c.decodeIfPresent(Double.self, forKey: .offsetY)
+            )
         case "icon":
             self.kind = .icon(
                 name: try c.decode(String.self, forKey: .name),
                 size: try c.decodeIfPresent(Double.self, forKey: .size),
                 color: try c.decodeIfPresent(ColorToken.self, forKey: .color),
-                chip: try c.decodeIfPresent(Bool.self, forKey: .chip)
+                chip: try c.decodeIfPresent(Bool.self, forKey: .chip),
+                opacity: try c.decodeIfPresent(Double.self, forKey: .opacity),
+                offsetX: try c.decodeIfPresent(Double.self, forKey: .offsetX),
+                offsetY: try c.decodeIfPresent(Double.self, forKey: .offsetY)
             )
         case "image":
             self.kind = .image(
@@ -221,7 +399,8 @@ public struct WidgetNode: Codable, Equatable, Sendable {
                 cornerRadius: try c.decodeIfPresent(Double.self, forKey: .cornerRadius),
                 fit: try c.decodeIfPresent(ImageContentMode.self, forKey: .fit),
                 circular: try c.decodeIfPresent(Bool.self, forKey: .circular),
-                fallbackIcon: try c.decodeIfPresent(String.self, forKey: .fallbackIcon)
+                fallbackIcon: try c.decodeIfPresent(String.self, forKey: .fallbackIcon),
+                opacity: try c.decodeIfPresent(Double.self, forKey: .opacity)
             )
         case "qrCode":
             self.kind = .qrCode(
@@ -243,7 +422,17 @@ public struct WidgetNode: Codable, Equatable, Sendable {
                 content: try c.decode(String.self, forKey: .content),
                 style: try c.decode(TextStyleToken.self, forKey: .style),
                 maxLines: try c.decodeIfPresent(Int.self, forKey: .maxLines),
-                color: try c.decodeIfPresent(ColorToken.self, forKey: .color)
+                color: try c.decodeIfPresent(ColorToken.self, forKey: .color),
+                overrides: TextOverrides(
+                    size: try c.decodeIfPresent(Double.self, forKey: .size),
+                    weight: try c.decodeIfPresent(FontWeightToken.self, forKey: .weight),
+                    align: try c.decodeIfPresent(StackAlign.self, forKey: .align),
+                    uppercase: try c.decodeIfPresent(Bool.self, forKey: .uppercase),
+                    font: try c.decodeIfPresent(FontToken.self, forKey: .font),
+                    opacity: try c.decodeIfPresent(Double.self, forKey: .opacity),
+                    offsetX: try c.decodeIfPresent(Double.self, forKey: .offsetX),
+                    offsetY: try c.decodeIfPresent(Double.self, forKey: .offsetY)
+                )
             )
         case "badge":
             self.kind = .badge(
@@ -266,20 +455,20 @@ public struct WidgetNode: Codable, Equatable, Sendable {
             self.kind = .dotMatrix(
                 dots: try c.decode(Int.self, forKey: .dots),
                 value: try c.decode(String.self, forKey: .value),
-                goal: try c.decode(String.self, forKey: .goal),
+                goal: try c.decode(NumOperand.self, forKey: .goal),
                 color: try c.decodeIfPresent(ColorToken.self, forKey: .color)
             )
         case "progressBar":
             self.kind = .progressBar(
                 value: try c.decode(String.self, forKey: .value),
-                goal: try c.decode(String.self, forKey: .goal),
+                goal: try c.decode(NumOperand.self, forKey: .goal),
                 label: try c.decodeIfPresent(String.self, forKey: .label),
                 color: try c.decodeIfPresent(ColorToken.self, forKey: .color)
             )
         case "progressRing":
             self.kind = .progressRing(
                 value: try c.decode(String.self, forKey: .value),
-                goal: try c.decode(String.self, forKey: .goal),
+                goal: try c.decode(NumOperand.self, forKey: .goal),
                 unit: try c.decodeIfPresent(String.self, forKey: .unit),
                 color: try c.decodeIfPresent(ColorToken.self, forKey: .color)
             )
@@ -407,38 +596,76 @@ public struct WidgetNode: Codable, Equatable, Sendable {
         try c.encodeIfPresent(showIn, forKey: .showIn)
 
         switch kind {
-        case .vStack(let spacing, let align, let surface, let children):
+        case .vStack(let spacing, let align, let surface, let box, let children):
             try c.encode("vStack", forKey: .type)
             try c.encodeIfPresent(spacing, forKey: .spacing)
             try c.encodeIfPresent(align, forKey: .align)
             try c.encodeIfPresent(surface, forKey: .surface)
+            try Self.encodeBox(box, into: &c)
             try c.encode(children, forKey: .children)
-        case .hStack(let spacing, let surface, let children):
+        case .hStack(let spacing, let surface, let box, let children):
             try c.encode("hStack", forKey: .type)
             try c.encodeIfPresent(spacing, forKey: .spacing)
             try c.encodeIfPresent(surface, forKey: .surface)
+            try Self.encodeBox(box, into: &c)
             try c.encode(children, forKey: .children)
-        case .zStack(let align, let surface, let children):
+        case .zStack(let align, let anchor, let surface, let box, let children):
             try c.encode("zStack", forKey: .type)
             try c.encodeIfPresent(align, forKey: .align)
+            try c.encodeIfPresent(anchor, forKey: .anchor)
             try c.encodeIfPresent(surface, forKey: .surface)
+            try Self.encodeBox(box, into: &c)
             try c.encode(children, forKey: .children)
-        case .grid(let columns, let spacing, let children):
+        case .grid(let columns, let spacing, let box, let children):
             try c.encode("grid", forKey: .type)
             try c.encode(columns, forKey: .columns)
             try c.encodeIfPresent(spacing, forKey: .spacing)
+            try Self.encodeBox(box, into: &c)
             try c.encode(children, forKey: .children)
         case .spacer:
             try c.encode("spacer", forKey: .type)
-        case .divider:
+        case .divider(let color, let opacity):
             try c.encode("divider", forKey: .type)
-        case .icon(let name, let size, let color, let chip):
+            try c.encodeIfPresent(color, forKey: .color)
+            try c.encodeIfPresent(opacity, forKey: .opacity)
+        case .shape(let kind, let width, let height, let cornerRadius, let fill, let fillEnd, let gradientDirection, let stroke, let strokeWidth, let opacity, let offsetX, let offsetY):
+            try c.encode("shape", forKey: .type)
+            try c.encode(kind, forKey: .kind)
+            try c.encodeIfPresent(width, forKey: .width)
+            try c.encodeIfPresent(height, forKey: .height)
+            try c.encodeIfPresent(cornerRadius, forKey: .cornerRadius)
+            try c.encodeIfPresent(fill, forKey: .fill)
+            try c.encodeIfPresent(fillEnd, forKey: .fillEnd)
+            try c.encodeIfPresent(gradientDirection, forKey: .gradientDirection)
+            try c.encodeIfPresent(stroke, forKey: .stroke)
+            try c.encodeIfPresent(strokeWidth, forKey: .strokeWidth)
+            try c.encodeIfPresent(opacity, forKey: .opacity)
+            try c.encodeIfPresent(offsetX, forKey: .offsetX)
+            try c.encodeIfPresent(offsetY, forKey: .offsetY)
+        case .path(let d, let viewBox, let width, let height, let fill, let fillEnd, let gradientDirection, let stroke, let strokeWidth, let opacity, let offsetX, let offsetY):
+            try c.encode("path", forKey: .type)
+            try c.encode(d, forKey: .d)
+            try c.encode(viewBox, forKey: .viewBox)
+            try c.encodeIfPresent(width, forKey: .width)
+            try c.encodeIfPresent(height, forKey: .height)
+            try c.encodeIfPresent(fill, forKey: .fill)
+            try c.encodeIfPresent(fillEnd, forKey: .fillEnd)
+            try c.encodeIfPresent(gradientDirection, forKey: .gradientDirection)
+            try c.encodeIfPresent(stroke, forKey: .stroke)
+            try c.encodeIfPresent(strokeWidth, forKey: .strokeWidth)
+            try c.encodeIfPresent(opacity, forKey: .opacity)
+            try c.encodeIfPresent(offsetX, forKey: .offsetX)
+            try c.encodeIfPresent(offsetY, forKey: .offsetY)
+        case .icon(let name, let size, let color, let chip, let opacity, let offsetX, let offsetY):
             try c.encode("icon", forKey: .type)
             try c.encode(name, forKey: .name)
             try c.encodeIfPresent(size, forKey: .size)
             try c.encodeIfPresent(color, forKey: .color)
             try c.encodeIfPresent(chip, forKey: .chip)
-        case .image(let url, let width, let height, let cornerRadius, let fit, let circular, let fallbackIcon):
+            try c.encodeIfPresent(opacity, forKey: .opacity)
+            try c.encodeIfPresent(offsetX, forKey: .offsetX)
+            try c.encodeIfPresent(offsetY, forKey: .offsetY)
+        case .image(let url, let width, let height, let cornerRadius, let fit, let circular, let fallbackIcon, let opacity):
             try c.encode("image", forKey: .type)
             try c.encode(url, forKey: .url)
             try c.encodeIfPresent(width, forKey: .width)
@@ -447,6 +674,7 @@ public struct WidgetNode: Codable, Equatable, Sendable {
             try c.encodeIfPresent(fit, forKey: .fit)
             try c.encodeIfPresent(circular, forKey: .circular)
             try c.encodeIfPresent(fallbackIcon, forKey: .fallbackIcon)
+            try c.encodeIfPresent(opacity, forKey: .opacity)
         case .qrCode(let content, let size, let color):
             try c.encode("qrCode", forKey: .type)
             try c.encode(content, forKey: .content)
@@ -460,12 +688,20 @@ public struct WidgetNode: Codable, Equatable, Sendable {
             try c.encodeIfPresent(width, forKey: .width)
             try c.encodeIfPresent(height, forKey: .height)
             try c.encodeIfPresent(cornerRadius, forKey: .cornerRadius)
-        case .text(let content, let style, let maxLines, let color):
+        case .text(let content, let style, let maxLines, let color, let overrides):
             try c.encode("text", forKey: .type)
             try c.encode(content, forKey: .content)
             try c.encode(style, forKey: .style)
             try c.encodeIfPresent(maxLines, forKey: .maxLines)
             try c.encodeIfPresent(color, forKey: .color)
+            try c.encodeIfPresent(overrides.size, forKey: .size)
+            try c.encodeIfPresent(overrides.weight, forKey: .weight)
+            try c.encodeIfPresent(overrides.align, forKey: .align)
+            try c.encodeIfPresent(overrides.uppercase, forKey: .uppercase)
+            try c.encodeIfPresent(overrides.font, forKey: .font)
+            try c.encodeIfPresent(overrides.opacity, forKey: .opacity)
+            try c.encodeIfPresent(overrides.offsetX, forKey: .offsetX)
+            try c.encodeIfPresent(overrides.offsetY, forKey: .offsetY)
         case .badge(let label, let color):
             try c.encode("badge", forKey: .type)
             try c.encode(label, forKey: .label)
@@ -603,16 +839,16 @@ public struct WidgetNode: Codable, Equatable, Sendable {
     // MARK: - Convenience Factories
 
     public static let spacer = WidgetNode(kind: .spacer)
-    public static let divider = WidgetNode(kind: .divider)
+    public static let divider = WidgetNode(kind: .divider())
 
     public static func vStack(spacing: Double? = nil, align: StackAlign? = nil, surface: ColorToken? = nil, children: [WidgetNode], showIn: [WidgetFamilySize]? = nil) -> WidgetNode {
-        WidgetNode(kind: .vStack(spacing: spacing, align: align, surface: surface, children: children), showIn: showIn)
+        WidgetNode(kind: .vStack(spacing: spacing, align: align, surface: surface, box: ContainerBoxStyle(), children: children), showIn: showIn)
     }
     public static func hStack(spacing: Double? = nil, surface: ColorToken? = nil, children: [WidgetNode], showIn: [WidgetFamilySize]? = nil) -> WidgetNode {
-        WidgetNode(kind: .hStack(spacing: spacing, surface: surface, children: children), showIn: showIn)
+        WidgetNode(kind: .hStack(spacing: spacing, surface: surface, box: ContainerBoxStyle(), children: children), showIn: showIn)
     }
     public static func text(_ content: String, style: TextStyleToken, maxLines: Int? = nil, color: ColorToken? = nil, showIn: [WidgetFamilySize]? = nil) -> WidgetNode {
-        WidgetNode(kind: .text(content: content, style: style, maxLines: maxLines, color: color), showIn: showIn)
+        WidgetNode(kind: .text(content: content, style: style, maxLines: maxLines, color: color, overrides: TextOverrides()), showIn: showIn)
     }
     public static func icon(_ name: String, size: Double? = nil, color: ColorToken? = nil, chip: Bool? = nil, showIn: [WidgetFamilySize]? = nil) -> WidgetNode {
         WidgetNode(kind: .icon(name: name, size: size, color: color, chip: chip), showIn: showIn)

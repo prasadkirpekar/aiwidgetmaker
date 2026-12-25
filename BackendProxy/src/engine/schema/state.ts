@@ -104,9 +104,9 @@ export const ChecklistStateDeclSchema = z
     type: z.literal("checklist"),
     initial: z
       .array(ChecklistItemSchema)
-      .min(1)
+      .min(0)
       .max(12)
-      .describe("Initial checklist entries (1..12 items of {label, done})."),
+      .describe("Initial checklist entries (1..12 items for manual widgets; 0..12 allowed when bound to a live source via 'from')."),
     from: StateFromSchema.optional(),
   })
   .describe("Interactive checklist state variable.");

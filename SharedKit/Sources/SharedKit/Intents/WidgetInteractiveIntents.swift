@@ -58,8 +58,36 @@ public struct SetStateIntent: AppIntent {
     }
 
     public func perform() async throws -> some IntentResult {
-        _ = AppGroupStore.shared.applyWidgetAction(widgetId: widgetId, action: .set(key: stateKey, value: value))
+        _ = AppGroupStore.shared.applyWidgetAction(widgetId: widgetId, action: .set(key: stateKey, value: .string(value)))
         WidgetCenter.shared.reloadAllTimelines()
+        return .result()
+    }
+}
+
+public struct RunWidgetActionIntent: AppIntent {
+    public static var title: LocalizedStringResource = "Run Widget Action"
+    public static var description = IntentDescription("Run a widget state action (reset, batch, pushSeries, set, or tappable card action) directly from the Home Screen.")
+
+    @Parameter(title: "Widget ID") public var widgetId: String
+    @Parameter(title: "Action JSON") public var actionJSON: String
+
+    public init() { widgetId = ""; actionJSON = "" }
+    public init(widgetId: String, action: WidgetAction) {
+        self.widgetId = widgetId
+        if let data = try? JSONCoders.encoder.encode(action),
+           let str = String(data: data, encoding: .utf8) {
+            self.actionJSON = str
+        } else {
+            self.actionJSON = ""
+        }
+    }
+
+    public func perform() async throws -> some IntentResult {
+        if let data = actionJSON.data(using: .utf8),
+           let action = try? JSONCoders.decoder.decode(WidgetAction.self, from: data) {
+            _ = AppGroupStore.shared.applyWidgetAction(widgetId: widgetId, action: action)
+            WidgetCenter.shared.reloadAllTimelines()
+        }
         return .result()
     }
 }

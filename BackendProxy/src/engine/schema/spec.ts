@@ -6,11 +6,13 @@ import { SourceDeclSchema } from "./sources";
 import { StateDeclSchema } from "./state";
 import {
   BorderStyleSchema,
-  ColorTokenSchema,
+  ColorValueSchema,
   FamilySchema,
   FontTokenSchema,
   GradientDirectionSchema,
   HexColorSchema,
+  KeySchema,
+  NumOperandSchema,
   PatternTokenSchema,
   SPEC_ID_PATTERN,
   ThemeTokenSchema,
@@ -22,7 +24,20 @@ export const CustomPaletteSchema = z
   .object({
     bg: HexColorSchema.optional().describe("Custom background start hex color."),
     bgEnd: HexColorSchema.optional().describe("Custom background end hex color."),
+    bgStops: z
+      .array(HexColorSchema)
+      .min(2)
+      .max(4)
+      .optional()
+      .describe("Optional multi-stop gradient hex colors (2..4 stops)."),
+    bgAngle: z
+      .number()
+      .min(0)
+      .max(360)
+      .optional()
+      .describe("Optional gradient angle in degrees (0=top->bottom, 90=left->right)."),
     ink: HexColorSchema.optional().describe("Custom primary ink hex color."),
+    accent: HexColorSchema.optional().describe("Custom accent hex color override."),
   })
   .describe("Optional custom palette hex overrides.");
 
@@ -31,8 +46,8 @@ export const StyleSchema = z
     theme: ThemeTokenSchema,
     gradientTo: ThemeTokenSchema.optional().describe("Optional secondary gradient theme."),
     gradientDirection: GradientDirectionSchema.optional(),
-    accent: ColorTokenSchema.optional().describe("Primary accent color token."),
-    font: FontTokenSchema.optional().describe("Cross-platform semantic font style."),
+    accent: ColorValueSchema.optional().describe("Primary accent color token or #RRGGBB hex."),
+    font: FontTokenSchema.optional().describe("Semantic font style."),
     custom: CustomPaletteSchema.optional(),
     border: BorderStyleSchema.optional(),
     pattern: PatternTokenSchema.optional(),
@@ -97,13 +112,21 @@ export const LayoutSchema: z.ZodType<{ shell: Shell; slots: LayoutSlots }> = z
   ])
   .describe("Single unified widget layout model.") as unknown as z.ZodType<{ shell: Shell; slots: LayoutSlots }>;
 
+export const AccessoryProgressSchema = z
+  .object({
+    value: KeySchema.describe("Numeric state/derived key for Lock Screen progress ring/bar."),
+    goal: NumOperandSchema.describe("Numeric goal key OR positive literal."),
+  })
+  .describe("Optional Lock Screen circular/rectangular progress gauge.");
+
 export const AccessorySchema = z
   .object({
     title: z.string().min(1).max(40).describe("Lock-screen accessory title; supports {key}."),
     subtitle: z.string().max(40).optional().describe("Optional accessory subtitle; supports {key}."),
     icon: IconNameSchema.optional(),
+    progress: AccessoryProgressSchema.optional(),
   })
-  .describe("Optional iOS lock-screen accessory summary (ignored on Android).");
+  .describe("Optional iOS lock-screen accessory summary.");
 
 export const SpecSchema = z
   .object({

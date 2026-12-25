@@ -174,7 +174,7 @@ final class EngineV2ConformanceTests: XCTestCase {
 
             func walk(_ node: WidgetNode) {
                 switch node.kind {
-                case .text(let content, _, _, _):
+                case .text(let content, _, _, _, _):
                     let out = WidgetRuntime.interpolate(content, values: tpl.initialState.values, derived: derived, stateTypes: types)
                     XCTAssertFalse(out.contains("{"), "Unresolved placeholder '\(out)' in template \(tpl.id)")
                 case .badge(let label, _):
@@ -269,9 +269,83 @@ final class EngineV2ConformanceTests: XCTestCase {
         }
 
         // Custom hex normalization
-        let palette = CustomPalette(bg: "0f172a", bgEnd: "#1e293b", ink: "fff000")
+        let palette = CustomPalette(bg: "0f172a", bgEnd: "#1e293b", bgStops: ["0f172a", "#312e81"], bgAngle: 135, ink: "fff000", accent: "ff7a59")
         XCTAssertEqual(palette.bg, "#0F172A")
         XCTAssertEqual(palette.bgEnd, "#1E293B")
+        XCTAssertEqual(palette.bgStops, ["#0F172A", "#312E81"])
+        XCTAssertEqual(palette.accent, "#FF7A59")
         XCTAssertEqual(palette.ink, "#FFF000")
+    }
+
+    func testGenericVisualsAndActionsRuntime() throws {
+        // Hex ColorToken round-trip
+        let hexTok = try JSONCoders.decoder.decode(ColorToken.self, from: Data("\"#FF7A59\"".utf8))
+        XCTAssertEqual(hexTok, .hex("#FF7A59"))
+
+        // Direct SF Symbol prefix
+        XCTAssertEqual(IconRegistry.sfSymbol(for: "sf:figure.run"), "figure.run")
+
+        // SVGPathParser produces non-empty path
+        let svgPath = SVGPathParser.parse("M0 90 L0 58 Q85 20 170 46 T338 30 L338 90 Z")
+        XCTAssertFalse(svgPath.isEmpty)
+
+        // abs, plural, local daysUntil, reset, set(number/flag), pushSeries, batch & atomic undo
+        let spec = WidgetSpec(
+            id: "w-wave-test",
+            title: "Wave Test",
+            family: .medium,
+            style: WidgetStyle(theme: .obsidian, accent: .hex("#FF7A59")),
+            state: [
+                .number(key: "streak", initial: 2, min: 0, max: 30),
+                .flag(key: "doneToday", initial: false),
+                .series(key: "hist", initial: [1, 2]),
+                .date(key: "target", initial: "2027-02-05"),
+            ],
+            derived: [
+                WidgetDerivedDecl(key: "days", expr: .op(.daysUntil, [.ref("target")])),
+                WidgetDerivedDecl(key: "absDays", expr: .op(.abs, [.number(-7)])),
+                WidgetDerivedDecl(key: "oneWord", expr: .op(.plural, [.number(1), .string("day"), .string("days")])),
+                WidgetDerivedDecl(key: "manyWord", expr: .op(.plural, [.number(5), .string("day"), .string("days")])),
+                WidgetDerivedDecl(key: "zeroWord", expr: .op(.plural, [.number(0), .string("day"), .string("days"), .string("today")])),
+            ],
+            layout: WidgetLayout(shell: .heroMetric, slots: WidgetLayoutSlots(primary: .text("{streak}", style: .metric)))
+        )
+        XCTAssertTrue(spec.needsMidnightRollover)
+
+        var st = WidgetRuntime.initialState(for: spec)
+        let cal = Calendar.current
+        let refDate = cal.date(from: DateComponents(year: 2027, month: 2, day: 1, hour: 12))!
+        let derived = WidgetRuntime.evaluateDerived(spec: spec, values: st.values, now: refDate)
+        XCTAssertEqual(derived["days"], .number(4))
+        XCTAssertEqual(derived["absDays"], .number(7))
+        XCTAssertEqual(derived["oneWord"], .text("day"))
+        XCTAssertEqual(derived["manyWord"], .text("days"))
+        XCTAssertEqual(derived["zeroWord"], .text("today"))
+
+        // Batch mutates 3 keys in 1 atomic undo step
+        st = WidgetRuntime.applyAction(spec: spec, state: st, action: .batch(actions: [
+            .increment(key: "streak", step: 1),
+            .set(key: "doneToday", value: .bool(true)),
+            .pushSeries(key: "hist", value: .key("streak"), maxLength: 3),
+        ]))
+        XCTAssertEqual(st.values["streak"], .number(3))
+        XCTAssertEqual(st.values["doneToday"], .flag(true))
+        XCTAssertEqual(st.values["hist"], .series([1, 2, 3]))
+        XCTAssertEqual(st.undo.count, 1)
+
+        // Single undo reverts all 3 keys
+        st = WidgetRuntime.applyAction(spec: spec, state: st, action: .undo)
+        XCTAssertEqual(st.values["streak"], .number(2))
+        XCTAssertEqual(st.values["doneToday"], .flag(false))
+        XCTAssertEqual(st.values["hist"], .series([1, 2]))
+        XCTAssertEqual(st.undo.count, 0)
+
+        // Reset restores modified values to initial
+        st = WidgetRuntime.applyAction(spec: spec, state: st, action: .set(key: "streak", value: .number(10)))
+        XCTAssertEqual(st.values["streak"], .number(10))
+        st = WidgetRuntime.applyAction(spec: spec, state: st, action: .reset(keys: nil))
+        XCTAssertEqual(st.values["streak"], .number(2))
+        st = WidgetRuntime.applyAction(spec: spec, state: st, action: .undo)
+        XCTAssertEqual(st.values["streak"], .number(10))
     }
 }

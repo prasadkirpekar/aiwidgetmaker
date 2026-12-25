@@ -20,7 +20,7 @@ struct ConfigurableAIWidget: Widget {
         }
         .configurationDisplayName("AI Widget Maker")
         .description("Add to your Home Screen or Lock Screen, then choose any widget you built in AI Widget Maker.")
-        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge,
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .systemExtraLarge,
                             .accessoryCircular, .accessoryRectangular, .accessoryInline])
         .contentMarginsDisabled()
     }
@@ -38,7 +38,7 @@ struct ConfigurableAIWidgetPrompting: Widget {
         }
         .configurationDisplayName("AI Widget Maker")
         .description("Add to your Home Screen or Lock Screen, then choose any widget you built in AI Widget Maker.")
-        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge,
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .systemExtraLarge,
                             .accessoryCircular, .accessoryRectangular, .accessoryInline])
         .contentMarginsDisabled()
         .promptsForUserConfiguration()

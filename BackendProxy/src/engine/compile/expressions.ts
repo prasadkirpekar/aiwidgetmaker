@@ -10,8 +10,10 @@ const ARITY_TABLE: Record<ExprOp, [number, number]> = {
   div: [2, 2],
   min: [1, 6],
   max: [1, 6],
+  abs: [1, 1],
   round: [1, 2],
   concat: [1, 6],
+  plural: [3, 4],
   coalesce: [1, 6],
   if: [3, 3],
   length: [1, 1],
@@ -134,6 +136,7 @@ export function checkExpressions(spec: Spec): {
       case "div":
       case "min":
       case "max":
+      case "abs":
       case "round":
         for (let i = 0; i < argTypes.length; i++) {
           if (!compatible(argTypes[i], ["number"])) {
@@ -145,10 +148,30 @@ export function checkExpressions(spec: Spec): {
             });
           }
         }
+        if (op === "div" && typeof args[1] === "number" && args[1] === 0) {
+          errors.push({
+            path: `${path}.args[1]`,
+            code: "expr_type",
+            message: "Literal division by zero in 'div' expression.",
+            hint: "Use a non-zero divisor or guard dynamic divisors.",
+          });
+        }
         return "number";
 
       case "concat":
         return "text";
+
+      case "plural": {
+        if (!compatible(argTypes[0], ["number"])) {
+          errors.push({
+            path: `${path}.args[0]`,
+            code: "expr_type",
+            message: `Operator 'plural' expects a number as args[0], got '${argTypes[0]}'.`,
+            hint: "Pass a numeric count as args[0], e.g. [count, 'day', 'days'].",
+          });
+        }
+        return "text";
+      }
 
       case "coalesce": {
         const nonAny = argTypes.filter((t) => t !== "any");

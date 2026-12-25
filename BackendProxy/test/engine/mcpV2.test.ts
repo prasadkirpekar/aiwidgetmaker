@@ -189,6 +189,56 @@ describe("MCP v2 integration & format flag", () => {
     expect(updatedRes.result!.isError).toBe(false);
     expect(updatedRes.result!.structuredContent!.title).toBe("Tozai Express");
     expect((updatedRes.result!.structuredContent!.state as { values: { delayMin: number } }).values.delayMin).toBe(5);
+
+    // Update with new state key and omitted id: preserves spec.id and reconciles new state keys cleanly
+    const specWithoutId = structuredClone(fixSpec) as Record<string, unknown>;
+    delete specWithoutId.id;
+    (specWithoutId.state as Array<Record<string, unknown>>).push({
+      key: "note",
+      type: "text",
+      initial: "Ready",
+    });
+    const reconciledRes = await rpc(env, "tools/call", {
+      name: "update_widget",
+      arguments: {
+        id: created.id,
+        edit_token: created.edit_token,
+        spec_json: JSON.stringify(specWithoutId),
+      },
+    });
+    expect(reconciledRes.result!.isError).toBe(false);
+    const recSpec = reconciledRes.result!.structuredContent!.spec as { id: string };
+    const recState = reconciledRes.result!.structuredContent!.state as { values: Record<string, unknown> };
+    expect(recSpec.id).toBe(fixSpec.id);
+    expect(recState.values.delayMin).toBe(5);
+    expect(recState.values.note).toBe("Ready");
+
+    // Invalid edit_token returns structured error_code
+    const badTokenRes = await rpc(env, "tools/call", {
+      name: "update_widget",
+      arguments: {
+        id: created.id,
+        edit_token: "wrong-token",
+        spec_json: JSON.stringify(fixSpec),
+      },
+    });
+    expect(badTokenRes.result!.isError).toBe(true);
+    const badTokenBody = JSON.parse(badTokenRes.result!.content![0].text) as { error_code?: string };
+    expect(badTokenBody.error_code).toBe("invalid_edit_token");
+
+    // get_widget_schema exposes live iOS source manifests (excluding disabled health)
+    const schemaAgain = await rpc(env, "tools/call", {
+      name: "get_widget_schema",
+      arguments: { format: 2 },
+    });
+    const schemaPayload = JSON.parse(schemaAgain.result!.content![0].text) as {
+      sources: Array<{ kind: string }>;
+    };
+    const kinds = schemaPayload.sources.map((s) => s.kind);
+    expect(kinds).toContain("weather");
+    expect(kinds).toContain("calendar");
+    expect(kinds).toContain("reminders");
+    expect(kinds).not.toContain("health");
   });
 
   it("rejects invalid v2 specs with structured compiler errors", async () => {

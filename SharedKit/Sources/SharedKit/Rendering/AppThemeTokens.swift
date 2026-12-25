@@ -104,6 +104,21 @@ public enum BrandSurface {
         return LinearGradient(colors: [start, end], startPoint: .topLeading, endPoint: .bottomTrailing)
     }
 
+    public static func colorFromHex(_ raw: String) -> Color? {
+        let clean = raw.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "#", with: "")
+        guard clean.count == 6, let val = UInt32(clean, radix: 16) else { return nil }
+        return Color(hex: val)
+    }
+
+    public static func hexIsLight(_ raw: String) -> Bool {
+        let clean = raw.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "#", with: "")
+        guard clean.count == 6, let val = UInt32(clean, radix: 16) else { return false }
+        let r = Double((val >> 16) & 0xFF) / 255.0
+        let g = Double((val >> 8) & 0xFF) / 255.0
+        let b = Double(val & 0xFF) / 255.0
+        return (0.299 * r + 0.587 * g + 0.114 * b) > 0.58
+    }
+
     public static func tokenColor(
         _ token: ColorToken,
         on theme: WidgetSurfaceTheme,
@@ -113,6 +128,8 @@ public enum BrandSurface {
         let surface = colors(theme: theme, dark: dark, tinted: false)
         let light = isLightCanvas(theme: theme, dark: dark)
         switch token {
+        case .hex(let raw):
+            return colorFromHex(raw) ?? surface.ink
         case .ink: return surface.ink
         case .muted: return surface.ink.opacity(0.72)
         case .accent:
@@ -151,6 +168,8 @@ public enum BrandSurface {
 
     public static func contrastingInk(for buttonToken: ColorToken, isLightCanvas: Bool) -> Color {
         switch buttonToken {
+        case .hex(let raw):
+            return hexIsLight(raw) ? Color(hex: 0x0F172A) : .white
         case .yellow, .lime, .mint, .cyan, .amber:
             return isLightCanvas && (buttonToken == .mint || buttonToken == .cyan || buttonToken == .amber)
                 ? .white

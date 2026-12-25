@@ -11,7 +11,7 @@ extension AppCoordinator {
               !widgets[idx].isLegacyFormat1 else { return }
         var w = widgets[idx]
         switch action {
-        case .increment, .toggleItem, .toggleFlag, .cycle, .set, .undo:
+        case .increment, .toggleItem, .toggleFlag, .cycle, .set, .reset, .pushSeries, .batch, .undo:
             w.state = WidgetRuntime.applyAction(spec: w.spec, state: w.state, action: action)
             widgets[idx] = w
             persistWidget(w, reload: true)

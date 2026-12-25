@@ -72,8 +72,121 @@ public enum TextStyleToken: String, Codable, Sendable {
     }
 }
 
-public enum ColorToken: String, Codable, Sendable, CaseIterable {
+public enum ColorToken: Codable, Equatable, Hashable, Sendable, CaseIterable {
     case ink, muted, accent, blue, indigo, purple, pink, coral, red, orange, amber, yellow, lime, green, mint, teal, cyan
+    case hex(String)
+
+    public static var allCases: [ColorToken] {
+        [.ink, .muted, .accent, .blue, .indigo, .purple, .pink, .coral, .red, .orange, .amber, .yellow, .lime, .green, .mint, .teal, .cyan]
+    }
+
+    public var rawValue: String {
+        switch self {
+        case .ink: return "ink"
+        case .muted: return "muted"
+        case .accent: return "accent"
+        case .blue: return "blue"
+        case .indigo: return "indigo"
+        case .purple: return "purple"
+        case .pink: return "pink"
+        case .coral: return "coral"
+        case .red: return "red"
+        case .orange: return "orange"
+        case .amber: return "amber"
+        case .yellow: return "yellow"
+        case .lime: return "lime"
+        case .green: return "green"
+        case .mint: return "mint"
+        case .teal: return "teal"
+        case .cyan: return "cyan"
+        case .hex(let h): return h
+        }
+    }
+
+    public init?(rawValue: String) {
+        let trimmed = rawValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        switch trimmed.lowercased() {
+        case "ink": self = .ink
+        case "muted": self = .muted
+        case "accent": self = .accent
+        case "blue": self = .blue
+        case "indigo": self = .indigo
+        case "purple": self = .purple
+        case "pink": self = .pink
+        case "coral": self = .coral
+        case "red": self = .red
+        case "orange": self = .orange
+        case "amber": self = .amber
+        case "yellow": self = .yellow
+        case "lime": self = .lime
+        case "green": self = .green
+        case "mint": self = .mint
+        case "teal": self = .teal
+        case "cyan": self = .cyan
+        default:
+            if let norm = CustomPalette.normalizeHex(trimmed) {
+                self = .hex(norm)
+            } else {
+                return nil
+            }
+        }
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.singleValueContainer()
+        let raw = try c.decode(String.self)
+        guard let parsed = ColorToken(rawValue: raw) else {
+            throw DecodingError.dataCorruptedError(in: c, debugDescription: "Invalid color token or hex: \(raw)")
+        }
+        self = parsed
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.singleValueContainer()
+        try c.encode(rawValue)
+    }
+}
+
+public enum ZStackAnchor: String, Codable, Equatable, Sendable {
+    case topLeading, top, topTrailing
+    case leading, center, trailing
+    case bottomLeading, bottom, bottomTrailing
+}
+
+public enum FontWeightToken: String, Codable, Equatable, Sendable {
+    case regular, medium, semibold, bold, heavy, black
+}
+
+public enum ShapeKindToken: String, Codable, Equatable, Sendable {
+    case rect, roundedRect, circle, capsule, ellipse, ring
+}
+
+public enum NumOperand: Codable, Equatable, Sendable, ExpressibleByStringLiteral, ExpressibleByIntegerLiteral, ExpressibleByFloatLiteral {
+    case key(String)
+    case literal(Double)
+
+    public init(stringLiteral value: String) { self = .key(value) }
+    public init(integerLiteral value: Int) { self = .literal(Double(value)) }
+    public init(floatLiteral value: Double) { self = .literal(value) }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.singleValueContainer()
+        if let n = try? c.decode(Double.self) {
+            self = .literal(n == 0 ? 0 : n)
+        } else if let k = try? c.decode(String.self) {
+            self = .key(k)
+        } else {
+            throw DecodingError.dataCorruptedError(in: c, debugDescription: "Invalid NumOperand (expected key or number)")
+        }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.singleValueContainer()
+        switch self {
+        case .key(let k): try c.encode(k)
+        case .literal(let n): try c.encode(n == 0 ? 0 : n)
+        }
+    }
 }
 
 public enum ButtonTone: String, Codable, Sendable {
@@ -83,32 +196,55 @@ public enum ButtonTone: String, Codable, Sendable {
 public struct CustomPalette: Codable, Equatable, Sendable {
     public var bg: String?
     public var bgEnd: String?
+    public var bgStops: [String]?
+    public var bgAngle: Double?
     public var ink: String?
+    public var accent: String?
 
-    public init(bg: String? = nil, bgEnd: String? = nil, ink: String? = nil) {
+    public init(
+        bg: String? = nil,
+        bgEnd: String? = nil,
+        bgStops: [String]? = nil,
+        bgAngle: Double? = nil,
+        ink: String? = nil,
+        accent: String? = nil
+    ) {
         self.bg = Self.normalizeHex(bg)
         self.bgEnd = Self.normalizeHex(bgEnd)
+        let normStops = bgStops?.compactMap(Self.normalizeHex)
+        self.bgStops = (normStops?.count ?? 0) >= 2 ? normStops : nil
+        self.bgAngle = bgAngle
         self.ink = Self.normalizeHex(ink)
+        self.accent = Self.normalizeHex(accent)
     }
 
-    public var isEmpty: Bool { bg == nil && bgEnd == nil && ink == nil }
+    public var isEmpty: Bool {
+        bg == nil && bgEnd == nil && (bgStops?.isEmpty ?? true) && bgAngle == nil && ink == nil && accent == nil
+    }
 
     private enum CodingKeys: String, CodingKey {
-        case bg, bgEnd, ink
+        case bg, bgEnd, bgStops, bgAngle, ink, accent
     }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.bg = Self.normalizeHex(try c.decodeIfPresent(String.self, forKey: .bg))
         self.bgEnd = Self.normalizeHex(try c.decodeIfPresent(String.self, forKey: .bgEnd))
+        let rawStops = try c.decodeIfPresent([String].self, forKey: .bgStops)?.compactMap(Self.normalizeHex)
+        self.bgStops = (rawStops?.count ?? 0) >= 2 ? rawStops : nil
+        self.bgAngle = try c.decodeIfPresent(Double.self, forKey: .bgAngle)
         self.ink = Self.normalizeHex(try c.decodeIfPresent(String.self, forKey: .ink))
+        self.accent = Self.normalizeHex(try c.decodeIfPresent(String.self, forKey: .accent))
     }
 
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encodeIfPresent(Self.normalizeHex(bg), forKey: .bg)
         try c.encodeIfPresent(Self.normalizeHex(bgEnd), forKey: .bgEnd)
+        try c.encodeIfPresent(bgStops?.compactMap(Self.normalizeHex), forKey: .bgStops)
+        try c.encodeIfPresent(bgAngle, forKey: .bgAngle)
         try c.encodeIfPresent(Self.normalizeHex(ink), forKey: .ink)
+        try c.encodeIfPresent(Self.normalizeHex(accent), forKey: .accent)
     }
 
     public static func normalizeHex(_ raw: String?) -> String? {
@@ -314,10 +450,15 @@ public enum WidgetStateDecl: Codable, Equatable, Sendable {
     }
 }
 
-public enum WidgetScalarValue: Codable, Equatable, Sendable {
+public enum WidgetScalarValue: Codable, Equatable, Sendable, ExpressibleByStringLiteral, ExpressibleByIntegerLiteral, ExpressibleByFloatLiteral, ExpressibleByBooleanLiteral {
     case string(String)
     case number(Double)
     case bool(Bool)
+
+    public init(stringLiteral value: String) { self = .string(value) }
+    public init(integerLiteral value: Int) { self = .number(Double(value)) }
+    public init(floatLiteral value: Double) { self = .number(value) }
+    public init(booleanLiteral value: Bool) { self = .bool(value) }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.singleValueContainer()
@@ -361,15 +502,27 @@ public struct WidgetSourceDecl: Codable, Equatable, Sendable {
     }
 }
 
+public struct WidgetAccessoryProgress: Codable, Equatable, Sendable {
+    public var value: String
+    public var goal: NumOperand
+
+    public init(value: String, goal: NumOperand) {
+        self.value = value
+        self.goal = goal
+    }
+}
+
 public struct WidgetAccessorySpec: Codable, Equatable, Sendable {
     public var title: String
     public var subtitle: String?
     public var icon: String?
+    public var progress: WidgetAccessoryProgress?
 
-    public init(title: String, subtitle: String? = nil, icon: String? = nil) {
+    public init(title: String, subtitle: String? = nil, icon: String? = nil, progress: WidgetAccessoryProgress? = nil) {
         self.title = title
         self.subtitle = subtitle
         self.icon = icon
+        self.progress = progress
     }
 }
 
@@ -383,12 +536,15 @@ public struct WidgetActionArg: Codable, Equatable, Sendable {
     }
 }
 
-public enum WidgetAction: Codable, Equatable, Sendable {
+public indirect enum WidgetAction: Codable, Equatable, Sendable {
     case increment(key: String, step: Double, wrap: Bool? = nil)
     case toggleItem(key: String, index: Int)
     case toggleFlag(key: String)
     case cycle(key: String)
-    case set(key: String, value: String)
+    case set(key: String, value: WidgetScalarValue)
+    case reset(keys: [String]? = nil)
+    case pushSeries(key: String, value: NumOperand, maxLength: Int? = nil)
+    case batch(actions: [WidgetAction])
     case undo
     case openURL(url: String)
     case refresh
@@ -396,7 +552,7 @@ public enum WidgetAction: Codable, Equatable, Sendable {
     case confirmWrite(source: String, write: String, args: [WidgetActionArg]? = nil)
 
     private enum CodingKeys: String, CodingKey {
-        case type, key, step, wrap, index, value, url, source, write, args
+        case type, key, keys, step, wrap, index, value, maxLength, actions, url, source, write, args
     }
 
     public init(from decoder: Decoder) throws {
@@ -421,8 +577,18 @@ public enum WidgetAction: Codable, Equatable, Sendable {
         case "set":
             self = .set(
                 key: try c.decode(String.self, forKey: .key),
-                value: try c.decode(String.self, forKey: .value)
+                value: try c.decode(WidgetScalarValue.self, forKey: .value)
             )
+        case "reset":
+            self = .reset(keys: try c.decodeIfPresent([String].self, forKey: .keys))
+        case "pushSeries":
+            self = .pushSeries(
+                key: try c.decode(String.self, forKey: .key),
+                value: try c.decode(NumOperand.self, forKey: .value),
+                maxLength: try c.decodeIfPresent(Int.self, forKey: .maxLength)
+            )
+        case "batch":
+            self = .batch(actions: try c.decode([WidgetAction].self, forKey: .actions))
         case "undo":
             self = .undo
         case "openURL":
@@ -464,6 +630,17 @@ public enum WidgetAction: Codable, Equatable, Sendable {
             try c.encode("set", forKey: .type)
             try c.encode(key, forKey: .key)
             try c.encode(value, forKey: .value)
+        case .reset(let keys):
+            try c.encode("reset", forKey: .type)
+            try c.encodeIfPresent(keys, forKey: .keys)
+        case .pushSeries(let key, let value, let maxLength):
+            try c.encode("pushSeries", forKey: .type)
+            try c.encode(key, forKey: .key)
+            try c.encode(value, forKey: .value)
+            try c.encodeIfPresent(maxLength, forKey: .maxLength)
+        case .batch(let actions):
+            try c.encode("batch", forKey: .type)
+            try c.encode(actions, forKey: .actions)
         case .undo:
             try c.encode("undo", forKey: .type)
         case .openURL(let url):
@@ -563,6 +740,33 @@ public struct WidgetSpec: Codable, Equatable, Sendable {
 
     public var stateTypesMap: [String: String] {
         Dictionary(uniqueKeysWithValues: state.map { ($0.key, $0.stateType.rawValue) })
+    }
+
+    /// True when the widget displays date/calendar math that rolls over at local midnight
+    /// even without live data sources (countdowns, week strips, mini calendars, relative dates).
+    public var needsMidnightRollover: Bool {
+        func exprUsesDaysUntil(_ expr: WidgetExpr) -> Bool {
+            switch expr {
+            case .op(.daysUntil, _): return true
+            case .op(_, let args): return args.contains(where: exprUsesDaysUntil)
+            default: return false
+            }
+        }
+        if (derived ?? []).contains(where: { exprUsesDaysUntil($0.expr) }) {
+            return true
+        }
+        func nodeNeedsRollover(_ node: WidgetNode) -> Bool {
+            switch node.kind {
+            case .relativeDate, .weekStrip, .miniCalendar:
+                return true
+            case .when(let cond, let show, let otherwise):
+                return exprUsesDaysUntil(cond) || nodeNeedsRollover(show) || (otherwise.map(nodeNeedsRollover) ?? false)
+            default:
+                return node.children.contains(where: nodeNeedsRollover)
+            }
+        }
+        let allSlots = [layout.slots.header, layout.slots.primary, layout.slots.secondary, layout.slots.actions, layout.slots.footer]
+        return allSlots.compactMap { $0 }.contains(where: nodeNeedsRollover)
     }
 }
 

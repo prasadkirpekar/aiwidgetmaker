@@ -155,11 +155,19 @@ function valueToString(v) {
   return String(v);
 }
 
-function parseUTCDateFloor(raw) {
-  const ms = Date.parse(raw);
+const DATE_ONLY_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+function parseLocalCalendarDayMs(raw) {
+  if (typeof raw !== "string") return null;
+  const trimmed = raw.trim();
+  const dateOnly = DATE_ONLY_RE.exec(trimmed);
+  if (dateOnly) {
+    return Date.UTC(Number(dateOnly[1]), Number(dateOnly[2]) - 1, Number(dateOnly[3]));
+  }
+  const ms = Date.parse(trimmed);
   if (!Number.isFinite(ms)) return null;
   const d = new Date(ms);
-  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+  return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
 }
 
 export function evaluateExpr(expr, scope, now) {
@@ -225,6 +233,12 @@ export function evaluateExpr(expr, scope, now) {
       if (nums.some((n) => n === null)) return null;
       return Math.max.apply(null, nums);
     }
+    case "abs": {
+      const n = asNumber(vals[0]);
+      if (n === null) return null;
+      const out = Math.abs(n);
+      return Object.is(out, -0) ? 0 : out;
+    }
     case "round": {
       const n = asNumber(vals[0]);
       if (n === null) return null;
@@ -236,6 +250,16 @@ export function evaluateExpr(expr, scope, now) {
     }
     case "concat":
       return vals.map(valueToString).join("");
+    case "plural": {
+      const n = asNumber(vals[0]);
+      if (n === null) return valueToString(vals[2] !== undefined ? vals[2] : "");
+      const singular = valueToString(vals[1]);
+      const plural = valueToString(vals[2]);
+      if (n === 0 && vals.length >= 4 && vals[3] !== null && vals[3] !== undefined) {
+        return valueToString(vals[3]);
+      }
+      return Math.abs(n) === 1 ? singular : plural;
+    }
     case "coalesce":
       for (let i = 0; i < vals.length; i++) {
         if (isNonEmpty(vals[i])) return vals[i];
@@ -279,10 +303,11 @@ export function evaluateExpr(expr, scope, now) {
       return isNonEmpty(vals[0]);
     case "daysUntil": {
       if (typeof vals[0] !== "string") return null;
-      const targetDay = parseUTCDateFloor(vals[0]);
+      const targetDay = parseLocalCalendarDayMs(vals[0]);
       if (targetDay === null) return null;
-      const nowDay = Date.UTC(evalNow.getUTCFullYear(), evalNow.getUTCMonth(), evalNow.getUTCDate());
-      return Math.round((targetDay - nowDay) / 86_400_000);
+      const nowDay = Date.UTC(evalNow.getFullYear(), evalNow.getMonth(), evalNow.getDate());
+      const out = Math.round((targetDay - nowDay) / 86_400_000);
+      return Object.is(out, -0) ? 0 : out;
     }
     default:
       return null;
@@ -381,10 +406,161 @@ export function interpolate(text, values, derived, stateTypes) {
   });
 }
 
-function pushUndo(state, key, previous, nextValues) {
-  const undo = (state.undo || []).concat([{ key, previous: cloneValue(previous) }]);
+function pushUndoEntry(undoList, entry) {
+  const undo = (undoList || []).concat([entry]);
   if (undo.length > MAX_UNDO) undo.splice(0, undo.length - MAX_UNDO);
-  return { values: nextValues, undo };
+  return undo;
+}
+
+function applyLeafToValues(spec, declByKey, values, action) {
+  switch (action.type) {
+    case "increment": {
+      const decl = declByKey.get(action.key);
+      if (!decl || decl.type !== "number") return { nextValues: values, changed: [] };
+      const cur = values[action.key];
+      const base = typeof cur === "number" && Number.isFinite(cur) ? cur : decl.initial;
+      let next = base + action.step;
+      if (action.wrap && decl.min !== undefined && decl.max !== undefined) {
+        if (next > decl.max) next = decl.min;
+        else if (next < decl.min) next = decl.max;
+      } else {
+        if (decl.min !== undefined && next < decl.min) next = decl.min;
+        if (decl.max !== undefined && next > decl.max) next = decl.max;
+      }
+      if (next === base) return { nextValues: values, changed: [] };
+      return {
+        nextValues: Object.assign({}, values, { [action.key]: next }),
+        changed: [{ key: action.key, previous: cloneValue(base) }]
+      };
+    }
+
+    case "toggleItem": {
+      const decl = declByKey.get(action.key);
+      if (!decl || decl.type !== "checklist") return { nextValues: values, changed: [] };
+      const cur = values[action.key];
+      if (!Array.isArray(cur) || action.index < 0 || action.index >= cur.length) {
+        return { nextValues: values, changed: [] };
+      }
+      const nextList = cur.map((item, i) =>
+        i === action.index ? Object.assign({}, item, { done: !item.done }) : Object.assign({}, item)
+      );
+      return {
+        nextValues: Object.assign({}, values, { [action.key]: nextList }),
+        changed: [{ key: action.key, previous: cloneValue(cur) }]
+      };
+    }
+
+    case "toggleFlag": {
+      const decl = declByKey.get(action.key);
+      if (!decl || decl.type !== "flag") return { nextValues: values, changed: [] };
+      const cur = values[action.key];
+      const base = typeof cur === "boolean" ? cur : decl.initial;
+      return {
+        nextValues: Object.assign({}, values, { [action.key]: !base }),
+        changed: [{ key: action.key, previous: cloneValue(base) }]
+      };
+    }
+
+    case "cycle": {
+      const decl = declByKey.get(action.key);
+      if (!decl || decl.type !== "choice" || !Array.isArray(decl.options) || decl.options.length === 0) {
+        return { nextValues: values, changed: [] };
+      }
+      const cur = values[action.key];
+      const curStr = typeof cur === "string" ? cur : decl.initial;
+      const idx = decl.options.indexOf(curStr);
+      const next = decl.options[(idx + 1) % decl.options.length];
+      if (next === curStr) return { nextValues: values, changed: [] };
+      return {
+        nextValues: Object.assign({}, values, { [action.key]: next }),
+        changed: [{ key: action.key, previous: cloneValue(curStr) }]
+      };
+    }
+
+    case "set": {
+      const decl = declByKey.get(action.key);
+      if (!decl) return { nextValues: values, changed: [] };
+      const cur = values[action.key] !== undefined ? values[action.key] : decl.initial;
+      let target;
+      if (decl.type === "choice") {
+        if (typeof action.value !== "string" || !Array.isArray(decl.options) || decl.options.indexOf(action.value) === -1) {
+          return { nextValues: values, changed: [] };
+        }
+        target = action.value;
+      } else if (decl.type === "number") {
+        if (typeof action.value !== "number" || !Number.isFinite(action.value)) {
+          return { nextValues: values, changed: [] };
+        }
+        let n = action.value;
+        if (decl.min !== undefined && n < decl.min) n = decl.min;
+        if (decl.max !== undefined && n > decl.max) n = decl.max;
+        target = n;
+      } else if (decl.type === "text") {
+        if (typeof action.value !== "string") return { nextValues: values, changed: [] };
+        target = action.value;
+      } else if (decl.type === "flag") {
+        if (typeof action.value !== "boolean") return { nextValues: values, changed: [] };
+        target = action.value;
+      } else {
+        return { nextValues: values, changed: [] };
+      }
+      if (cur === target) return { nextValues: values, changed: [] };
+      return {
+        nextValues: Object.assign({}, values, { [action.key]: target }),
+        changed: [{ key: action.key, previous: cloneValue(cur) }]
+      };
+    }
+
+    case "reset": {
+      const decls = Array.isArray(spec.state) ? spec.state : [];
+      const targets = Array.isArray(action.keys)
+        ? action.keys.map((k) => declByKey.get(k)).filter(Boolean)
+        : decls.filter((d) => d && !d.from);
+      const nextValues = Object.assign({}, values);
+      const changed = [];
+      for (let i = 0; i < targets.length; i++) {
+        const decl = targets[i];
+        const prev = values[decl.key] !== undefined ? values[decl.key] : decl.initial;
+        const init = cloneValue(decl.initial);
+        if (JSON.stringify(prev) !== JSON.stringify(init)) {
+          changed.push({ key: decl.key, previous: cloneValue(prev) });
+          nextValues[decl.key] = init;
+        }
+      }
+      return changed.length > 0 ? { nextValues, changed } : { nextValues: values, changed: [] };
+    }
+
+    case "pushSeries": {
+      const decl = declByKey.get(action.key);
+      if (!decl || decl.type !== "series") return { nextValues: values, changed: [] };
+      let numVal = null;
+      if (typeof action.value === "number") {
+        numVal = Number.isFinite(action.value) ? action.value : null;
+      } else if (typeof action.value === "string") {
+        const direct = values[action.value];
+        if (typeof direct === "number" && Number.isFinite(direct)) {
+          numVal = direct;
+        } else {
+          const der = evaluateDerived(spec, values);
+          if (typeof der[action.value] === "number" && Number.isFinite(der[action.value])) {
+            numVal = der[action.value];
+          }
+        }
+      }
+      if (numVal === null) return { nextValues: values, changed: [] };
+      const cur = Array.isArray(values[action.key]) ? values[action.key] : (Array.isArray(decl.initial) ? decl.initial : []);
+      const maxLen = Math.max(2, Math.min(60, Number(action.maxLength || 14)));
+      const appended = cur.concat([numVal]);
+      const trimmed = appended.length > maxLen ? appended.slice(appended.length - maxLen) : appended;
+      return {
+        nextValues: Object.assign({}, values, { [action.key]: trimmed }),
+        changed: [{ key: action.key, previous: cloneValue(cur) }]
+      };
+    }
+
+    default:
+      return { nextValues: values, changed: [] };
+  }
 }
 
 export function applyAction(spec, state, action) {
@@ -397,73 +573,55 @@ export function applyAction(spec, state, action) {
   const values = state.values || {};
 
   switch (action.type) {
-    case "increment": {
-      const decl = declByKey.get(action.key);
-      if (!decl || decl.type !== "number") return state;
-      const cur = values[action.key];
-      const base = typeof cur === "number" && Number.isFinite(cur) ? cur : decl.initial;
-      let next = base + action.step;
-      if (action.wrap && decl.min !== undefined && decl.max !== undefined) {
-        if (next > decl.max) next = decl.min;
-        else if (next < decl.min) next = decl.max;
-      } else {
-        if (decl.min !== undefined && next < decl.min) next = decl.min;
-        if (decl.max !== undefined && next > decl.max) next = decl.max;
+    case "increment":
+    case "toggleItem":
+    case "toggleFlag":
+    case "cycle":
+    case "set":
+    case "reset":
+    case "pushSeries": {
+      const res = applyLeafToValues(spec, declByKey, values, action);
+      if (res.changed.length === 0) return state;
+      const entry = res.changed.length === 1
+        ? { key: res.changed[0].key, previous: res.changed[0].previous }
+        : { batch: res.changed };
+      return { values: res.nextValues, undo: pushUndoEntry(state.undo, entry) };
+    }
+
+    case "batch": {
+      const steps = Array.isArray(action.actions) ? action.actions : [];
+      let curValues = values;
+      const firstByKey = new Map();
+      for (let i = 0; i < steps.length; i++) {
+        const res = applyLeafToValues(spec, declByKey, curValues, steps[i]);
+        for (let j = 0; j < res.changed.length; j++) {
+          const ch = res.changed[j];
+          if (!firstByKey.has(ch.key)) firstByKey.set(ch.key, ch.previous);
+        }
+        curValues = res.nextValues;
       }
-      if (next === base) return state;
-      return pushUndo(state, action.key, base, Object.assign({}, values, { [action.key]: next }));
-    }
-
-    case "toggleItem": {
-      const decl = declByKey.get(action.key);
-      if (!decl || decl.type !== "checklist") return state;
-      const cur = values[action.key];
-      if (!Array.isArray(cur) || action.index < 0 || action.index >= cur.length) {
-        return state;
-      }
-      const nextList = cur.map((item, i) =>
-        i === action.index ? Object.assign({}, item, { done: !item.done }) : Object.assign({}, item)
-      );
-      return pushUndo(state, action.key, cur, Object.assign({}, values, { [action.key]: nextList }));
-    }
-
-    case "toggleFlag": {
-      const decl = declByKey.get(action.key);
-      if (!decl || decl.type !== "flag") return state;
-      const cur = values[action.key];
-      const base = typeof cur === "boolean" ? cur : decl.initial;
-      return pushUndo(state, action.key, base, Object.assign({}, values, { [action.key]: !base }));
-    }
-
-    case "cycle": {
-      const decl = declByKey.get(action.key);
-      if (!decl || decl.type !== "choice" || !Array.isArray(decl.options) || decl.options.length === 0) {
-        return state;
-      }
-      const cur = values[action.key];
-      const curStr = typeof cur === "string" ? cur : decl.initial;
-      const idx = decl.options.indexOf(curStr);
-      const next = decl.options[(idx + 1) % decl.options.length];
-      return pushUndo(state, action.key, curStr, Object.assign({}, values, { [action.key]: next }));
-    }
-
-    case "set": {
-      const decl = declByKey.get(action.key);
-      if (!decl || decl.type !== "choice" || !Array.isArray(decl.options)) return state;
-      if (decl.options.indexOf(action.value) === -1) return state;
-      const cur = values[action.key];
-      if (cur === action.value) return state;
-      return pushUndo(state, action.key, cur !== undefined ? cur : decl.initial, Object.assign({}, values, { [action.key]: action.value }));
+      if (firstByKey.size === 0) return state;
+      const batchSnaps = [];
+      firstByKey.forEach((previous, key) => batchSnaps.push({ key, previous }));
+      const entry = batchSnaps.length === 1
+        ? { key: batchSnaps[0].key, previous: batchSnaps[0].previous }
+        : { batch: batchSnaps };
+      return { values: curValues, undo: pushUndoEntry(state.undo, entry) };
     }
 
     case "undo": {
       const undo = state.undo || [];
       if (undo.length === 0) return state;
       const last = undo[undo.length - 1];
-      return {
-        values: Object.assign({}, values, { [last.key]: cloneValue(last.previous) }),
-        undo: undo.slice(0, -1)
-      };
+      const nextValues = Object.assign({}, values);
+      if (Array.isArray(last.batch) && last.batch.length > 0) {
+        for (let i = 0; i < last.batch.length; i++) {
+          nextValues[last.batch[i].key] = cloneValue(last.batch[i].previous);
+        }
+      } else if (typeof last.key === "string") {
+        nextValues[last.key] = cloneValue(last.previous);
+      }
+      return { values: nextValues, undo: undo.slice(0, -1) };
     }
 
     case "openURL":
@@ -501,6 +659,7 @@ function relLuminance(rgb) {
 
 function clr(c, fb, isLightBg) {
   if (!c) return fb || "var(--awm-fg)";
+  if (typeof c === "string" && /^#[0-9a-fA-F]{6}$/.test(c.trim())) return c.trim();
   if (isLightBg && LIGHT_SAFE_COLORS[c]) return LIGHT_SAFE_COLORS[c];
   if (COLORS[c]) return COLORS[c];
   return fb || "var(--awm-fg)";
@@ -535,7 +694,12 @@ function hasMaterialFont() {
 }
 
 function renderIconContent(container, iconName, sizePx) {
-  const entry = (iconName && ICONS[iconName]) || ICONS.sparkles || { material: "auto_awesome", glyph: "✦" };
+  let resolvedName = iconName;
+  if (typeof iconName === "string" && iconName.indexOf("sf:") === 0) {
+    const sfRaw = iconName.slice(3).replace(/\./g, "-").replace(/-fill$/, "");
+    resolvedName = ICONS[sfRaw] ? sfRaw : "sparkles";
+  }
+  const entry = (resolvedName && ICONS[resolvedName]) || ICONS.sparkles || { material: "auto_awesome", glyph: "✦" };
   if (hasMaterialFont()) {
     const mat = el("span", "wn-icon-mat", entry.material);
     mat.setAttribute("aria-hidden", "true");
@@ -666,9 +830,13 @@ function applyCardTheme(card, spec, themeMap, surfaceOverride) {
   const endTh = style.gradientTo ? (map[style.gradientTo] || null) : null;
 
   const custom = (style.custom && typeof style.custom === "object") ? style.custom : {};
-  const customBg = surfaceOverride === "dark" ? null : parseHex(custom.bg);
-  const customEnd = surfaceOverride === "dark" ? null : parseHex(custom.bgEnd);
+  const customStops = surfaceOverride === "dark" || !Array.isArray(custom.bgStops)
+    ? null
+    : custom.bgStops.map(parseHex).filter(Boolean);
+  const customBg = surfaceOverride === "dark" ? null : (customStops && customStops.length >= 2 ? customStops[0] : parseHex(custom.bg));
+  const customEnd = surfaceOverride === "dark" ? null : (customStops && customStops.length >= 2 ? customStops[customStops.length - 1] : parseHex(custom.bgEnd));
   const customInk = surfaceOverride === "dark" ? null : parseHex(custom.ink);
+  const customAccent = surfaceOverride === "dark" ? null : parseHex(custom.accent);
 
   const bgStart = customBg ? customBg.hex : th.bg;
   const bgEnd = customEnd ? customEnd.hex : (endTh ? endTh.bg : (customBg ? customBg.hex : (th.end || th.bg)));
@@ -704,12 +872,19 @@ function applyCardTheme(card, spec, themeMap, surfaceOverride) {
     muted = "rgba(15,23,42,0.65)";
     surface = "rgba(37,99,235,0.10)";
     border = "rgba(37,99,235,0.28)";
+  } else if (customStops && customStops.length >= 2) {
+    const angle = typeof custom.bgAngle === "number" && Number.isFinite(custom.bgAngle)
+      ? `${custom.bgAngle}deg`
+      : (style.gradientDirection === "vertical" ? "180deg" : (style.gradientDirection === "horizontal" ? "90deg" : "135deg"));
+    bgCss = `linear-gradient(${angle}, ${customStops.map((s) => s.hex).join(", ")})`;
   } else if (style.gradientDirection === "radial") {
     bgCss = `radial-gradient(circle at 15% 15%, ${bgStart}, ${bgEnd})`;
   } else {
-    const dir = style.gradientDirection === "vertical"
-      ? "180deg"
-      : (style.gradientDirection === "horizontal" ? "90deg" : "135deg");
+    const dir = typeof custom.bgAngle === "number" && Number.isFinite(custom.bgAngle)
+      ? `${custom.bgAngle}deg`
+      : (style.gradientDirection === "vertical"
+        ? "180deg"
+        : (style.gradientDirection === "horizontal" ? "90deg" : "135deg"));
     bgCss = `linear-gradient(${dir}, ${bgStart}, ${bgEnd})`;
   }
 
@@ -732,9 +907,11 @@ function applyCardTheme(card, spec, themeMap, surfaceOverride) {
     card.style.background = bgCss;
   }
 
-  const resolvedAccent = style.accent
-    ? clr(style.accent, th.accent, isLightBg)
-    : (isLightBg ? "#1d4ed8" : th.accent);
+  const resolvedAccent = customAccent
+    ? customAccent.hex
+    : (style.accent
+      ? clr(style.accent, th.accent, isLightBg)
+      : (isLightBg ? "#1d4ed8" : th.accent));
 
   card.style.setProperty("--awm-fg", fg);
   card.style.setProperty("--awm-muted", muted);
@@ -797,8 +974,15 @@ export function createWidgetInstance(options) {
     mount.appendChild(sizer);
   }
 
+  let currentFixedNow = fixedNow instanceof Date ? fixedNow : null;
+
   function c(colorKey, fb) { return clr(colorKey, fb, state.isLightBg); }
-  function evalNow() { return fixedNow instanceof Date ? fixedNow : new Date(); }
+  function evalNow() { return currentFixedNow instanceof Date ? currentFixedNow : new Date(); }
+
+  function readNumOperand(operand, fb) {
+    if (typeof operand === "number" && Number.isFinite(operand)) return operand;
+    return readNum(operand, fb);
+  }
 
   function resolveText(raw) {
     return interpolate(raw, state.widgetState.values, state.derived, state.stateTypes);
@@ -921,14 +1105,51 @@ export function createWidgetInstance(options) {
         const cols = Math.min(4, Math.max(1, Number(node.columns || 2)));
         box.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
       } else if (t === "zStack") {
-        if (node.align === "leading") box.style.placeItems = "center start";
-        else if (node.align === "trailing") box.style.placeItems = "center end";
+        const anchorMap = {
+          topLeading: "start start", top: "start center", topTrailing: "start end",
+          leading: "center start", center: "center center", trailing: "center end",
+          bottomLeading: "end start", bottom: "end center", bottomTrailing: "end end"
+        };
+        if (node.anchor && anchorMap[node.anchor]) {
+          box.style.placeItems = anchorMap[node.anchor];
+        } else if (node.align === "leading") {
+          box.style.placeItems = "center start";
+        } else if (node.align === "trailing") {
+          box.style.placeItems = "center end";
+        }
       }
       if (node.surface) {
         const surfCol = c(node.surface);
         box.className = box.className + " wn-surface";
         box.style.background = `color-mix(in srgb, ${surfCol} ${state.isLightBg ? 12 : 16}%, transparent)`;
         box.style.borderColor = `color-mix(in srgb, ${surfCol} ${state.isLightBg ? 24 : 28}%, transparent)`;
+      }
+      if (node.background) {
+        const bg1 = c(node.background);
+        const bg2 = node.backgroundEnd ? c(node.backgroundEnd) : null;
+        const alpha = typeof node.backgroundOpacity === "number" ? Math.round(Math.max(0, Math.min(1, node.backgroundOpacity)) * 100) : 100;
+        const col1 = alpha < 100 ? `color-mix(in srgb, ${bg1} ${alpha}%, transparent)` : bg1;
+        const col2 = bg2 ? (alpha < 100 ? `color-mix(in srgb, ${bg2} ${alpha}%, transparent)` : bg2) : null;
+        box.style.background = col2 ? `linear-gradient(135deg, ${col1}, ${col2})` : col1;
+        if (node.cornerRadius === undefined) box.style.borderRadius = "12px";
+        if (node.padding === undefined) box.style.padding = "9px";
+      }
+      if (typeof node.padding === "number") box.style.padding = node.padding + "px";
+      if (typeof node.cornerRadius === "number") box.style.borderRadius = node.cornerRadius + "px";
+      if (node.borderColor || typeof node.borderWidth === "number") {
+        const bw = typeof node.borderWidth === "number" ? node.borderWidth : 1;
+        const bc = node.borderColor ? c(node.borderColor) : "var(--awm-border)";
+        box.style.border = `${bw}px solid ${bc}`;
+      }
+      if (typeof node.opacity === "number") box.style.opacity = String(node.opacity);
+      if (typeof node.offsetX === "number" || typeof node.offsetY === "number") {
+        box.style.transform = `translate(${Number(node.offsetX || 0)}px, ${Number(node.offsetY || 0)}px)`;
+      }
+      if (node.action) {
+        box.style.cursor = "pointer";
+        box.setAttribute("role", "button");
+        box.setAttribute("tabindex", "0");
+        box.addEventListener("click", (ev) => stopAndDispatch(ev, node.action, pathPrefix + ".boxact"));
       }
       const kids = Array.isArray(node.children) ? node.children : [];
       for (let i = 0; i < kids.length; i++) {
@@ -938,12 +1159,117 @@ export function createWidgetInstance(options) {
     }
 
     if (t === "spacer") return el("div", "wn-spacer");
-    if (t === "divider") return el("div", "wn-divider");
+    if (t === "divider") {
+      const dv = el("div", "wn-divider");
+      if (node.color) dv.style.background = c(node.color);
+      if (typeof node.opacity === "number") dv.style.opacity = String(node.opacity);
+      return dv;
+    }
+
+    if (t === "shape") {
+      const sh = el("div", "wn-shape");
+      const kind = node.kind || "roundedRect";
+      const w = node.width ? Number(node.width) : (kind === "circle" || kind === "ring" ? (node.height ? Number(node.height) : 36) : null);
+      const h = node.height ? Number(node.height) : (w || 28);
+      if (w) sh.style.width = w + "px";
+      else sh.style.width = "100%";
+      sh.style.height = h + "px";
+      sh.style.flexShrink = "0";
+      if (kind === "circle" || kind === "ring" || kind === "ellipse") sh.style.borderRadius = "9999px";
+      else if (kind === "capsule") sh.style.borderRadius = "999px";
+      else if (kind === "roundedRect") sh.style.borderRadius = (node.cornerRadius !== undefined ? Number(node.cornerRadius) : 10) + "px";
+      else sh.style.borderRadius = "0px";
+      if (kind !== "ring" && node.fill) {
+        const f1 = c(node.fill);
+        if (node.fillEnd) {
+          const f2 = c(node.fillEnd);
+          const dir = node.gradientDirection === "vertical" ? "180deg" : (node.gradientDirection === "horizontal" ? "90deg" : "135deg");
+          sh.style.background = node.gradientDirection === "radial"
+            ? `radial-gradient(circle, ${f1}, ${f2})`
+            : `linear-gradient(${dir}, ${f1}, ${f2})`;
+        } else {
+          sh.style.background = f1;
+        }
+      }
+      if (node.stroke || kind === "ring") {
+        const sw = Number(node.strokeWidth || (kind === "ring" ? 3 : 1.5));
+        const sc = c(node.stroke || node.fill || "accent");
+        sh.style.border = `${sw}px solid ${sc}`;
+      }
+      if (typeof node.opacity === "number") sh.style.opacity = String(node.opacity);
+      if (typeof node.offsetX === "number" || typeof node.offsetY === "number") {
+        sh.style.transform = `translate(${Number(node.offsetX || 0)}px, ${Number(node.offsetY || 0)}px)`;
+      }
+      return sh;
+    }
+
+    if (t === "path") {
+      const vb = Array.isArray(node.viewBox) && node.viewBox.length === 2 ? node.viewBox : [100, 100];
+      const sv = svgEl("svg", {
+        viewBox: `0 0 ${Number(vb[0])} ${Number(vb[1])}`,
+        preserveAspectRatio: "none"
+      });
+      sv.style.display = "block";
+      sv.style.width = node.width ? Number(node.width) + "px" : "100%";
+      sv.style.height = node.height ? Number(node.height) + "px" : "48px";
+      if (typeof node.opacity === "number") sv.style.opacity = String(node.opacity);
+      if (typeof node.offsetX === "number" || typeof node.offsetY === "number") {
+        sv.style.transform = `translate(${Number(node.offsetX || 0)}px, ${Number(node.offsetY || 0)}px)`;
+      }
+      let fillAttr = "none";
+      if (node.fill) {
+        const f1 = c(node.fill);
+        if (node.fillEnd) {
+          const f2 = c(node.fillEnd);
+          const gid = "awm-pg-" + hashSeed(pathPrefix + String(node.d || "")).toString(36);
+          const defs = svgEl("defs", {});
+          const dir = node.gradientDirection || "vertical";
+          const lg = svgEl("linearGradient", {
+            id: gid,
+            x1: "0%", y1: "0%",
+            x2: dir === "horizontal" || dir === "diagonal" ? "100%" : "0%",
+            y2: dir === "horizontal" ? "0%" : "100%"
+          });
+          lg.appendChild(svgEl("stop", { offset: "0%", "stop-color": f1 }));
+          lg.appendChild(svgEl("stop", { offset: "100%", "stop-color": f2 }));
+          defs.appendChild(lg);
+          sv.appendChild(defs);
+          fillAttr = `url(#${gid})`;
+        } else {
+          fillAttr = f1;
+        }
+      }
+      const pAttrs = { d: String(node.d || ""), fill: fillAttr };
+      if (node.stroke) {
+        pAttrs.stroke = c(node.stroke);
+        pAttrs["stroke-width"] = String(node.strokeWidth || 1.5);
+        pAttrs["stroke-linecap"] = "round";
+        pAttrs["stroke-linejoin"] = "round";
+      }
+      sv.appendChild(svgEl("path", pAttrs));
+      return sv;
+    }
 
     if (t === "text") {
       const style = node.style || "body";
       const tx = el("div", "wn-text wn-t-" + style, resolveText(node.content || ""));
       if (node.color) tx.style.color = c(node.color);
+      if (typeof node.size === "number") tx.style.fontSize = node.size + "px";
+      if (node.weight) {
+        const wMap = { regular: "400", medium: "500", semibold: "600", bold: "700", heavy: "800", black: "900" };
+        if (wMap[node.weight]) tx.style.fontWeight = wMap[node.weight];
+      }
+      if (node.align) {
+        tx.style.textAlign = node.align === "center" ? "center" : (node.align === "trailing" ? "right" : "left");
+      }
+      if (typeof node.uppercase === "boolean") {
+        tx.style.textTransform = node.uppercase ? "uppercase" : "none";
+      }
+      if (node.font && FONTS[node.font]) tx.style.fontFamily = FONTS[node.font];
+      if (typeof node.opacity === "number") tx.style.opacity = String(node.opacity);
+      if (typeof node.offsetX === "number" || typeof node.offsetY === "number") {
+        tx.style.transform = `translate(${Number(node.offsetX || 0)}px, ${Number(node.offsetY || 0)}px)`;
+      }
       if (node.maxLines) {
         tx.style.display = "-webkit-box";
         tx.style.webkitLineClamp = String(node.maxLines);
@@ -1052,7 +1378,7 @@ export function createWidgetInstance(options) {
     if (t === "dotMatrix") {
       const dotsCount = Math.min(20, Math.max(1, Math.round(Number(node.dots || 10))));
       const val = readNum(node.value, 0);
-      const goal = Math.max(0.0001, readNum(node.goal, dotsCount));
+      const goal = Math.max(0.0001, readNumOperand(node.goal, dotsCount));
       const filled = Math.min(dotsCount, Math.max(0, Math.round((val / goal) * dotsCount)));
       const dm = el("div", "wn-dots-row");
       const col = c(node.color || "accent");
@@ -1066,7 +1392,7 @@ export function createWidgetInstance(options) {
 
     if (t === "progressBar") {
       const pv = readNum(node.value, 0);
-      const pg = Math.max(0.0001, readNum(node.goal, 100));
+      const pg = Math.max(0.0001, readNumOperand(node.goal, 100));
       const pct = Math.max(0, Math.min(100, (pv / pg) * 100));
       const wrap = el("div", "wn-pbar-wrap");
       if (node.label) {
@@ -1086,7 +1412,7 @@ export function createWidgetInstance(options) {
 
     if (t === "progressRing") {
       const rv = readNum(node.value, 0);
-      const rg = Math.max(0.0001, readNum(node.goal, 100));
+      const rg = Math.max(0.0001, readNumOperand(node.goal, 100));
       const rpct = Math.max(0, Math.min(1, rv / rg));
       const rsz = Number(node._heroSize || (state.family === "small" ? 56 : (state.family === "large" ? 110 : 68)));
       const stroke = state.family === "large" ? 9 : (rsz >= 78 ? 7 : 6);
@@ -1122,7 +1448,7 @@ export function createWidgetInstance(options) {
       for (let ri = 0; ri < Math.min(3, rings.length); ri++) {
         const rSpec = rings[ri];
         const rv2 = readNum(rSpec.value, 0);
-        const rg2 = Math.max(0.0001, readNum(rSpec.goal, 100));
+        const rg2 = Math.max(0.0001, readNumOperand(rSpec.goal, 100));
         const rp2 = Math.max(0.04, Math.min(1, rv2 / rg2));
         const rc = 2 * Math.PI * radii[ri];
         asv.appendChild(svgEl("circle", { cx: 32, cy: 32, r: radii[ri], fill: "none", stroke: "var(--awm-surface)", "stroke-width": 5 }));
@@ -1794,6 +2120,11 @@ export function createWidgetInstance(options) {
     render();
   }
 
+  function setNow(nextNow) {
+    currentFixedNow = nextNow instanceof Date && Number.isFinite(nextNow.getTime()) ? nextNow : null;
+    render();
+  }
+
   let ro = null;
   let rafId = 0;
   const hasRaf = typeof requestAnimationFrame === "function" && typeof cancelAnimationFrame === "function";
@@ -1831,6 +2162,7 @@ export function createWidgetInstance(options) {
   return {
     setPayload,
     setFamily,
+    setNow,
     applyScale,
     getState() {
       return { values: Object.assign({}, state.widgetState.values), undo: state.widgetState.undo.slice() };

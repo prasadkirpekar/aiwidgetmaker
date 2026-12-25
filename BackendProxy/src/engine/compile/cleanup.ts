@@ -1,15 +1,18 @@
 import {
+  AnchorSchema,
   BorderStyleSchema,
   ButtonToneSchema,
   ColorTokenSchema,
   DateStyleSchema,
   FamilySchema,
   FontTokenSchema,
+  FontWeightSchema,
   GaugeStyleSchema,
   GradientDirectionSchema,
   ImageFitSchema,
   PatternTokenSchema,
   RefreshCadenceSchema,
+  ShapeKindSchema,
   ShellSchema,
   StackAlignSchema,
   TextStyleSchema,
@@ -34,7 +37,16 @@ const ENUM_MAPS: Record<string, Map<string, string>> = {
   checkedColor: makeCaseMap(ColorTokenSchema.options),
   highlightColor: makeCaseMap(ColorTokenSchema.options),
   surface: makeCaseMap(ColorTokenSchema.options),
+  background: makeCaseMap(ColorTokenSchema.options),
+  backgroundEnd: makeCaseMap(ColorTokenSchema.options),
+  borderColor: makeCaseMap(ColorTokenSchema.options),
+  fill: makeCaseMap(ColorTokenSchema.options),
+  fillEnd: makeCaseMap(ColorTokenSchema.options),
+  stroke: makeCaseMap(ColorTokenSchema.options),
   font: makeCaseMap(FontTokenSchema.options),
+  weight: makeCaseMap(FontWeightSchema.options),
+  anchor: makeCaseMap(AnchorSchema.options),
+  kind_shape: makeCaseMap(ShapeKindSchema.options),
   border: makeCaseMap(BorderStyleSchema.options),
   pattern: makeCaseMap(PatternTokenSchema.options),
   typeScale: makeCaseMap(TypeScaleSchema.options),
@@ -66,9 +78,37 @@ const NUMERIC_NODE_KEYS = new Set([
   "index",
   "latitude",
   "longitude",
+  "padding",
+  "opacity",
+  "backgroundOpacity",
+  "borderWidth",
+  "strokeWidth",
+  "offsetX",
+  "offsetY",
+  "bgAngle",
+  "maxLength",
 ]);
 
-const HEX_PALETTE_KEYS = new Set(["bg", "bgEnd", "ink"]);
+const COLOR_OR_HEX_KEYS = new Set([
+  "bg",
+  "bgEnd",
+  "ink",
+  "accent",
+  "color",
+  "positiveColor",
+  "negativeColor",
+  "onColor",
+  "offColor",
+  "checkedColor",
+  "highlightColor",
+  "surface",
+  "background",
+  "backgroundEnd",
+  "borderColor",
+  "fill",
+  "fillEnd",
+  "stroke",
+]);
 
 function coerceNumericString(val: unknown): unknown {
   if (typeof val !== "string") return val;
@@ -78,13 +118,18 @@ function coerceNumericString(val: unknown): unknown {
   return Number.isFinite(n) ? n : val;
 }
 
-function normalizeEnumString(key: string, val: unknown, parentType?: string): unknown {
-  if (typeof val !== "string") return val;
+function normalizeColorOrEnum(key: string, val: string, parentType?: string): string {
+  if (COLOR_OR_HEX_KEYS.has(key)) {
+    if (/^[0-9A-Fa-f]{6}$/.test(val)) return `#${val}`;
+    if (/^#[0-9A-Fa-f]{6}$/.test(val)) return val;
+  }
   let map = ENUM_MAPS[key];
   if (key === "style") {
     if (parentType === "text") map = ENUM_MAPS.style_text;
     else if (parentType === "gauge") map = ENUM_MAPS.style_gauge;
     else if (parentType === "relativeDate") map = ENUM_MAPS.style_date;
+  } else if (key === "kind" && parentType === "shape") {
+    map = ENUM_MAPS.kind_shape;
   }
   if (!map) return val;
   return map.get(val.toLowerCase()) ?? val;
@@ -92,59 +137,61 @@ function normalizeEnumString(key: string, val: unknown, parentType?: string): un
 
 function cleanValue(val: unknown, key?: string, parentType?: string): unknown {
   if (typeof val === "string") {
-    // Preserve whitespace inside expression literals (e.g. concat args like " ml left" or " left").
     if (parentType === "expr") return val;
     const trimmed = val.trim();
     if (key && NUMERIC_NODE_KEYS.has(key) && parentType !== "state_text" && parentType !== "expr") {
       return coerceNumericString(trimmed);
     }
-    if (key && HEX_PALETTE_KEYS.has(key) && /^[0-9A-Fa-f]{6}$/.test(trimmed)) {
-      return `#${trimmed}`;
-    }
     if (key === "format" && trimmed === "2") return 2;
-    return normalizeEnumString(key ?? "", trimmed, parentType);
+    return normalizeColorOrEnum(key ?? "", trimmed, parentType);
   }
 
   if (Array.isArray(val)) {
-    if (key === "showIn" || key === "barColors") {
-      const map = key === "showIn" ? ENUM_MAPS.family : ENUM_MAPS.color;
+    if (key === "showIn") {
       return val.map((item) =>
-        typeof item === "string" ? (map.get(item.trim().toLowerCase()) ?? item.trim()) : item
+        typeof item === "string" ? (ENUM_MAPS.family.get(item.trim().toLowerCase()) ?? item.trim()) : item
       );
     }
-    if (key === "amounts" || key === "initial" && parentType === "series") {
+    if (key === "barColors" || key === "bgStops") {
+      return val.map((item) => {
+        if (typeof item !== "string") return item;
+        const t = item.trim();
+        if (/^[0-9A-Fa-f]{6}$/.test(t)) return `#${t}`;
+        if (/^#[0-9A-Fa-f]{6}$/.test(t)) return t;
+        return ENUM_MAPS.color.get(t.toLowerCase()) ?? t;
+      });
+    }
+    if (key === "amounts" || key === "viewBox" || (key === "initial" && parentType === "series")) {
       return val.map((item) => coerceNumericString(item));
     }
-    return val.map((item) => cleanValue(item, undefined, parentType === "expr" || key === "args" ? "expr" : undefined));
+    return val.map((item) =>
+      cleanValue(item, undefined, parentType === "expr" || key === "args" ? "expr" : undefined)
+    );
   }
 
   if (val && typeof val === "object") {
     const rec = val as Record<string, unknown>;
     const objType = typeof rec.type === "string" ? rec.type : undefined;
-    const isStateDecl = objType !== undefined && (
-      objType === "number" ||
-      objType === "text" ||
-      objType === "flag" ||
-      objType === "choice" ||
-      objType === "date" ||
-      objType === "list" ||
-      objType === "series" ||
-      objType === "checklist"
-    );
+    const isStateDecl =
+      objType !== undefined &&
+      (objType === "number" ||
+        objType === "text" ||
+        objType === "flag" ||
+        objType === "choice" ||
+        objType === "date" ||
+        objType === "list" ||
+        objType === "series" ||
+        objType === "checklist");
     const isExpr = "op" in rec && Array.isArray(rec.args);
     const out: Record<string, unknown> = {};
 
     for (const [k, v] of Object.entries(rec)) {
-      // Drop nulls except where null is a meaningful literal (date initial, expr args, notice).
       if (v === null) {
-        const keepNull =
-          (objType === "date" && k === "initial") ||
-          isExpr;
+        const keepNull = (objType === "date" && k === "initial") || isExpr;
         if (keepNull) out[k] = null;
         continue;
       }
 
-      // Drop accidental embedded designBrief inside spec.
       if (key === undefined && k === "designBrief") continue;
 
       if (isStateDecl && k === "initial") {
@@ -165,11 +212,7 @@ function cleanValue(val: unknown, key?: string, parentType?: string): unknown {
         continue;
       }
 
-      out[k] = cleanValue(
-        v,
-        k,
-        isExpr ? "expr" : isStateDecl ? `state_${objType}` : objType
-      );
+      out[k] = cleanValue(v, k, isExpr ? "expr" : isStateDecl ? `state_${objType}` : objType);
     }
     return out;
   }
@@ -182,8 +225,8 @@ function cleanValue(val: unknown, key?: string, parentType?: string): unknown {
  * - removes null optional properties (emitted by strict structured-output modes)
  * - trims strings
  * - lowercases/canonicalizes enum tokens that match case-insensitively
+ * - prepends `#` to bare 6-digit hex color strings on color/palette keys
  * - converts numeric strings in known numeric fields
- * Never invents values, coerces bare strings into refs, or mutates semantics.
  */
 export function cleanupSpecObject(spec: Record<string, unknown>): Record<string, unknown> {
   return cleanValue(spec) as Record<string, unknown>;

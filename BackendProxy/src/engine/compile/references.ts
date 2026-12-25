@@ -1,13 +1,20 @@
-import type { Expr, Spec, StateType, WidgetAction, WidgetNode } from "../schema";
+import { isValidCalendarDateString } from "../runtime/evaluate";
+import type { Expr, LeafWidgetAction, Spec, StateType, WidgetAction, WidgetNode } from "../schema";
+import { validateSvgPath } from "./svgPath";
 import type { CompileError } from "./types";
 
 const PLACEHOLDER_RE = /\{([a-zA-Z][a-zA-Z0-9_]{0,31})\}/g;
+const MAX_PATH_NODES = 6;
 
 export type ValueTypeInfo = {
   type: StateType | "unknown";
   origin: "state" | "derived";
   options?: string[];
   checklistLength?: number;
+  seriesLength?: number;
+  hasSource?: boolean;
+  min?: number;
+  max?: number;
 };
 
 export function extractPlaceholders(text: string): string[] {
@@ -59,12 +66,49 @@ export function buildSymbolTable(
         });
       }
     }
-    if (decl.type === "number" && decl.min !== undefined && decl.max !== undefined && decl.max <= decl.min) {
+    if (decl.type === "number") {
+      if (decl.min !== undefined && decl.max !== undefined && decl.max <= decl.min) {
+        errors.push({
+          path: `state[${i}].max`,
+          code: "schema",
+          message: `State '${decl.key}' max (${decl.max}) must be greater than min (${decl.min}).`,
+          hint: "Set max > min.",
+        });
+      } else {
+        if (decl.min !== undefined && decl.initial < decl.min) {
+          errors.push({
+            path: `state[${i}].initial`,
+            code: "schema",
+            message: `State '${decl.key}' initial (${decl.initial}) is below min (${decl.min}).`,
+            hint: `Set initial >= ${decl.min} or lower min.`,
+          });
+        }
+        if (decl.max !== undefined && decl.initial > decl.max) {
+          errors.push({
+            path: `state[${i}].initial`,
+            code: "schema",
+            message: `State '${decl.key}' initial (${decl.initial}) exceeds max (${decl.max}).`,
+            hint: `Set initial <= ${decl.max} or raise max.`,
+          });
+        }
+      }
+    }
+    if (decl.type === "date" && decl.initial !== null) {
+      if (!isValidCalendarDateString(decl.initial)) {
+        errors.push({
+          path: `state[${i}].initial`,
+          code: "schema",
+          message: `State '${decl.key}' has invalid calendar date '${decl.initial}'.`,
+          hint: "Use a real ISO-8601 date like '2027-02-05' or '2027-02-05T09:00:00Z' (or null).",
+        });
+      }
+    }
+    if (decl.type === "checklist" && !decl.from && decl.initial.length === 0) {
       errors.push({
-        path: `state[${i}].max`,
+        path: `state[${i}].initial`,
         code: "schema",
-        message: `State '${decl.key}' max (${decl.max}) must be greater than min (${decl.min}).`,
-        hint: "Set max > min.",
+        message: `Manual checklist '${decl.key}' must contain at least 1 item.`,
+        hint: "Add 1..12 initial checklist items, or bind this checklist to a live source via 'from'.",
       });
     }
     symbols.set(decl.key, {
@@ -72,6 +116,10 @@ export function buildSymbolTable(
       origin: "state",
       options: decl.type === "choice" ? decl.options : undefined,
       checklistLength: decl.type === "checklist" ? decl.initial.length : undefined,
+      seriesLength: decl.type === "series" ? decl.initial.length : undefined,
+      hasSource: Boolean(decl.from),
+      min: decl.type === "number" ? decl.min : undefined,
+      max: decl.type === "number" ? decl.max : undefined,
     });
   }
 
@@ -165,6 +213,27 @@ export function checkReferences(
     return info;
   }
 
+  function checkNumOperand(
+    operand: unknown,
+    path: string,
+    opts?: { mustBePositive?: boolean }
+  ): void {
+    if (typeof operand === "number") {
+      if (opts?.mustBePositive && operand <= 0) {
+        errors.push({
+          path,
+          code: "schema",
+          message: `Literal numeric goal (${operand}) must be greater than 0.`,
+          hint: "Pass a positive number or a numeric state/derived key.",
+        });
+      }
+      return;
+    }
+    if (typeof operand === "string") {
+      requireRef(operand, path, ["number"]);
+    }
+  }
+
   function checkPlaceholders(text: string, path: string): void {
     for (const key of extractPlaceholders(text)) {
       if (!symbols.has(key)) {
@@ -189,7 +258,13 @@ export function checkReferences(
     }
   }
 
-  function checkAction(action: WidgetAction, path: string): void {
+  // Validate all derived[] expression references (prevents undeclared refs from silently passing).
+  const derivedDecls = spec.derived ?? [];
+  for (let i = 0; i < derivedDecls.length; i++) {
+    checkExprRefs(derivedDecls[i].expr, `derived[${i}].expr`);
+  }
+
+  function checkLeafAction(action: LeafWidgetAction, path: string): void {
     switch (action.type) {
       case "increment":
         if (action.step === 0) {
@@ -204,7 +279,7 @@ export function checkReferences(
         break;
       case "toggleItem": {
         const info = requireRef(action.key, `${path}.key`, ["checklist"], true);
-        if (info?.checklistLength !== undefined && action.index >= info.checklistLength) {
+        if (info?.checklistLength !== undefined && !info.hasSource && action.index >= info.checklistLength) {
           errors.push({
             path: `${path}.index`,
             code: "invalid_option",
@@ -221,17 +296,90 @@ export function checkReferences(
         requireRef(action.key, `${path}.key`, ["choice"], true);
         break;
       case "set": {
-        const info = requireRef(action.key, `${path}.key`, ["choice"], true);
-        if (info?.options && !info.options.includes(action.value)) {
+        const info = requireRef(action.key, `${path}.key`, ["choice", "number", "text", "flag"], true);
+        if (!info) break;
+        if (info.type === "choice") {
+          if (typeof action.value !== "string" || (info.options && !info.options.includes(action.value))) {
+            errors.push({
+              path: `${path}.value`,
+              code: "invalid_option",
+              message: `Action set value '${String(action.value)}' is not in options [${(info.options ?? []).join(", ")}] for '${action.key}'.`,
+              hint: "Choose one of the declared options.",
+            });
+          }
+        } else if (info.type === "number") {
+          if (typeof action.value !== "number") {
+            errors.push({
+              path: `${path}.value`,
+              code: "type_mismatch",
+              message: `Action set targets number key '${action.key}', expected numeric value.`,
+              hint: "Pass a numeric literal for action.value.",
+            });
+          } else {
+            if (info.min !== undefined && action.value < info.min) {
+              errors.push({
+                path: `${path}.value`,
+                code: "schema",
+                message: `Action set value (${action.value}) is below min (${info.min}) for '${action.key}'.`,
+                hint: `Use a value >= ${info.min}.`,
+              });
+            }
+            if (info.max !== undefined && action.value > info.max) {
+              errors.push({
+                path: `${path}.value`,
+                code: "schema",
+                message: `Action set value (${action.value}) exceeds max (${info.max}) for '${action.key}'.`,
+                hint: `Use a value <= ${info.max}.`,
+              });
+            }
+          }
+        } else if (info.type === "text" && typeof action.value !== "string") {
           errors.push({
             path: `${path}.value`,
-            code: "invalid_option",
-            message: `Action set value '${action.value}' is not in options [${info.options.join(", ")}] for '${action.key}'.`,
-            hint: "Choose one of the declared options.",
+            code: "type_mismatch",
+            message: `Action set targets text key '${action.key}', expected string value.`,
+            hint: "Pass a string literal for action.value.",
+          });
+        } else if (info.type === "flag" && typeof action.value !== "boolean") {
+          errors.push({
+            path: `${path}.value`,
+            code: "type_mismatch",
+            message: `Action set targets flag key '${action.key}', expected boolean value.`,
+            hint: "Pass true or false for action.value.",
           });
         }
         break;
       }
+      case "reset":
+        if (action.keys) {
+          for (let i = 0; i < action.keys.length; i++) {
+            requireRef(action.keys[i], `${path}.keys[${i}]`, undefined, true);
+          }
+        }
+        break;
+      case "pushSeries":
+        requireRef(action.key, `${path}.key`, ["series"], true);
+        checkNumOperand(action.value, `${path}.value`);
+        break;
+    }
+  }
+
+  function checkAction(action: WidgetAction, path: string): void {
+    switch (action.type) {
+      case "increment":
+      case "toggleItem":
+      case "toggleFlag":
+      case "cycle":
+      case "set":
+      case "reset":
+      case "pushSeries":
+        checkLeafAction(action, path);
+        break;
+      case "batch":
+        for (let i = 0; i < action.actions.length; i++) {
+          checkLeafAction(action.actions[i], `${path}.actions[${i}]`);
+        }
+        break;
       case "openURL":
         checkPlaceholders(action.url, `${path}.url`);
         break;
@@ -252,15 +400,59 @@ export function checkReferences(
     }
   }
 
+  let pathNodeCount = 0;
+
   function walk(node: WidgetNode, path: string): void {
     switch (node.type) {
       case "vStack":
       case "hStack":
       case "zStack":
       case "grid": {
+        if (node.action) {
+          checkAction(node.action as WidgetAction, `${path}.action`);
+        }
         const children = (node.children as WidgetNode[]) ?? [];
         for (let i = 0; i < children.length; i++) {
           walk(children[i], `${path}.children[${i}]`);
+        }
+        break;
+      }
+      case "shape":
+        if (!node.fill && !node.stroke) {
+          errors.push({
+            path,
+            code: "schema",
+            message: "shape node must specify at least 'fill' or 'stroke'.",
+            hint: "Set fill (e.g. '#FF7A59' or 'accent') and/or stroke.",
+          });
+        }
+        break;
+      case "path": {
+        pathNodeCount++;
+        if (pathNodeCount > MAX_PATH_NODES) {
+          errors.push({
+            path,
+            code: "layout_rule",
+            message: `Widget has ${pathNodeCount} path nodes (max ${MAX_PATH_NODES}).`,
+            hint: "Combine artwork or use shape/icon primitives instead of more than 6 path nodes.",
+          });
+        }
+        if (!node.fill && !node.stroke) {
+          errors.push({
+            path,
+            code: "schema",
+            message: "path node must specify at least 'fill' or 'stroke'.",
+            hint: "Set fill and/or stroke on the path node.",
+          });
+        }
+        const check = validateSvgPath(String(node.d ?? ""));
+        if (!check.ok) {
+          errors.push({
+            path: `${path}.d`,
+            code: "schema",
+            message: check.message,
+            hint: "Use valid SVG path commands (M, L, H, V, C, S, Q, T, Z) starting with M/m.",
+          });
         }
         break;
       }
@@ -314,22 +506,22 @@ export function checkReferences(
         break;
       case "dotMatrix":
         requireRef(String(node.value), `${path}.value`, ["number"]);
-        requireRef(String(node.goal), `${path}.goal`, ["number"]);
+        checkNumOperand(node.goal, `${path}.goal`, { mustBePositive: true });
         break;
       case "progressBar":
         requireRef(String(node.value), `${path}.value`, ["number"]);
-        requireRef(String(node.goal), `${path}.goal`, ["number"]);
+        checkNumOperand(node.goal, `${path}.goal`, { mustBePositive: true });
         if (typeof node.label === "string") checkPlaceholders(node.label, `${path}.label`);
         break;
       case "progressRing":
         requireRef(String(node.value), `${path}.value`, ["number"]);
-        requireRef(String(node.goal), `${path}.goal`, ["number"]);
+        checkNumOperand(node.goal, `${path}.goal`, { mustBePositive: true });
         break;
       case "activityRings": {
-        const rings = (node.rings as Array<{ value: string; goal: string }>) ?? [];
+        const rings = (node.rings as Array<{ value: string; goal: string | number }>) ?? [];
         for (let i = 0; i < rings.length; i++) {
           requireRef(rings[i].value, `${path}.rings[${i}].value`, ["number"]);
-          requireRef(rings[i].goal, `${path}.rings[${i}].goal`, ["number"]);
+          checkNumOperand(rings[i].goal, `${path}.rings[${i}].goal`, { mustBePositive: true });
         }
         break;
       }
@@ -348,11 +540,31 @@ export function checkReferences(
         if (typeof node.label === "string") checkPlaceholders(node.label, `${path}.label`);
         break;
       }
-      case "barChart":
-        requireRef(String(node.values), `${path}.values`, ["series"]);
+      case "barChart": {
+        const info = requireRef(String(node.values), `${path}.values`, ["series"]);
+        if (info && info.origin === "state" && !info.hasSource && (info.seriesLength ?? 0) < 2) {
+          errors.push({
+            path: `${path}.values`,
+            code: "schema",
+            message: `barChart series '${String(node.values)}' must have at least 2 static numbers (found ${info.seriesLength ?? 0}).`,
+            hint: "Provide >= 2 numbers in series.initial or bind the series to a live source.",
+          });
+        }
         if (typeof node.labels === "string") requireRef(node.labels, `${path}.labels`, ["list"]);
         break;
-      case "sparkline":
+      }
+      case "sparkline": {
+        const info = requireRef(String(node.values), `${path}.values`, ["series"]);
+        if (info && info.origin === "state" && !info.hasSource && (info.seriesLength ?? 0) < 2) {
+          errors.push({
+            path: `${path}.values`,
+            code: "schema",
+            message: `sparkline series '${String(node.values)}' must have at least 2 static numbers (found ${info.seriesLength ?? 0}).`,
+            hint: "Provide >= 2 numbers in series.initial or bind the series to a live source.",
+          });
+        }
+        break;
+      }
       case "heatmap":
         requireRef(String(node.values), `${path}.values`, ["series"]);
         break;
@@ -424,6 +636,10 @@ export function checkReferences(
     checkPlaceholders(spec.accessory.title, "accessory.title");
     if (spec.accessory.subtitle) {
       checkPlaceholders(spec.accessory.subtitle, "accessory.subtitle");
+    }
+    if (spec.accessory.progress) {
+      requireRef(spec.accessory.progress.value, "accessory.progress.value", ["number"]);
+      checkNumOperand(spec.accessory.progress.goal, "accessory.progress.goal", { mustBePositive: true });
     }
   }
 

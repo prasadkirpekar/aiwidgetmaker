@@ -47,11 +47,56 @@ function valueToString(v: StateValue): string {
   return v.map((x) => (typeof x === "number" ? formatRuntimeNumber(x) : String(x))).join(", ");
 }
 
-function parseUTCDateFloor(raw: string): number | null {
-  const ms = Date.parse(raw);
+const DATE_ONLY_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+const ISO_DATETIME_PREFIX_RE = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d+))?)?(?:Z|[+-]\d{2}:\d{2})?)?$/;
+
+/**
+ * Validates that an ISO-8601 date or timestamp string has a real calendar date
+ * (e.g. rejects "2026-02-30" or "2026-13-01" which JS Date.parse silently rolls over).
+ */
+export function isValidCalendarDateString(raw: string): boolean {
+  const trimmed = raw.trim();
+  const m = ISO_DATETIME_PREFIX_RE.exec(trimmed);
+  if (!m) return false;
+  const year = Number(m[1]);
+  const month = Number(m[2]);
+  const day = Number(m[3]);
+  if (month < 1 || month > 12 || day < 1 || day > 31) return false;
+  const check = new Date(Date.UTC(year, month - 1, day));
+  if (
+    check.getUTCFullYear() !== year ||
+    check.getUTCMonth() !== month - 1 ||
+    check.getUTCDate() !== day
+  ) {
+    return false;
+  }
+  if (m[4] !== undefined) {
+    const hh = Number(m[4]);
+    const mm = Number(m[5]);
+    const ss = m[6] !== undefined ? Number(m[6]) : 0;
+    if (hh > 23 || mm > 59 || ss > 59) return false;
+    return Number.isFinite(Date.parse(trimmed));
+  }
+  return true;
+}
+
+/**
+ * Parses an ISO date string into a local-calendar day index (UTC midnight of local Y-M-D),
+ * immune to DST 23h/25h transitions:
+ * - Date-only "YYYY-MM-DD" is treated as that local calendar date directly.
+ * - Full ISO timestamps with time/offset are converted to local Y/M/D components.
+ */
+function parseLocalCalendarDayMs(raw: string): number | null {
+  const trimmed = raw.trim();
+  if (!isValidCalendarDateString(trimmed)) return null;
+  const dateOnly = DATE_ONLY_RE.exec(trimmed);
+  if (dateOnly) {
+    return Date.UTC(Number(dateOnly[1]), Number(dateOnly[2]) - 1, Number(dateOnly[3]));
+  }
+  const ms = Date.parse(trimmed);
   if (!Number.isFinite(ms)) return null;
   const d = new Date(ms);
-  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+  return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
 }
 
 export function evaluateExpr(
@@ -123,6 +168,12 @@ export function evaluateExpr(
       if (nums.some((n) => n === null)) return null;
       return Math.max(...(nums as number[]));
     }
+    case "abs": {
+      const n = asNumber(vals[0]);
+      if (n === null) return null;
+      const out = Math.abs(n);
+      return Object.is(out, -0) ? 0 : out;
+    }
     case "round": {
       const n = asNumber(vals[0]);
       if (n === null) return null;
@@ -133,6 +184,16 @@ export function evaluateExpr(
     }
     case "concat":
       return vals.map(valueToString).join("");
+    case "plural": {
+      const n = asNumber(vals[0]);
+      if (n === null) return valueToString(vals[2] ?? "");
+      const singular = valueToString(vals[1]);
+      const plural = valueToString(vals[2]);
+      if (n === 0 && vals.length >= 4 && vals[3] !== null && vals[3] !== undefined) {
+        return valueToString(vals[3]);
+      }
+      return Math.abs(n) === 1 ? singular : plural;
+    }
     case "coalesce":
       for (const v of vals) {
         if (isNonEmpty(v)) return v;
@@ -176,10 +237,11 @@ export function evaluateExpr(
       return isNonEmpty(vals[0]);
     case "daysUntil": {
       if (typeof vals[0] !== "string") return null;
-      const targetDay = parseUTCDateFloor(vals[0]);
+      const targetDay = parseLocalCalendarDayMs(vals[0]);
       if (targetDay === null) return null;
-      const nowDay = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
-      return Math.round((targetDay - nowDay) / 86_400_000);
+      const nowDay = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+      const out = Math.round((targetDay - nowDay) / 86_400_000);
+      return Object.is(out, -0) ? 0 : out;
     }
     default:
       return null;

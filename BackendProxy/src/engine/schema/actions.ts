@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { KeySchema } from "./tokens";
+import { KeySchema, NumOperandSchema } from "./tokens";
 
 export const ActionArgSchema = z
   .object({
@@ -10,7 +10,11 @@ export const ActionArgSchema = z
   })
   .describe("Named argument passed to a confirmWrite action.");
 
-export const ActionSchema = z
+export const SetValueSchema = z
+  .union([z.string().max(200), z.number().finite(), z.boolean()])
+  .describe("Target value for set action (choice option, number, text, or flag).");
+
+export const LeafActionSchema = z
   .discriminatedUnion("type", [
     z
       .object({
@@ -42,10 +46,53 @@ export const ActionSchema = z
     z
       .object({
         type: z.literal("set"),
-        key: KeySchema.describe("Choice state key to update."),
-        value: z.string().min(1).max(20).describe("Target option value (must be in options)."),
+        key: KeySchema.describe("State key to update (choice, number, text, or flag)."),
+        value: SetValueSchema,
       })
-      .describe("Set a choice state key to a specific option."),
+      .describe("Set a state key directly to a typed value."),
+    z
+      .object({
+        type: z.literal("reset"),
+        keys: z
+          .array(KeySchema)
+          .min(1)
+          .max(24)
+          .optional()
+          .describe("Optional subset of state keys to reset to initial values (omit to reset all manual state keys)."),
+      })
+      .describe("Reset one or more state keys back to their declared initial values."),
+    z
+      .object({
+        type: z.literal("pushSeries"),
+        key: KeySchema.describe("Series state key to append to."),
+        value: NumOperandSchema.describe("Numeric literal or numeric state/derived key to append."),
+        maxLength: z
+          .number()
+          .int()
+          .min(2)
+          .max(60)
+          .optional()
+          .describe("Maximum rolling series length (default 14, max 60)."),
+      })
+      .describe("Append a numeric value to a rolling series state key."),
+  ])
+  .describe("Single state-mutating action usable standalone or inside batch.");
+
+export type LeafWidgetAction = z.infer<typeof LeafActionSchema>;
+
+export const ActionSchema = z
+  .discriminatedUnion("type", [
+    ...LeafActionSchema.options,
+    z
+      .object({
+        type: z.literal("batch"),
+        actions: z
+          .array(LeafActionSchema)
+          .min(1)
+          .max(4)
+          .describe("1..4 state-mutating actions executed atomically in order as a single undo step."),
+      })
+      .describe("Run multiple state mutations atomically on a single tap."),
     z
       .object({
         type: z.literal("undo"),

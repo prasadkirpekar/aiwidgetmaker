@@ -1,8 +1,8 @@
 import Foundation
 
 public enum WidgetExprOp: String, Codable, Sendable, CaseIterable {
-    case add, sub, mul, div, min, max, round
-    case concat, coalesce, `if`
+    case add, sub, mul, div, min, max, abs, round
+    case concat, plural, coalesce, `if`
     case length, countDone
     case eq, gte, lte, and, or, not, exists
     case daysUntil

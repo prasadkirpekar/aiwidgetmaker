@@ -53,6 +53,36 @@ export const ColorTokenSchema = z
   ])
   .describe("Semantic foreground/accent color token.");
 
+export const ColorValueSchema = z
+  .union([ColorTokenSchema, HexColorSchema])
+  .describe("Semantic color token OR six-digit hex color #RRGGBB.");
+
+export const AnchorSchema = z
+  .enum([
+    "topLeading",
+    "top",
+    "topTrailing",
+    "leading",
+    "center",
+    "trailing",
+    "bottomLeading",
+    "bottom",
+    "bottomTrailing",
+  ])
+  .describe("Nine-point alignment anchor inside zStack.");
+
+export const FontWeightSchema = z
+  .enum(["regular", "medium", "semibold", "bold", "heavy", "black"])
+  .describe("Optional font weight override on text nodes.");
+
+export const ShapeKindSchema = z
+  .enum(["rect", "roundedRect", "circle", "capsule", "ellipse", "ring"])
+  .describe("Geometric primitive shape kind.");
+
+export const NumOperandSchema = z
+  .union([KeySchema, z.number().finite()])
+  .describe("Numeric state/derived key OR literal finite number.");
+
 export const FontTokenSchema = z
   .enum([
     "system",
@@ -145,6 +175,11 @@ export const StateTypeSchema = z
 
 export type ThemeToken = z.infer<typeof ThemeTokenSchema>;
 export type ColorToken = z.infer<typeof ColorTokenSchema>;
+export type ColorValue = z.infer<typeof ColorValueSchema>;
+export type Anchor = z.infer<typeof AnchorSchema>;
+export type FontWeight = z.infer<typeof FontWeightSchema>;
+export type ShapeKind = z.infer<typeof ShapeKindSchema>;
+export type NumOperand = z.infer<typeof NumOperandSchema>;
 export type FontToken = z.infer<typeof FontTokenSchema>;
 export type Family = z.infer<typeof FamilySchema>;
 export type TextStyle = z.infer<typeof TextStyleSchema>;
